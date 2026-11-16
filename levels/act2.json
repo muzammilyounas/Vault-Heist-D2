@@ -1,0 +1,22 @@
+{
+  "act": 2,
+  "actTitle": "The Sorted Wing",
+  "levels": [
+    { "id": "2.1", "title": "Search Heist", "type": "bst_search", "seed": 1201, "nodes": 12, "targets": 3,
+      "mission": "Navigate left and right to reach each target treasure.",
+      "concept": "BST search - the alarm counts comparisons" },
+    { "id": "2.2", "title": "Stash the Loot", "type": "bst_insert", "seed": 1202, "nodes": 9, "inserts": 3,
+      "mission": "Choose the path; the new room appears at the correct leaf.",
+      "concept": "BST insert" },
+    { "id": "2.3", "title": "Steal and Collapse", "type": "bst_delete", "seed": 1203, "nodes": 12, "cases": [3, 1, 2],
+      "mission": "Remove rooms without breaking the sorted order.",
+      "concept": "Delete: leaf, one child, two children (inorder successor)" },
+    { "id": "2.4", "title": "Range Raid", "type": "bst_range", "seed": 1204, "nodes": 14, "fromRank": 4, "toRank": 8,
+      "mission": "Grab every treasure in a value range while entering as few rooms as possible.",
+      "concept": "Range query [lo, hi] with pruning" },
+    { "id": "2.5", "title": "Boss: The Lazy Architect", "type": "bst_search", "seed": 1205, "sorted": true,
+      "nodes": 12, "target": 55, "shrinkEvery": 4.0, "shrinkDelay": 5.0,
+      "mission": "Deliveries arrived in sorted order. Search the corridor before the alarm capacity runs out.",
+      "concept": "Degeneration: height n, O(n) search" }
+  ]
+}

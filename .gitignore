@@ -1,0 +1,11 @@
+# build outputs (each laptop builds its own)
+build/
+VaultHeist
+vault_tests
+vault_bench
+*.o
+# personal game data
+savegame.txt
+leaderboard.txt
+# macOS
+.DS_Store

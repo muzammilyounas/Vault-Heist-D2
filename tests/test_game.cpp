@@ -1,0 +1,273 @@
+// Game-layer tests: level files, every level completable (auto-play), scoring,
+// undo snapshots, save/load, leaderboard. Still no GUI code.
+#include "TestFramework.h"
+#include "../src/game/LevelManager.h"
+#include "../src/game/SaveManager.h"
+#include "../src/model/Serializer.h"
+#include "../src/model/Validator.h"
+#include <cstdio>
+
+#ifndef VH_LEVEL_DIR
+#define VH_LEVEL_DIR "levels"
+#endif
+
+static LevelManager& mgr() {
+    static LevelManager m;
+    static bool loaded = false;
+    if (!loaded) {
+        std::string err;
+        if (!m.loadFolder(VH_LEVEL_DIR, err)) throw vt::Failure{"cannot load levels: " + err};
+        loaded = true;
+    }
+    return m;
+}
+
+// play until the level ends; small time steps keep timed levels honest
+static void autoplay(Level& l, int maxSteps = 5000) {
+    for (int i = 0; i < maxSteps && l.status == LevelStatus::Playing; ++i) {
+        l.update(0.05);
+        if (!l.autoStep()) break;
+    }
+}
+
+TEST("Levels", "20 campaign levels in 4 acts load from JSON") {
+    auto& m = mgr();
+    CHECK_EQ((int)m.campaign().size(), 20);
+    CHECK_EQ((int)m.acts().size(), 4);
+    for (int a : m.acts()) CHECK_EQ((int)m.levelsOfAct(a).size(), 5);
+    CHECK(m.endless() != nullptr);
+    CHECK_EQ(m.next("1.5")->id, std::string("2.1"));
+    CHECK(m.next("4.5") == nullptr);
+}
+
+TEST("Levels", "every level is completable with 3 stars by perfect play") {
+    for (auto& d : mgr().campaign()) {
+        auto l = createLevel(d);
+        CHECK(l != nullptr);
+        CHECK(l->score.optimal > 0);
+        CHECK_EQ(l->score.capacity, ScoreState::capacityFor(l->score.optimal));
+        autoplay(*l);
+        if (l->status != LevelStatus::Won)
+            throw vt::Failure{"level " + d.id + " not won: " + l->message};
+        if (l->stars() != 3 || l->score.steps != l->score.optimal)
+            throw vt::Failure{"level " + d.id + " perfect play gave " + std::to_string(l->stars()) + " stars, steps " +
+                              std::to_string(l->score.steps) + " vs optimal " + std::to_string(l->score.optimal)};
+    }
+}
+
+TEST("Levels", "every level can be failed (alarm full) and retried") {
+    for (auto& d : mgr().campaign()) {
+        auto l = createLevel(d);
+        // spam an invalid action until the alarm fills, then retry from a fresh level
+        for (int i = 0; i < 500 && l->status == LevelStatus::Playing; ++i) {
+            const BinaryTree* t = l->tree();
+            Hint h = l->hint();
+            if (l->timed) l->update(5.0);   // waiting also fails timed levels (shrinking capacity / guards)
+            if (d.type == "avl_rotate") {        // wrong case, or the opposite rotation at the right pivot
+                if (l->buttons()[0] == "LL") { l->pressButton(h.text.find("LL") != std::string::npos ? "RR" : "LL"); continue; }
+                l->clickNode(h.nodes[0]);
+                l->pressButton(h.text.find("LEFT") != std::string::npos ? "Rotate Right" : "Rotate Left");
+                continue;
+            }
+            if (d.type == "bst_range") { l->pressButton("Done"); continue; }   // claim done too early
+            if (l->view() == ViewKind::Heap) {
+                l->clickCell(0);
+                l->clickCell(l->heap()->heapSize() - 1);   // never parent/child for n >= 7 -> invalid swap
+                if (l->status == LevelStatus::Playing && l->heap()->isMaxHeap()) l->pressButton("Extract Max");
+                if (l->status == LevelStatus::Playing && l->heap()->isMaxHeap()) { l->update(1000); }
+            } else if (!l->buttons().empty() && (l->buttons()[0] == "LL" || l->buttons()[0] == "None" || l->buttons()[0] == "Leaf")) {
+                // pick a wrong answer button
+                std::string right = l->hint().text;
+                for (auto& b : l->buttons())
+                    if (right.find(": " + b) == std::string::npos && right.find("is " + b) == std::string::npos) { l->pressButton(b); break; }
+            } else if (t) {
+                // click a node that is not the hinted one; if no suitable one, drop a wrong token
+                int target = h.nodes.empty() ? -1 : h.nodes[0];
+                std::vector<int> ids = t->postorder();
+                int pick = -1;
+                for (int id : ids) if (id != target) { pick = id; break; }
+                if (target >= 0 && t->find(target) && t->find(target)->parent) {   // prefer the wrong sibling
+                    TreeNode* p = t->find(target)->parent;
+                    TreeNode* sib = p->left && p->left->id == target ? p->right : p->left;
+                    if (sib) pick = sib->id;
+                }
+                if (!l->tokens().empty()) {
+                    // wrong token into first slot
+                    int slot = target >= 0 ? target : ids[0];
+                    int want = t->find(slot)->value;
+                    for (size_t k = 0; k < l->tokens().size(); ++k)
+                        if (l->tokens()[k] != want) { l->dropToken((int)k, slot); break; }
+                } else if (l->wantsNumber()) {
+                    l->enterNumber(-1);
+                } else if (pick >= 0) {
+                    int pen0 = l->score.penalties;
+                    l->clickNode(pick);
+                    l->dragNode(pick, t->root()->id);
+                    if (!l->wantsNumber() && target >= 0 && l->score.penalties == pen0) l->clickNode(target);   // e.g. 1.3: select a valid room
+                    if (l->wantsNumber()) l->enterNumber(-1);
+                }
+            }
+        }
+        if (l->status != LevelStatus::Lost) throw vt::Failure{"level " + d.id + " could not be failed"};
+        CHECK_EQ(l->stars(), 0);
+        auto retry = createLevel(d);
+        autoplay(*retry);
+        CHECK(retry->status == LevelStatus::Won);
+    }
+}
+
+TEST("Levels", "levels are reproducible from their seed") {
+    for (auto& d : mgr().campaign()) {
+        auto a = createLevel(d), b = createLevel(d);
+        CHECK_EQ(a->score.optimal, b->score.optimal);
+        if (a->tree()) CHECK_EQ(Serializer::serializeValues(a->tree()->root()), Serializer::serializeValues(b->tree()->root()));
+        if (a->heap()) CHECK_EQ(a->heap()->data(), b->heap()->data());
+    }
+}
+
+TEST("Levels", "undo snapshots (clone) are independent deep copies") {
+    for (auto& d : mgr().campaign()) {
+        auto l = createLevel(d);
+        l->autoStep();
+        auto snap = l->clone();
+        std::string before = snap->tree() ? Serializer::serializeIds(snap->tree()->root())
+                                          : Serializer::serializeHeap(snap->heap()->data(), snap->heap()->heapSize());
+        autoplay(*l);
+        std::string after = snap->tree() ? Serializer::serializeIds(snap->tree()->root())
+                                         : Serializer::serializeHeap(snap->heap()->data(), snap->heap()->heapSize());
+        CHECK_EQ(before, after);               // playing on did not touch the snapshot
+        autoplay(*snap);                       // and the snapshot is still playable
+        CHECK(snap->status == LevelStatus::Won);
+    }
+}
+
+TEST("Levels", "events carry snapshots for the animator") {
+    auto l = mgr().create("3.4");
+    l->autoStep();
+    bool rotate = false;
+    for (int i = 0; i < 20 && l->status == LevelStatus::Playing; ++i) {
+        for (auto& e : l->log.events()) {
+            if (e.type == EventType::ROTATE) { rotate = true; CHECK(!e.snapshot.empty()); }
+        }
+        l->autoStep();
+    }
+    CHECK(rotate);
+    auto h = mgr().create("4.5");
+    h->autoStep();
+    for (auto& e : h->log.events()) if (e.type == EventType::HEAP_SWAP) CHECK(!e.heapState.empty());
+}
+
+TEST("Levels", "hint caps stars at 2, penalties reduce stars") {
+    auto l = mgr().create("1.1");
+    l->useHint();
+    autoplay(*l);
+    CHECK_EQ(l->stars(), 2);
+    auto m = mgr().create("3.2");
+    m->dragNode(m->tree()->root()->id, m->tree()->root()->id);   // ignored (not parent)
+    // wrong rotation: rotate somewhere else
+    Hint h = m->hint();
+    int pivot = h.nodes[0];
+    m->clickNode(pivot);
+    m->pressButton(h.text.find("LEFT") != std::string::npos ? "Rotate Right" : "Rotate Left");
+    CHECK_EQ(m->score.penalties, 1);
+    CHECK_EQ(m->score.penaltyPoints, 50);
+    autoplay(*m);
+    CHECK(m->status == LevelStatus::Won);
+    CHECK(m->stars() <= 2);
+    auto f = mgr().create("4.5");
+    CHECK(!f->hintsAllowed);
+}
+
+TEST("Levels", "endless mode: survives while repaired, collapses when ignored") {
+    auto l = createLevel(*mgr().endless());
+    for (int i = 0; i < 4000 && l->status == LevelStatus::Playing; ++i) {   // 200 s of play
+        l->update(0.05);
+        while (l->autoStep()) {}
+        if (l->tree()) CHECK(Validator::checkBST(*static_cast<const BST*>(l->tree())).ok);
+    }
+    CHECK(l->status == LevelStatus::Playing);
+    CHECK(l->finalScore() > 0);
+    auto idle = createLevel(*mgr().endless());
+    for (int i = 0; i < 20000 && idle->status == LevelStatus::Playing; ++i) idle->update(0.05);
+    CHECK(idle->status == LevelStatus::Lost);
+}
+
+TEST("Save/Load", "progress, settings, endless tree and sandbox round trip") {
+    const char* path = "test_save.tmp";
+    SaveManager s(path);
+    s.record("1.1", 2, 700);
+    s.record("1.1", 3, 650);      // keeps best of each
+    s.record("2.3", 1, 300);
+    s.speed = 1.5;
+    auto e = createLevel(*mgr().endless());
+    for (int i = 0; i < 400; ++i) { e->update(0.05); while (e->autoStep()) {} }
+    CHECK(endlessState(*e, s.endless));
+    s.hasEndless = true;
+    s.sandboxType = "MaxHeap";
+    s.sandboxHeap = Serializer::serializeHeap({9, 4, 7}, 3);
+    CHECK(s.save());
+    SaveManager t(path);
+    CHECK(t.load());
+    CHECK_EQ(t.stars("1.1"), 3);
+    CHECK_EQ(t.best("1.1"), 700);
+    CHECK_EQ(t.totalStars(), 4);
+    CHECK(t.speed > 1.4 && t.speed < 1.6);
+    CHECK(t.hasEndless);
+    CHECK_EQ(t.endless.tree, s.endless.tree);
+    CHECK_EQ(t.sandboxType, std::string("MaxHeap"));
+    auto resumed = createEndlessFromSave(*mgr().endless(), t.endless);
+    CHECK_EQ(Serializer::serializeValues(resumed->tree()->root()), s.endless.tree);
+    CHECK(Validator::checkAugmentation(*resumed->tree()).ok);   // recomputed on load
+    std::remove(path);
+    SaveManager missing("does_not_exist.sav");
+    CHECK(!missing.load());
+}
+
+TEST("Save/Load", "corrupt saved endless tree is rejected by the validator") {
+    EndlessSave bad;
+    bad.tree = "10 20 # # 5 # #";          // 20 on the left of 10 -> not a BST
+    CHECK_THROWS(createEndlessFromSave(*mgr().endless(), bad));
+}
+
+TEST("Leaderboard", "keeps top 10 sorted by score") {
+    Leaderboard lb("lb_test.tmp");
+    for (int i = 0; i < 15; ++i) lb.add({"p" + std::to_string(i), (i * 37) % 100, (double)i});
+    CHECK_EQ((int)lb.entries().size(), 10);
+    for (size_t i = 1; i < lb.entries().size(); ++i) CHECK(lb.entries()[i - 1].score >= lb.entries()[i].score);
+    lb.save();
+    Leaderboard lb2("lb_test.tmp");
+    lb2.load();
+    CHECK_EQ(lb2.entries().size(), lb.entries().size());
+    CHECK_EQ(lb2.entries()[0].name, lb.entries()[0].name);
+    std::remove("lb_test.tmp");
+}
+
+TEST("Scoring", "capacity, stars and score formula") {
+    CHECK_EQ(ScoreState::capacityFor(10), 17);   // ceil(15) + 2
+    CHECK_EQ(ScoreState::capacityFor(7), 13);    // ceil(10.5) + 2
+    ScoreState s;
+    s.setOptimal(8);
+    s.steps = s.alarm = 8;
+    CHECK_EQ(s.stars(true), 3);
+    s.steps = s.alarm = 10;
+    CHECK_EQ(s.stars(true), 2);                  // 10 <= 1.25 * 8
+    s.penalties = 2;
+    CHECK_EQ(s.stars(true), 1);
+    CHECK_EQ(s.stars(false), 0);
+    ScoreState z;
+    z.setOptimal(1);
+    z.alarm = 200;
+    CHECK_EQ(z.score(true), 0);                  // floored at 0
+}
+
+TEST("JSON", "parser handles nesting, escapes, comments and errors") {
+    Json j = Json::parse("// level\n{\"a\": [1, 2, -3.5], \"s\": \"x\\\"y\", \"o\": {\"t\": true, \"n\": null}}");
+    CHECK_EQ(j["a"].size(), (size_t)3);
+    CHECK(j["a"][2].asDouble() < -3.4);
+    CHECK_EQ(j["s"].asString(), std::string("x\"y"));
+    CHECK(j["o"]["t"].asBool());
+    CHECK(j["o"]["n"].isNull());
+    CHECK(j["missing"].isNull());
+    CHECK_THROWS(Json::parse("{\"a\": [1, 2}"));
+    CHECK_THROWS(Json::parse("{\"a\": 1} extra"));
+}

@@ -1,0 +1,29 @@
+{
+  "act": 3,
+  "actTitle": "The Architect's Wing",
+  "levels": [
+    { "id": "3.1", "title": "Read the Badges", "type": "avl_badges", "seed": 1301, "nodes": 11, "minUnbalanced": 3,
+      "mission": "Spot every room whose balance factor is out of range.",
+      "concept": "Balance factor = height(left) - height(right)" },
+    { "id": "3.2", "title": "Manual Repair: Single", "type": "avl_rotate", "seed": 1302, "nodes": 6,
+      "cases": ["LL", "RR", "LL", "RR"],
+      "mission": "Pick the pivot and rotate it by dragging.",
+      "concept": "LL and RR single rotations" },
+    { "id": "3.3", "title": "Manual Repair: Double", "type": "avl_rotate", "seed": 1303, "nodes": 6, "double": true,
+      "cases": ["LR", "RL", "LR", "RL"],
+      "mission": "Identify the case, then perform both rotations.",
+      "concept": "LR and RL double rotations" },
+    { "id": "3.4", "title": "Auto Mode and Prediction", "type": "avl_predict", "seed": 1304, "nodes": 5,
+      "cases": ["None", "LL", "RR", "LR", "RL", "None", "RR"],
+      "mission": "The vault repairs itself. Predict each rotation before it happens.",
+      "concept": "AVL insert with rebalancing" },
+    { "id": "3.5", "title": "Boss: Order-Statistic Heist", "type": "avl_kth", "seed": 1305, "nodes": 15,
+      "ks": [3, 9, 1], "deliveries": [7, 61],
+      "mission": "Steal the k-th most valuable treasure in O(log n) steps.",
+      "concept": "subtreeSize, kth, rank" },
+    { "id": "E", "title": "Endless Survival", "type": "endless", "endless": true, "seed": 4242, "nodes": 5,
+      "interval": 6.0, "minInterval": 1.5, "ramp": 0.93,
+      "mission": "A stream of inserts and deletes. Keep the vault balanced as long as you can.",
+      "concept": "Mixed inserts and deletes, manual rotations" }
+  ]
+}

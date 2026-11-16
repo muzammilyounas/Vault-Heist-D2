@@ -1,0 +1,4 @@
+n,AVL kth time (ms),BST inorder-scan time (ms),speed-up
+100,0.032,0.789,24.6x
+1000,0.053,7.653,143.6x
+10000,0.098,112.730,1145.3x

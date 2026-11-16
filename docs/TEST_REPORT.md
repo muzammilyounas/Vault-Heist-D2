@@ -1,0 +1,110 @@
+# Vault Heist - Unit Test Report
+
+## Summary
+
+| Item | Value |
+|---|---|
+| Test runner | `vault_tests` (from-scratch framework in `tests/TestFramework.h`; no GUI linked) |
+| Result | **48 test cases passed, 0 failed, 11,465 assertions** |
+| Memory checking | Whole suite also run under AddressSanitizer + UndefinedBehaviorSanitizer: no errors, no leaks |
+| Validator | Runs inside the tests after every operation (BST order, stored vs recomputed height/size, balance factor, parent links, no cycles/shared nodes, heap property and sorted region) |
+
+## Coverage of Section 9.1
+
+| Area (spec) | Cases covered | Tests |
+|---|---|---|
+| Traversals | empty, single node, skewed (left and right), full, 20 random trees; recursive == iterative for all four orders | Traversals 1-4 |
+| Reconstruction | round trip on 50 random trees for pre+in and post+in; empty input; mismatched/duplicate/inconsistent input rejected | Reconstruction 1-2 |
+| BST delete | leaf, one left child, one right child, two children (successor + SWAP_VALUE event), repeated root deletion until empty, missing key | BST 2-6 |
+| AVL rotations | LL, RR, LR, RL on insert; deletion with balance factor 0 on the heavy child (both sides); deletion LR/RL; 2,000 random inserts/deletes with full validation; manual rotations and prediction | AVL rotations 1-8 |
+| Order statistics | kth and rank compared with a sorted array after each of 400 random operations; out-of-range k; countInRange | Order statistics 1 |
+| Duplicates | rejected by BST and AVL, count unchanged, rejection reported in the event log | Duplicates 1 |
+| Heap property | after build, insert, extract and heapify on 38 inputs | Heap property 1 |
+| Build Max Heap | empty, one element, all duplicates, already a heap (0 swaps), sorted, reverse-sorted, negatives, random; multiset preserved; linear bound on 10,000 sorted values | Build Max Heap 1-2 |
+| Extract maximum | each returned value equals the next maximum; the remaining heap is valid after every extraction; extracting from an empty heap throws | Extract maximum 1 |
+| Heap Sort | empty, singleton, duplicates, negatives, sorted, reverse-sorted, 30 random arrays, all compared with `std::sort`; MARK_SORTED and HEAP_SORT_COMPLETE events | Heap Sort 1-2 |
+
+## Additional game-layer tests (beyond Section 9.1)
+
+| Area | What is verified |
+|---|---|
+| Level files | 20 campaign levels in 4 acts (5 each) load from JSON; the Endless definition is present; next-level order is correct |
+| Completable | **every level is won with 3 stars by perfect play** and the step count equals the computed optimal, which proves the optimal values are correct |
+| Fail and retry | every level can be failed (alarm full, or time in timed levels), shows 0 stars, and a fresh retry can be won |
+| Reproducible | the same seed gives the same vault and the same optimal step count |
+| Undo | level snapshots are deep copies: playing on does not change a snapshot, and a snapshot can be played to a win |
+| Animation data | ROTATE and HEAP_SWAP events carry snapshots for the animator |
+| Scoring | capacity formula, star thresholds, hint cap, rotation penalty (+2 alarm, -50 points), score floor; boss 4.5 has no hints |
+| Endless | survives 200 s while repaired, with a BST check after every step; collapses when ignored |
+| Save/Load | progress keeps the best result, settings, Endless tree and seed, Sandbox heap; the loaded tree has recomputed heights/sizes; a corrupt saved tree is rejected by the validator |
+| Leaderboard | keeps the top 10 sorted, survives save and load |
+| JSON | nesting, escapes, comments, error reporting |
+
+## GUI tests (Section 9.2 manual checklist)
+
+The GUI layer was also stress-tested automatically: a scripted "monkey" driver fed random
+clicks, drags, wheel zooms, typed digits and shortcut keys to the real GUI code for more than
+300,000 frames across 20 sessions under AddressSanitizer. It visited the menu, map, briefings,
+level screens, result screens, Sandbox, Leaderboard and Settings with no crash or memory
+error. The run found and fixed two bugs: an integer overflow when typing a very long number,
+and a slow path when bulk-inserting into the Sandbox.
+
+Tick these on your own machine before the demo:
+
+- [ ] Every level, including 4.1-4.5, can be completed, failed and retried
+- [ ] Zoom, pan and Fit work on a 200-node tree (Sandbox → BST → type 200 → Random) and stay smooth
+- [ ] After Undo, no node or array cell stays at a stale position (the animation is cleared on undo)
+- [ ] Tree view and array view stay synchronised during Heap Sort (Sandbox → MaxHeap → Heap Sort, then step with Left/Right)
+
+## Detailed results
+
+| # | Area | Test case | Result | Time (ms) |
+|---|---|---|---|---|
+| 1 | Traversals | empty tree gives empty lists | PASS | 0 |
+| 2 | Traversals | single node | PASS | 0 |
+| 3 | Traversals | sample tree orders | PASS | 0 |
+| 4 | Traversals | recursive equals iterative (random, skewed, full) | PASS | 0.12 |
+| 5 | Traversals | height, diameter, LCA, paths | PASS | 0 |
+| 6 | Traversals | mirror and symmetry | PASS | 0 |
+| 7 | Reconstruction | round trip pre+in and post+in on random trees | PASS | 0.4 |
+| 8 | Reconstruction | empty input and invalid input | PASS | 0.04 |
+| 9 | BST | insert keeps ordering, search counts comparisons | PASS | 0.01 |
+| 10 | BST | delete leaf | PASS | 0 |
+| 11 | BST | delete node with one left child | PASS | 0 |
+| 12 | BST | delete node with one right child | PASS | 0 |
+| 13 | BST | delete node with two children uses inorder successor | PASS | 0 |
+| 14 | BST | delete root repeatedly and delete missing key | PASS | 0.04 |
+| 15 | BST | min, max, successor, predecessor, range, kth, lca | PASS | 0.01 |
+| 16 | BST | sorted inserts degenerate to height n (Lazy Architect) | PASS | 0.05 |
+| 17 | Duplicates | rejected consistently by BST and AVL | PASS | 0 |
+| 18 | AVL rotations | LL case (single right rotation) | PASS | 0 |
+| 19 | AVL rotations | RR case (single left rotation) | PASS | 0 |
+| 20 | AVL rotations | LR case (left then right) | PASS | 0 |
+| 21 | AVL rotations | RL case (right then left) | PASS | 0 |
+| 22 | AVL rotations | delete with balance factor 0 on heavy child uses single rotation | PASS | 0 |
+| 23 | AVL rotations | deletion LR / RL cases | PASS | 0 |
+| 24 | AVL rotations | random inserts/deletes keep every invariant | PASS | 1.12 |
+| 25 | AVL rotations | manual rotations and prediction | PASS | 0 |
+| 26 | Order statistics | kth and rank agree with a sorted array after every operation | PASS | 0.86 |
+| 27 | Heap property | after build, insertion, extraction and heapify | PASS | 0.03 |
+| 28 | Build Max Heap | empty, one, duplicates, already-heap, reverse-sorted, random | PASS | 0.03 |
+| 29 | Build Max Heap | bottom-up construction is linear (swaps <= n) | PASS | 0.12 |
+| 30 | Extract maximum | returns the maximum, rest stays a valid heap | PASS | 0.11 |
+| 31 | Heap Sort | matches trusted reference on all input classes | PASS | 0.04 |
+| 32 | Heap Sort | events: HEAP_SORT_COMPLETE and MARK_SORTED for each element | PASS | 0 |
+| 33 | Serialisation | tree preorder with null markers round trip | PASS | 0.04 |
+| 34 | Serialisation | heap array plus active size | PASS | 0 |
+| 35 | Validator | detects broken invariants | PASS | 0.01 |
+| 36 | Levels | 20 campaign levels in 4 acts load from JSON | PASS | 0.89 |
+| 37 | Levels | every level is completable with 3 stars by perfect play | PASS | 1.03 |
+| 38 | Levels | every level can be failed (alarm full) and retried | PASS | 1.98 |
+| 39 | Levels | levels are reproducible from their seed | PASS | 1.26 |
+| 40 | Levels | undo snapshots (clone) are independent deep copies | PASS | 1.37 |
+| 41 | Levels | events carry snapshots for the animator | PASS | 0.12 |
+| 42 | Levels | hint caps stars at 2, penalties reduce stars | PASS | 0.3 |
+| 43 | Levels | endless mode: survives while repaired, collapses when ignored | PASS | 14.07 |
+| 44 | Save/Load | progress, settings, endless tree and sandbox round trip | PASS | 0.38 |
+| 45 | Save/Load | corrupt saved endless tree is rejected by the validator | PASS | 0.03 |
+| 46 | Leaderboard | keeps top 10 sorted by score | PASS | 0.03 |
+| 47 | Scoring | capacity, stars and score formula | PASS | 0 |
+| 48 | JSON | parser handles nesting, escapes, comments and errors | PASS | 0.02 |

@@ -1,0 +1,147 @@
+# Vault Heist: The Living Vault
+
+A GUI puzzle-strategy game for learning data structures. You are a thief inside a vault whose
+rooms form a tree, and every room you enter raises the alarm. Read traversals, search and edit
+a BST, repair an AVL tree with rotations, and finally organise the treasure with a Max Heap and
+Heap Sort.
+
+* **Language:** C++17. **GUI:** SFML 2.5 / 2.6.
+* All trees, the BST, AVL tree and Max Heap are implemented from scratch. The code uses no
+  `std::map`, `std::set` or `std::priority_queue`; containers are plain `std::vector`.
+* The data structures know nothing about the GUI. Every operation returns an **event log**,
+  and the GUI plays it back as an animation.
+
+---
+
+## 1. Folder layout
+
+```
+VaultHeist/
+├── src/
+│   ├── model/      BinaryTree, BST, AVLTree, MaxHeap, Validator, EventLog, Serializer   (no SFML)
+│   ├── game/       Level logic for all 20 levels + Endless, ScoreSystem, LevelManager,
+│   │               SaveManager, JSON reader                                          (no SFML)
+│   ├── gui/        App (UIManager), screens, LayoutEngine, AnimationController,
+│   │               Renderer, widgets                                                     (SFML)
+│   └── main.cpp
+├── tests/          unit tests (model + game layer, no GUI)
+├── bench/          Section 10 benchmarks (no GUI, no event recording)
+├── levels/         act1.json ... act4.json  - level data (see docs/ADDING_LEVELS.md)
+├── assets/         DejaVu fonts (+ licence)
+├── docs/           TEST_REPORT.md, ADDING_LEVELS.md, benchmarks/
+└── CMakeLists.txt
+```
+
+---
+
+## 2. Building and running
+
+### Option A - CMake (Windows / Linux / macOS)
+
+1. Install **SFML 2.6** (2.5 also works).
+   * Windows: download the SFML 2.6.x package that matches your compiler from sfml-dev.org
+     (for example *Visual C++ 17 (2022) 64-bit*) and unzip it to `C:\SFML-2.6.1`.
+   * Ubuntu / Debian: `sudo apt install libsfml-dev`
+   * macOS: `brew install sfml@2`
+2. Configure and build:
+
+```bash
+cmake -S . -B build -DSFML_DIR=C:/SFML-2.6.1/lib/cmake/SFML     # omit -DSFML_DIR on Linux/macOS
+cmake --build build --config Release
+```
+
+3. Run the game. The post-build step copies `assets/` and `levels/` next to the executable:
+
+```bash
+build/Release/VaultHeist.exe      # Windows (Visual Studio generator)
+./build/VaultHeist                # Linux / macOS
+```
+
+   On Windows, also copy the SFML DLLs (`C:\SFML-2.6.1\bin\sfml-graphics-2.dll`,
+   `sfml-window-2.dll`, `sfml-system-2.dll`) next to `VaultHeist.exe`.
+
+If CMake cannot find SFML, it still builds `vault_tests` and `vault_bench`, so the data
+structures can be tested on any machine.
+
+### Option B - Visual Studio project without CMake
+
+1. Create an empty C++ console project and add every `.cpp` from `src/model`, `src/game`,
+   `src/gui` and `src/main.cpp`.
+2. Project Properties → C/C++ → Language: **ISO C++17**. C/C++ → Command Line: add `/utf-8`.
+3. C/C++ → General → Additional Include Directories: `C:\SFML-2.6.1\include`
+4. Linker → General → Additional Library Directories: `C:\SFML-2.6.1\lib`
+5. Linker → Input: `sfml-graphics.lib;sfml-window.lib;sfml-system.lib`
+   (use the `-d` versions, e.g. `sfml-graphics-d.lib`, for Debug builds).
+6. Copy the SFML DLLs next to the `.exe`. Run from the project folder, or copy `assets/` and
+   `levels/` next to the `.exe`. The game searches `.`, `..`, `../..` and `../../..` for them.
+
+### Running the tests and benchmarks
+
+```bash
+build/vault_tests docs/TEST_REPORT_generated.md   # 48 tests, writes a Markdown report
+build/vault_bench docs/benchmarks                 # writes benchmark_results.md + CSV files
+```
+
+Build in **Release** before benchmarking.
+
+---
+
+## 3. Game controls
+
+| Input | Action |
+|---|---|
+| Left-click a room | select it, answer a traversal question, step into it (BST levels) |
+| Left-click an array cell (Act 4) | select it; click a parent/child pair to swap them |
+| Drag a room onto its **parent** | rotate it up (manual AVL rotations, Act 3 and Endless) |
+| Drag a value token onto a room | reconstruction level 1.2 |
+| Click a dashed `+` slot | place the new key (BST insert, level 2.2) |
+| Hover a room | tooltip: key, height, balance factor, size, depth |
+| Mouse wheel | zoom |
+| Right-drag, or drag the empty background | pan |
+| **Space** | play / pause the animation |
+| **Left / Right** | step backwards / forwards through events |
+| **Z** | undo (the alarm is *not* refunded) |
+| **H** | hint (caps that level at 2 stars) |
+| **F** | fit the vault to the screen |
+| **Enter** | submit a typed number (heights / diameter) |
+| **Esc** | back to the map / menu |
+
+Toolbar buttons: Undo, Replay (re-runs the last event log), Reset, Hint, Fit, Play/Pause,
+step `<` `>`, an animation-speed slider, and a **scrubber bar** that seeks through the
+events of the last action.
+
+### Alarm, stars and score
+* Every room entered or comparison made costs 1 alarm step. Capacity = `ceil(1.5 × optimal) + 2`;
+  the optimal step count is computed by the model, never typed in by hand.
+* 3 stars: steps ≤ optimal and no penalties. 2 stars: steps ≤ 1.25 × optimal and at most 1
+  penalty. 1 star: completed. 0 stars: the alarm filled up.
+* Penalties: wrong traversal click +1 alarm; wrong rotation or prediction +2 alarm and −50 points;
+  an invalid heap swap or extraction +1 alarm; a hint caps the level at 2 stars.
+* Score = `1000 − 10 × alarm − penalty points + bonus` (10 per unused alarm slot), floored at 0.
+
+### Screens
+Main Menu → Campaign Map (4 acts, 20 levels, stars, locks) → Briefing → Level → Result → Next.
+The menu also has **Endless** (with *Continue Endless* when a run was saved), **Sandbox**
+(every operation on Binary / BST / AVL / MaxHeap), **Leaderboard** and **Settings**
+(animation speed, debug validator, reset progress).
+
+---
+
+## 4. Save files
+Both files are written next to where the game runs.
+* `savegame.txt`: stars, best score per level, settings, the current Endless tree and seed,
+  and the Sandbox tree/heap. Trees are stored as preorder with `#` null markers
+  (`50 30 # # 70 60 # # #`). Heaps are stored as `arraySize heapSize v0 v1 ...`. AVL heights
+  and sizes are recomputed on load, and the validator checks the tree before play starts.
+* `leaderboard.txt`: the top 10 Endless scores.
+
+---
+
+## 5. Architecture in one paragraph
+`Model` (pure data structures) → `EventLog` (one list of events per operation, each with
+undo data and a snapshot) → `AnimationController` (timing, easing, pause, step, speed,
+scrubber) → `Renderer` (rooms, corridors, badges, highlights, array cells). Input goes to
+the **Level** logic, which calls a model operation and gets a new event log back. Undo
+restores deep-copied level snapshots; Replay re-runs the stored log. The level layer has no
+SFML, so every level is auto-played in the unit tests to prove it can be completed with
+3 stars, failed and retried.

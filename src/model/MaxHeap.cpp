@@ -1,0 +1,177 @@
+#include "MaxHeap.h"
+#include <stdexcept>
+
+void MaxHeap::emit(Event e) const {
+    if (!logging()) return;
+    if (log_->captureSnapshots) {
+        e.heapState = a_;
+        e.heapSize = heapSize_;
+    }
+    log_->add(e);
+}
+
+void MaxHeap::load(const std::vector<int>& raw, int hs) {
+    a_ = raw;
+    heapSize_ = (hs < 0 || hs > (int)raw.size()) ? (int)raw.size() : hs;
+}
+
+bool MaxHeap::greater(int i, int j) {
+    ++comparisons;
+    if (logging()) emit({EventType::COMPARE, i, j, a_[i], a_[j], "heap"});
+    return a_[i] > a_[j];
+}
+
+void MaxHeap::doSwap(int i, int j, const char* reason) {
+    int vi = a_[i], vj = a_[j];
+    a_[i] = vj;
+    a_[j] = vi;
+    ++swaps;
+    if (logging()) emit({EventType::HEAP_SWAP, i, j, vi, vj, reason});
+}
+
+void MaxHeap::swapIndices(int i, int j, const std::string& reason) {
+    if (i < 0 || j < 0 || i >= (int)a_.size() || j >= (int)a_.size()) return;
+    int vi = a_[i], vj = a_[j];
+    a_[i] = vj;
+    a_[j] = vi;
+    ++swaps;
+    emit({EventType::HEAP_SWAP, i, j, vi, vj, reason});
+}
+
+// ----------------------------------------------------------------------------
+// siftDown: move a[i] down, always swapping with the LARGER child, until it is
+// >= both children. O(log n).
+void MaxHeap::siftDown(int i, int n) {
+    if (logging()) emit({EventType::HEAPIFY_START, i, -1, n, 0});
+    int start = i;
+    while (true) {
+        int l = left(i), r = right(i), big = i;
+        if (l < n && greater(l, big)) big = l;
+        if (r < n && greater(r, big)) big = r;
+        if (big == i) break;
+        doSwap(i, big, "sift down");
+        i = big;
+    }
+    if (logging()) emit({EventType::HEAPIFY_DONE, start, -1, n, 0});
+}
+
+// siftUp: move a[i] up while it is larger than its parent. O(log n).
+void MaxHeap::siftUp(int i) {
+    while (i > 0 && greater(i, parent(i))) {
+        doSwap(i, parent(i), "sift up");
+        i = parent(i);
+    }
+}
+
+// Bottom-up construction: sift down every internal node from the last one
+// (n/2 - 1) to the root. Total work is O(n) (sum of node heights).
+void MaxHeap::buildMaxHeap() {
+    int n = heapSize_;
+    if (logging()) {
+        Event e{EventType::HEAP_BUILD, 0, n, n / 2 - 1, 0};
+        e.heapState = a_;            // array before construction (always stored)
+        e.heapSize = heapSize_;
+        log_->add(e);
+    }
+    for (int i = n / 2 - 1; i >= 0; --i) siftDown(i, n);
+    if (logging()) emit({EventType::DONE, -1, -1, 0, 0, "max heap built"});
+}
+
+void MaxHeap::buildMaxHeap(const std::vector<int>& arr) {
+    a_ = arr;
+    heapSize_ = (int)arr.size();
+    buildMaxHeap();
+}
+
+int MaxHeap::peekMax() const {
+    if (heapSize_ == 0) throw std::out_of_range("heap is empty");
+    return a_[0];
+}
+
+int MaxHeap::extractMax() {
+    if (heapSize_ == 0) throw std::out_of_range("heap is empty");
+    int mx = a_[0];
+    int last = heapSize_ - 1;
+    if (logging()) emit({EventType::EXTRACT_MAX, 0, -1, mx, heapSize_});
+    if (last != 0) doSwap(0, last, "root <-> last");
+    --heapSize_;
+    if (logging()) {
+        emit({EventType::HEAP_SIZE_CHANGE, -1, -1, heapSize_ + 1, heapSize_});
+        emit({EventType::MARK_SORTED, last, -1, mx, 0});
+    }
+    if (heapSize_ > 1) siftDown(0, heapSize_);
+    return mx;
+}
+
+bool MaxHeap::shrink() {
+    if (heapSize_ == 0) return false;
+    --heapSize_;
+    emit({EventType::HEAP_SIZE_CHANGE, -1, -1, heapSize_ + 1, heapSize_});
+    emit({EventType::MARK_SORTED, heapSize_, -1, a_[heapSize_], 0});
+    return true;
+}
+
+void MaxHeap::insert(int value) {
+    if (heapSize_ < (int)a_.size()) a_.resize(heapSize_);   // a new PQ phase drops the sorted region
+    a_.push_back(value);
+    ++heapSize_;
+    if (logging()) emit({EventType::HEAP_SIZE_CHANGE, -1, -1, heapSize_ - 1, heapSize_});
+    siftUp(heapSize_ - 1);
+}
+
+void MaxHeap::heapSortInPlace() {
+    heapSize_ = (int)a_.size();
+    buildMaxHeap();
+    while (heapSize_ > 1) extractMax();
+    if (heapSize_ == 1) {                       // the last element is trivially sorted
+        --heapSize_;
+        if (logging()) {
+            emit({EventType::HEAP_SIZE_CHANGE, -1, -1, 1, 0});
+            emit({EventType::MARK_SORTED, 0, -1, a_[0], 0});
+        }
+    }
+    if (logging()) {
+        Event e{EventType::HEAP_SORT_COMPLETE};
+        e.heapState = a_;
+        e.heapSize = 0;
+        log_->add(e);
+    }
+}
+
+std::vector<int> MaxHeap::heapSort(const std::vector<int>& arr) {
+    a_ = arr;
+    heapSortInPlace();
+    return a_;
+}
+
+// ----------------------------------------------------------------------------
+bool MaxHeap::isMaxHeapArray(const std::vector<int>& a, int n) {
+    for (int i = 1; i < n; ++i)
+        if (a[i] > a[(i - 1) / 2]) return false;
+    return true;
+}
+
+bool MaxHeap::sortedRegionValid() const {
+    int n = (int)a_.size();
+    for (int i = heapSize_ + 1; i < n; ++i)
+        if (a_[i] < a_[i - 1]) return false;
+    if (heapSize_ > 0 && heapSize_ < n) {
+        // every heap value must be <= the smallest sorted value
+        for (int i = 0; i < heapSize_; ++i)
+            if (a_[i] > a_[heapSize_]) return false;
+    }
+    return true;
+}
+
+bool MaxHeap::isFullySorted() const {
+    for (size_t i = 1; i < a_.size(); ++i)
+        if (a_[i] < a_[i - 1]) return false;
+    return true;
+}
+
+std::vector<int> MaxHeap::violations() const {
+    std::vector<int> v;
+    for (int i = 1; i < heapSize_; ++i)
+        if (a_[i] > a_[parent(i)]) v.push_back(i);
+    return v;
+}

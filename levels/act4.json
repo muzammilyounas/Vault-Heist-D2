@@ -1,0 +1,23 @@
+{
+  "act": 4,
+  "actTitle": "The Heap Fortress",
+  "levels": [
+    { "id": "4.1", "title": "Activate the Vault", "type": "heap", "mode": "build", "seed": 1401, "size": 9, "input": "sorted",
+      "mission": "Organise the treasure into a valid Max Heap.",
+      "concept": "Complete binary tree, Max Heap property, bottom-up construction" },
+    { "id": "4.2", "title": "Repair the Security Locks", "type": "heap", "mode": "repair", "seed": 1402, "size": 10, "rounds": 2,
+      "mission": "Someone tampered with the heap. Restore it.",
+      "concept": "Heapify: sift-up and sift-down" },
+    { "id": "4.3", "title": "Extract the Greatest Treasure", "type": "heap", "mode": "extract", "seed": 1403, "size": 9,
+      "input": "dups", "extractions": 3,
+      "mission": "Repeatedly remove the highest-value treasure.",
+      "concept": "Extract-max: root/last swap, shrink, heapify" },
+    { "id": "4.4", "title": "Race Against the Guards", "type": "heap", "mode": "race", "seed": 1404, "size": 7,
+      "input": "reverse", "tick": 8.0,
+      "mission": "Finish Heap Sort before the guards arrive.",
+      "concept": "Heap Sort steps and O(n log n) complexity" },
+    { "id": "4.5", "title": "Final Vault Boss", "type": "heap", "mode": "boss", "seed": 1405, "size": 8, "input": "random",
+      "mission": "Sort a brand-new array on your own. The door opens only for ascending order.",
+      "concept": "Complete Heap Sort workflow" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "act": 1,
+  "actTitle": "The Blueprint Wing",
+  "levels": [
+    { "id": "1.1", "title": "Guard Patrol", "type": "traversal", "seed": 101, "nodes": 7,
+      "mission": "Guards patrol in a given order. Predict their route.",
+      "concept": "Preorder, inorder, postorder, level-order",
+      "orders": ["preorder", "inorder", "postorder", "levelorder"] },
+    { "id": "1.2", "title": "Decode the Blueprint", "type": "reconstruct", "seed": 202, "nodes": 7,
+      "mission": "Rebuild the hidden vault from the patrol logs.",
+      "concept": "Reconstruction from preorder + inorder and postorder + inorder",
+      "modes": ["pre_in", "post_in"] },
+    { "id": "1.3", "title": "The Spreading Alarm", "type": "heights", "seed": 303, "nodes": 8,
+      "mission": "The alarm spreads from the leaves upward. Measure every room.",
+      "concept": "Height via postorder, diameter" },
+    { "id": "1.4", "title": "Meeting Point", "type": "lca", "seed": 404, "nodes": 11, "rounds": 2,
+      "mission": "Find where two escape routes meet, then trace the path.",
+      "concept": "Lowest common ancestor, path between nodes" },
+    { "id": "1.5", "title": "Hall of Mirrors", "type": "mirror", "seed": 505, "nodes": 9,
+      "mission": "Mirror the vault so the guards get lost.",
+      "concept": "Tree inversion, recursion (bottom-up)" }
+  ]
+}

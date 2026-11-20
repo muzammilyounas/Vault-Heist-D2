@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <SFML/Graphics.hpp>
-#include <memory>
 #include <string>
 #include "../game/LevelManager.h"
 #include "../game/SaveManager.h"
@@ -41,7 +42,7 @@ public:
     sf::Vector2i panLast;
 
     void setArea(sf::FloatRect a, sf::Vector2u windowSize);
-    void fit(const std::vector<NodePos>& pos, float margin = 70.f);
+    void fit(const List<NodePos>& pos, float margin = 70.f);
     sf::Vector2f toWorld(sf::RenderWindow& w, sf::Vector2i pixel) const { return w.mapPixelToCoords(pixel, view); }
     bool contains(sf::Vector2f screen) const { return area.contains(screen); }
     void zoomAt(sf::RenderWindow& w, sf::Vector2i pixel, float factor);
@@ -51,7 +52,7 @@ public:
 };
 
 // Event log panel: lines of the current batch + history
-void drawEventLog(sf::RenderTarget& t, const Fonts& f, sf::FloatRect r, const std::vector<std::string>& history,
+void drawEventLog(sf::RenderTarget& t, const Fonts& f, sf::FloatRect r, const List<std::string>& history,
                   const AnimationController& anim);
 
 class App {
@@ -70,24 +71,24 @@ public:
     std::string loadError;
     sf::Vector2f mouse;            // UI coordinates
 
-    void switchTo(std::unique_ptr<Screen> s) { next_ = std::move(s); }
+    void switchTo(Box<Screen> s) { next_ = mv(s); }
     void quit() { quit_ = true; }
     void persist() { save.save(); }
     sf::Vector2f size() const { return sf::Vector2f((float)window.getSize().x, (float)window.getSize().y); }
     void useUiView() { window.setView(uiView_); }
 
     // screen factories (defined in Screens.cpp / LevelScreen.cpp / SandboxScreen.cpp)
-    std::unique_ptr<Screen> makeMenu();
-    std::unique_ptr<Screen> makeMap();
-    std::unique_ptr<Screen> makeLevel(const std::string& id, bool resumeEndless = false);
-    std::unique_ptr<Screen> makeResult(std::unique_ptr<Level> finished);
-    std::unique_ptr<Screen> makeSandbox();
-    std::unique_ptr<Screen> makeLeaderboard();
-    std::unique_ptr<Screen> makeSettings();
+    Box<Screen> makeMenu();
+    Box<Screen> makeMap();
+    Box<Screen> makeLevel(const std::string& id, bool resumeEndless = false);
+    Box<Screen> makeResult(Box<Level> finished);
+    Box<Screen> makeSandbox();
+    Box<Screen> makeLeaderboard();
+    Box<Screen> makeSettings();
     bool unlocked(const std::string& id) const;
 
 private:
-    std::unique_ptr<Screen> screen_, next_;
+    Box<Screen> screen_, next_;
     bool quit_ = false;
     sf::View uiView_;
 };

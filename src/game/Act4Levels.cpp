@@ -1,24 +1,25 @@
 // Act 4 - The Heap Fortress (Max Heap & Heap Sort)
-#include <algorithm>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "LevelTypes.h"
 #include "../model/Validator.h"
 
 namespace {
 
-std::vector<int> makeInput(const LevelDef& d) {
+List<int> makeInput(const LevelDef& d) {
     int n = d.params.getInt("size", 9);
     std::string kind = d.params.getString("input", "random");
-    std::vector<int> a;
+    List<int> a;
     if (d.params.has("array")) return d.params["array"].asIntList();
-    std::mt19937 rng(d.seed);
+    Rng rng(d.seed);
     if (kind == "dups") {
         for (int i = 0; i < n; ++i) a.push_back(10 * (1 + (int)(rng() % 4)));
     } else {
-        std::vector<int> p = seededPermutation(1, 99, d.seed);
+        List<int> p = seededPermutation(1, 99, d.seed);
         p.resize(n);
         a = p;
-        if (kind == "sorted") std::sort(a.begin(), a.end());
-        if (kind == "reverse") std::sort(a.rbegin(), a.rend());
+        if (kind == "sorted") sortAsc(a);
+        if (kind == "reverse") sortDesc(a);
     }
     return a;
 }
@@ -50,10 +51,10 @@ class HeapLevel : public LevelImpl<HeapLevel> {
     }
     void disturb() {
         // round 0: raise a deep value (needs sift-up); round 1: sink the root (needs sift-down)
-        std::vector<int> a = h.data();
+        List<int> a = h.data();
         int n = (int)a.size();
-        if (repairRound % 2 == 0) a[n - 1] = *std::max_element(a.begin(), a.end()) + 3;
-        else a[0] = *std::min_element(a.begin(), a.end()) - 3;
+        if (repairRound % 2 == 0) a[n - 1] = maxElement(a) + 3;
+        else a[0] = minElement(a) - 3;
         h.load(a);
         addEvent(EventType::DONE, -1, -1, 0, 0, "the security lock was tampered with!");
     }
@@ -62,7 +63,7 @@ public:
     explicit HeapLevel(const LevelDef& d) {
         def = d;
         mode = d.params.getString("mode", "build");
-        std::vector<int> a = makeInput(d);
+        List<int> a = makeInput(d);
         MaxHeap sim;
         int opt = 0;
         if (mode == "build") {
@@ -76,10 +77,10 @@ public:
             // optimal = swaps of siftUp / siftDown for each disturbance
             MaxHeap s2 = h;
             for (int r = 0; r < repairRounds; ++r) {
-                std::vector<int> b = s2.data();
+                List<int> b = s2.data();
                 int n = (int)b.size();
-                if (r % 2 == 0) { b[n - 1] = *std::max_element(b.begin(), b.end()) + 3; s2.load(b); s2.swaps = 0; s2.siftUp(n - 1); }
-                else { b[0] = *std::min_element(b.begin(), b.end()) - 3; s2.load(b); s2.swaps = 0; s2.siftDown(0); }
+                if (r % 2 == 0) { b[n - 1] = maxElement(b) + 3; s2.load(b); s2.swaps = 0; s2.siftUp(n - 1); }
+                else { b[0] = minElement(b) - 3; s2.load(b); s2.swaps = 0; s2.siftDown(0); }
                 opt += (int)s2.swaps;
             }
             h.swaps = 0;
@@ -98,11 +99,11 @@ public:
         h.swaps = h.comparisons = 0;
         if (mode == "boss") hintsAllowed = false;
         if (mode == "race") { tick = d.params.getDouble("tick", 8.0); timed = true; }
-        score.setOptimal(std::max(1, opt));
+        score.setOptimal(maxOf(1, opt));
         relink();
     }
     void relink() override { h.setLog(&log); }
-    ViewKind view() const override { return ViewKind::Heap; }
+    int view() const override { return ViewKind::Heap; }
     const MaxHeap* heap() const override { return &h; }
     int selected() const override { return sel; }
 
@@ -113,8 +114,8 @@ public:
         if (mode == "extract") return "Extract the maximum (" + std::to_string(extracted) + "/" + std::to_string(extractTarget) + ")";
         return "Heap Sort: extract the maximum until the whole array is sorted";
     }
-    std::vector<std::string> info() const override {
-        std::vector<std::string> v = {
+    List<std::string> info() const override {
+        List<std::string> v = {
             "Click two connected rooms (or array cells) to swap them.",
             "Valid swap: a parent with its LARGER child, when that child is bigger.",
             "Extract Max = swap root with the last active cell, shrink the heap, then sift down.",
@@ -124,8 +125,8 @@ public:
         if (mode == "boss") v.push_back("Final vault: no hints, no autopilot.");
         return v;
     }
-    std::vector<std::string> buttons() const override {
-        std::vector<std::string> b;
+    List<std::string> buttons() const override {
+        List<std::string> b;
         if (mode == "extract" || mode == "race" || mode == "boss") b.push_back("Extract Max");
         if (hintsAllowed) {
             if (mode == "build") b.push_back("Build Max Heap");
@@ -151,7 +152,7 @@ public:
         if (i >= h.heapSize()) { note("That treasure is already in the sorted region."); return; }
         if (sel < 0) { sel = i; note("Selected [" + std::to_string(i) + "] - now click a parent or child to swap."); return; }
         if (sel == i) { sel = -1; return; }
-        int p = std::min(sel, i), c = std::max(sel, i);
+        int p = minOf(sel, i), c = maxOf(sel, i);
         sel = -1;
         attemptSwap(p, c);
     }
@@ -255,7 +256,7 @@ public:
 
 } // namespace
 
-std::unique_ptr<Level> createAct4Level(const LevelDef& d) {
-    if (d.type == "heap") return std::make_unique<HeapLevel>(d);
+Box<Level> createAct4Level(const LevelDef& d) {
+    if (d.type == "heap") return makeBox<HeapLevel>(d);
     return nullptr;
 }

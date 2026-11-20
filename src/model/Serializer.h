@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "TreeNode.h"
 
 // ---------------------------------------------------------------------------
@@ -20,9 +21,9 @@ namespace Serializer {
     // Keeps the stored ids. maxId receives the largest id seen (-1 if empty).
     TreeNode* deserializeIds(const std::string& s, int& maxId);
 
-    std::string serializeHeap(const std::vector<int>& arr, int heapSize);
+    std::string serializeHeap(const List<int>& arr, int heapSize);
     // Returns false on malformed input.
-    bool deserializeHeap(const std::string& s, std::vector<int>& arr, int& heapSize);
+    bool deserializeHeap(const std::string& s, List<int>& arr, int& heapSize);
 
-    std::vector<std::string> split(const std::string& s);
+    List<std::string> split(const std::string& s);
 }

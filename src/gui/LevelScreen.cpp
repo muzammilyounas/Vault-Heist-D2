@@ -1,5 +1,6 @@
 // Level screen: canvas + HUD + toolbar + event log (Sections 6.1 - 6.3)
-#include <algorithm>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <cmath>
 #include "../game/LevelTypes.h"
 #include "../model/Serializer.h"
@@ -10,12 +11,12 @@
 namespace {
 
 class LevelScreen : public Screen {
-    std::unique_ptr<Level> level;
-    std::vector<std::unique_ptr<Level>> undoStack;
+    Box<Level> level;
+    List<Box<Level>> undoStack;
     AnimationController anim;
     Canvas canvas;
-    std::vector<std::string> history;
-    std::vector<Button> levelButtons, toolButtons;
+    List<std::string> history;
+    List<Button> levelButtons, toolButtons;
     Slider speedSlider;
     sf::FloatRect scrubber;
     bool scrubbing = false;
@@ -33,9 +34,9 @@ class LevelScreen : public Screen {
     sf::Vector2f dragWorld;
     int tokenDrag = -1;
     sf::Vector2f tokenPos;
-    std::vector<NodePos> lastPositions;
-    std::vector<GhostHit> lastGhosts;
-    std::vector<sf::FloatRect> cellRects, tokenRects;
+    List<NodePos> lastPositions;
+    List<GhostHit> lastGhosts;
+    List<sf::FloatRect> cellRects, tokenRects;
 
     // ---------------------------------------------------------------- layout
     sf::FloatRect rightPanel() const { auto s = app.size(); return {s.x - 400.f, 10.f, 390.f, s.y - 20.f}; }
@@ -69,7 +70,7 @@ class LevelScreen : public Screen {
         return f;
     }
 
-    void loadAnimation(const std::string& beforeTree, const std::vector<int>& beforeArr, int beforeHs) {
+    void loadAnimation(const std::string& beforeTree, const List<int>& beforeArr, int beforeHs) {
         if (level->log.empty()) return;
         if (!anim.finished())   // fold the unfinished batch into the history
             for (size_t i = anim.index() + 1; i < anim.frames().size(); ++i) history.push_back(anim.frames()[i].text);
@@ -105,14 +106,14 @@ class LevelScreen : public Screen {
     void act(F f) {
         if (level->status != LevelStatus::Playing) return;
         std::string bt = preTree();
-        std::vector<int> ba;
+        List<int> ba;
         int bh = 0;
         if (isHeap()) { ba = level->heap()->data(); bh = level->heap()->heapSize(); }
         auto snap = level->clone();
         int alarm0 = level->score.alarm;
         f();
         bool changed = !level->log.empty() || level->score.alarm != alarm0 || level->status != LevelStatus::Playing;
-        if (changed) undoStack.push_back(std::move(snap));
+        if (changed) undoStack.push_back(mv(snap));
         if (undoStack.size() > 200) undoStack.erase(undoStack.begin());
         if (!level->message.empty()) history.push_back((level->messageIsError ? "! " : "> ") + level->message);
         loadAnimation(bt, ba, bh);
@@ -124,7 +125,7 @@ class LevelScreen : public Screen {
     void undo() {
         if (undoStack.empty()) return;
         ScoreState s = level->score;
-        level = std::move(undoStack.back());
+        level = mv(undoStack.back());
         undoStack.pop_back();
         s.undos++;
         level->score = s;                // alarm and penalties are NOT refunded
@@ -209,7 +210,7 @@ class LevelScreen : public Screen {
     }
 
 public:
-    LevelScreen(App& a, std::unique_ptr<Level> l) : Screen(a), level(std::move(l)) {
+    LevelScreen(App& a, Box<Level> l) : Screen(a), level(mv(l)) {
         speedSlider.label = "Animation speed";
         speedSlider.value = (float)((app.save.speed - 0.25) / 2.75);
         numberBox.placeholder = "type a number";
@@ -326,7 +327,7 @@ public:
         if (endTimer >= 0 && anim.finished()) {
             endTimer += dt;
             if (endTimer > 0.9) {
-                app.switchTo(app.makeResult(std::move(level)));
+                app.switchTo(app.makeResult(mv(level)));
                 return;
             }
         }
@@ -335,69 +336,69 @@ public:
 
     void drawHud(sf::RenderWindow& w) {
         sf::FloatRect r = rightPanel();
-        drawPanel(w, r, Theme::Panel, Theme::PanelEdge);
+        drawPanel(w, r, Theme::Panel(), Theme::PanelEdge());
         const Fonts& f = app.fonts;
         float x = r.left + 14, y = r.top + 10, width = r.width - 28;
         const LevelDef& d = level->def;
         std::string head = level->isEndless() ? "ENDLESS MODE" : "ACT " + std::to_string(d.act) + " - " + d.actTitle;
-        drawText(w, f.bold, head, x, y, 13, Theme::Gold);
+        drawText(w, f.bold, head, x, y, 13, Theme::Gold());
         y += 20;
-        y = drawWrapped(w, f.bold, (level->isEndless() ? "" : d.id + "  ") + d.title, x, y, 19, Theme::Text, width);
+        y = drawWrapped(w, f.bold, (level->isEndless() ? "" : d.id + "  ") + d.title, x, y, 19, Theme::Text(), width);
         y += 6;
         // alarm meter
         if (!level->isEndless()) {
             const ScoreState& s = level->score;
-            drawText(w, f.bold, "ALARM", x, y, 13, Theme::Dim);
-            float frac = s.capacity > 0 ? std::min(1.f, (float)s.alarm / s.capacity) : 0.f;
+            drawText(w, f.bold, "ALARM", x, y, 13, Theme::Dim());
+            float frac = s.capacity > 0 ? minOf(1.f, (float)s.alarm / s.capacity) : 0.f;
             sf::RectangleShape bg(sf::Vector2f(width - 60, 18));
             bg.setPosition(x + 60, y);
             bg.setFillColor(sf::Color(40, 40, 52));
             bg.setOutlineThickness(1);
-            bg.setOutlineColor(Theme::PanelEdge);
+            bg.setOutlineColor(Theme::PanelEdge());
             w.draw(bg);
             sf::RectangleShape fg(sf::Vector2f((width - 60) * frac, 18));
             fg.setPosition(x + 60, y);
-            fg.setFillColor(frac < 0.6f ? Theme::Balanced : frac < 0.85f ? Theme::Warning : Theme::Violation);
+            fg.setFillColor(frac < 0.6f ? Theme::Balanced() : frac < 0.85f ? Theme::Warning() : Theme::Violation());
             w.draw(fg);
-            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), x + 60 + (width - 60) / 2, y, 13, Theme::Text, true);
+            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), x + 60 + (width - 60) / 2, y, 13, Theme::Text(), true);
             y += 26;
             drawText(w, f.regular, "Steps " + std::to_string(s.steps) + " (optimal " + std::to_string(s.optimal) +
-                                       ")   Penalties " + std::to_string(s.penalties), x, y, 14, Theme::Text);
+                                       ")   Penalties " + std::to_string(s.penalties), x, y, 14, Theme::Text());
             y += 20;
             int stars = s.stars(true);
             std::string st;
             for (int i = 0; i < 3; ++i) st += i < stars ? "\xE2\x98\x85" : "\xE2\x98\x86";
             drawText(w, f.regular, "Score " + std::to_string(level->finalScore()) + "   On track for " + st +
-                                       (s.hintUsed ? " (hint used)" : ""), x, y, 14, Theme::Gold);
+                                       (s.hintUsed ? " (hint used)" : ""), x, y, 14, Theme::Gold());
             y += 24;
         }
-        drawText(w, f.bold, "OBJECTIVE", x, y, 13, Theme::Gold);
+        drawText(w, f.bold, "OBJECTIVE", x, y, 13, Theme::Gold());
         y += 18;
-        y = drawWrapped(w, f.regular, level->objective(), x, y, 15, Theme::Text, width);
+        y = drawWrapped(w, f.regular, level->objective(), x, y, 15, Theme::Text(), width);
         y += 6;
-        for (auto& line : level->info()) y = drawWrapped(w, f.regular, line, x, y, 13, Theme::Dim, width, 2);
+        for (auto& line : level->info()) y = drawWrapped(w, f.regular, line, x, y, 13, Theme::Dim(), width, 2);
         y += 8;
         if (!level->message.empty()) {
-            y = drawWrapped(w, f.regular, level->message, x, y, 14, level->messageIsError ? Theme::Error : Theme::Ok, width);
+            y = drawWrapped(w, f.regular, level->message, x, y, 14, level->messageIsError ? Theme::Error() : Theme::Ok(), width);
             y += 6;
         }
         if (hintTimer > 0 && !hint.text.empty()) {
-            y = drawWrapped(w, f.regular, "Hint: " + hint.text, x, y, 14, Theme::Gold, width);
+            y = drawWrapped(w, f.regular, "Hint: " + hint.text, x, y, 14, Theme::Gold(), width);
             y += 6;
         }
         if (level->wantsNumber()) {
-            drawText(w, f.regular, level->numberPrompt(), x, y, 14, Theme::Text);
+            drawText(w, f.regular, level->numberPrompt(), x, y, 14, Theme::Text());
             y += 20;
             numberBox.rect = sf::FloatRect(x, y, 140, 34);
             numberBox.focused = true;
             numberBox.draw(w, f);
             levelButtons.back().rect = sf::FloatRect(x + 150, y, 120, 34);
             y += 44;
-            std::vector<Button> others(levelButtons.begin(), levelButtons.end() - 1);
+            List<Button> others(levelButtons.begin(), levelButtons.end() - 1);
             y = layoutButtons(others, x, y, width, 34, 8, &f.regular) + 8;
             for (size_t i = 0; i < others.size(); ++i) levelButtons[i].rect = others[i].rect;
         } else {
-            drawText(w, f.bold, levelButtons.empty() ? "" : "ACTIONS", x, y, 13, Theme::Gold);
+            drawText(w, f.bold, levelButtons.empty() ? "" : "ACTIONS", x, y, 13, Theme::Gold());
             if (!levelButtons.empty()) y += 18;
             y = layoutButtons(levelButtons, x, y, width, 36, 8, &f.regular) + 8;
         }
@@ -407,12 +408,12 @@ public:
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         // title bar
-        drawText(w, f.bold, "VAULT HEIST", 14, 12, 20, Theme::Gold);
-        drawText(w, f.regular, level->def.mission, 160, 16, 14, Theme::Dim);
+        drawText(w, f.bold, "VAULT HEIST", 14, 12, 20, Theme::Gold());
+        drawText(w, f.regular, level->def.mission, 160, 16, 14, Theme::Dim());
 
         // ----- canvas
         sf::FloatRect cr = canvasRect();
-        drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge);
+        drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge());
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame();
         bool animating = anim.active() && !anim.finished();
@@ -430,8 +431,7 @@ public:
             sc.cur = &live;
             sc.t = 1.0;
         }
-        const Level* lv = level.get();
-        sc.decor = [lv](int id) { return lv->decorate(id); };
+        sc.decor = level.get();
         sc.hoverId = hoverId;
         sc.selectedId = level->selected();
         sc.pulse = 0.5f + 0.5f * (float)std::sin(clockT * 6.0);
@@ -449,7 +449,7 @@ public:
         if (draggingNode && pressId >= 0) {      // rubber band from the dragged room to the pointer
             sf::Vector2f from;
             if (LayoutEngine::find(lastPositions, pressId, from)) {
-                sf::Vertex ln[] = {sf::Vertex(from, Theme::Gold), sf::Vertex(dragWorld, Theme::Gold)};
+                sf::Vertex ln[] = {sf::Vertex(from, Theme::Gold()), sf::Vertex(dragWorld, Theme::Gold())};
                 w.draw(ln, 2, sf::Lines);
                 sf::CircleShape c(app.layout.radius);
                 c.setOrigin(app.layout.radius, app.layout.radius);
@@ -459,14 +459,14 @@ public:
             }
         }
         app.useUiView();
-        if (sc.cur->snap.empty()) drawText(w, f.regular, "(empty)", cr.left + cr.width / 2, cr.top + cr.height / 2, 18, Theme::Dim, true);
+        if (sc.cur->snap.empty()) drawText(w, f.regular, "(empty)", cr.left + cr.width / 2, cr.top + cr.height / 2, 18, Theme::Dim(), true);
         app.renderer.drawLegend(w, {cr.left + 10, cr.top + cr.height - 22});
 
         // ----- heap array view
         cellRects.clear();
         if (isHeap()) {
             sf::FloatRect ar = arrayRect();
-            drawPanel(w, ar, sf::Color(22, 24, 36), Theme::PanelEdge);
+            drawPanel(w, ar, sf::Color(22, 24, 36), Theme::PanelEdge());
             cellRects = app.renderer.drawHeapArray(w, sc, ar);
         }
         // ----- token tray (reconstruction)
@@ -474,19 +474,19 @@ public:
         auto toks = level->tokens();
         if (!toks.empty()) {
             sf::FloatRect tr(cr.left, cr.top + cr.height + 6, cr.width, 62);
-            drawPanel(w, tr, sf::Color(22, 24, 36), Theme::PanelEdge);
-            drawText(w, f.bold, "TOKENS - drag onto a room", tr.left + 10, tr.top + 4, 12, Theme::Gold);
+            drawPanel(w, tr, sf::Color(22, 24, 36), Theme::PanelEdge());
+            drawText(w, f.bold, "TOKENS - drag onto a room", tr.left + 10, tr.top + 4, 12, Theme::Gold());
             for (size_t i = 0; i < toks.size(); ++i) {
                 sf::FloatRect r(tr.left + 10 + i * 58.f, tr.top + 22, 50, 34);
                 tokenRects.push_back(r);
                 if ((int)i == tokenDrag) continue;
-                drawPanel(w, r, sf::Color(90, 70, 30), Theme::Gold);
-                drawText(w, f.bold, std::to_string(toks[i]), r.left + 25, r.top + 7, 16, Theme::Text, true);
+                drawPanel(w, r, sf::Color(90, 70, 30), Theme::Gold());
+                drawText(w, f.bold, std::to_string(toks[i]), r.left + 25, r.top + 7, 16, Theme::Text(), true);
             }
             if (tokenDrag >= 0 && tokenDrag < (int)toks.size()) {
                 sf::FloatRect r(tokenPos.x - 25, tokenPos.y - 17, 50, 34);
-                drawPanel(w, r, sf::Color(130, 100, 40), Theme::Gold);
-                drawText(w, f.bold, std::to_string(toks[tokenDrag]), r.left + 25, r.top + 7, 16, Theme::Text, true);
+                drawPanel(w, r, sf::Color(130, 100, 40), Theme::Gold());
+                drawText(w, f.bold, std::to_string(toks[tokenDrag]), r.left + 25, r.top + 7, 16, Theme::Text(), true);
             }
         }
         // tooltip
@@ -506,13 +506,13 @@ public:
         snprintf(sp, sizeof sp, "x%.2f", app.save.speed);
         speedSlider.draw(w, f, sp);
         scrubber = sf::FloatRect(bp.left, ty + 38, bp.width, 10);
-        drawPanel(w, scrubber, sf::Color(40, 40, 52), Theme::PanelEdge);
+        drawPanel(w, scrubber, sf::Color(40, 40, 52), Theme::PanelEdge());
         sf::RectangleShape prog(sf::Vector2f(scrubber.width * anim.progress(), scrubber.height));
         prog.setPosition(scrubber.left, scrubber.top);
-        prog.setFillColor(Theme::Gold);
+        prog.setFillColor(Theme::Gold());
         w.draw(prog);
         drawText(w, f.regular, "frame " + std::to_string(anim.active() ? anim.index() : 0) + "/" +
-                                   std::to_string(anim.active() ? anim.count() - 1 : 0), scrubber.left + scrubber.width - 4, ty + 50, 11, Theme::Dim);
+                                   std::to_string(anim.active() ? anim.count() - 1 : 0), scrubber.left + scrubber.width - 4, ty + 50, 11, Theme::Dim());
         drawEventLog(w, f, sf::FloatRect(bp.left, ty + 66, bp.width, bp.height - 66), history, anim);
 
         drawHud(w);
@@ -521,8 +521,8 @@ public:
 
 } // namespace
 
-std::unique_ptr<Screen> App::makeLevel(const std::string& id, bool resumeEndless) {
-    std::unique_ptr<Level> l;
+Box<Screen> App::makeLevel(const std::string& id, bool resumeEndless) {
+    Box<Level> l;
     const LevelDef* d = levels.find(id);
     if (!d) return makeMenu();
     if (resumeEndless && save.hasEndless) {
@@ -531,5 +531,5 @@ std::unique_ptr<Screen> App::makeLevel(const std::string& id, bool resumeEndless
     }
     if (!l) l = createLevel(*d);
     if (!l) return makeMenu();
-    return std::make_unique<LevelScreen>(*this, std::move(l));
+    return makeBox<LevelScreen>(*this, mv(l));
 }

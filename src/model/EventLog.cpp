@@ -1,6 +1,8 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "EventLog.h"
 
-const char* eventTypeName(EventType t) {
+const char* eventTypeName(int t) {
     switch (t) {
         case EventType::VISIT: return "VISIT";
         case EventType::COMPARE: return "COMPARE";
@@ -75,8 +77,8 @@ std::string EventLog::describe(const Event& e) {
     return n + ": " + s;
 }
 
-std::vector<Event> EventLog::reversed() const {
-    std::vector<Event> r;
+List<Event> EventLog::reversed() const {
+    List<Event> r;
     for (size_t i = events_.size(); i-- > 0;) r.push_back(events_[i]);
     return r;
 }

@@ -1,6 +1,7 @@
 // Sandbox: free-form tree / heap editor exposing every operation (Section 6.1)
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <cmath>
-#include <random>
 #include "../game/LevelTypes.h"
 #include "../model/Serializer.h"
 #include "../model/Validator.h"
@@ -9,11 +10,11 @@
 
 namespace {
 
-enum class Kind { Binary, BST, AVL, Heap };
-const char* kindName(Kind k) { return k == Kind::Binary ? "Binary" : k == Kind::BST ? "BST" : k == Kind::AVL ? "AVL" : "MaxHeap"; }
+struct Kind { static constexpr int Binary = 0, BST = 1, AVL = 2, Heap = 3; };   // no enums
+const char* kindName(int k) { return k == Kind::Binary ? "Binary" : k == Kind::BST ? "BST" : k == Kind::AVL ? "AVL" : "MaxHeap"; }
 
-class SandboxScreen : public Screen {
-    Kind kind = Kind::BST;
+class SandboxScreen : public Screen, public DecorSource {
+    int kind = Kind::BST;
     BinaryTree bt;
     BST bst;
     AVLTree avl;
@@ -21,14 +22,14 @@ class SandboxScreen : public Screen {
     EventLog log;
     AnimationController anim;
     Canvas canvas;
-    std::vector<std::string> history;
-    std::vector<Button> typeButtons, opButtons, toolButtons;
+    List<std::string> history;
+    List<Button> typeButtons, opButtons, toolButtons;
     TextBox input;
     int sel = -1, sel2 = -1, hoverId = -1;
     bool fitted = false;
-    std::vector<NodePos> lastPositions;
-    std::vector<sf::FloatRect> cellRects;
-    std::mt19937 rng{20261116};
+    List<NodePos> lastPositions;
+    List<sf::FloatRect> cellRects;
+    Rng rng{20261116ULL};
     double clockT = 0;
     Slider speedSlider;
     std::string status;
@@ -68,7 +69,7 @@ class SandboxScreen : public Screen {
     template <class F>
     void run(F f) {
         std::string before = tree() ? Serializer::serializeIds(tree()->root()) : "";
-        std::vector<int> ba = heap.data();
+        List<int> ba = heap.data();
         int bh = heap.heapSize();
         log.clear();
         f();
@@ -101,7 +102,7 @@ class SandboxScreen : public Screen {
     }
     bool hasNum() const { return !input.ints().empty(); }
 
-    void emitVisits(const std::vector<int>& ids, const std::string& name) {
+    void emitVisits(const List<int>& ids, const std::string& name) {
         for (int id : ids) { Event e; e.type = EventType::VISIT; e.a = id; log.add(e); }
         Event d;
         d.type = EventType::DONE;
@@ -115,10 +116,10 @@ class SandboxScreen : public Screen {
         if (n < 1) n = 1;
         if (n > 200) n = 200;
         unsigned seed = (unsigned)rng();
-        std::vector<int> keys = seededPermutation(1, std::max(99, 3 * n), seed);
+        List<int> keys = seededPermutation(1, maxOf(99, 3 * n), seed);
         keys.resize(n);
         switch (kind) {
-            case Kind::Binary: bt = BinaryTree::randomTree(n, seed, 1, std::max(99, 3 * n)); break;
+            case Kind::Binary: bt = BinaryTree::randomTree(n, seed, 1, maxOf(99, 3 * n)); break;
             case Kind::BST: bst = BST::fromKeys(keys); break;
             case Kind::AVL: { bool ab = avl.autoBalance; avl = AVLTree::fromKeys(keys, true); avl.autoBalance = ab; break; }
             case Kind::Heap: heap.load(keys); say("random (unordered) array - try Build Max Heap"); break;
@@ -201,7 +202,7 @@ class SandboxScreen : public Screen {
             } else if (id == "Range") {
                 int lo = num(0, 0), hi = num(1, lo);
                 int visited = 0;
-                std::vector<int> r;
+                List<int> r;
                 run([&] { r = b.rangeQuery(lo, hi, &visited); });
                 say("range: " + joinInts(t->valuesOf(r)) + " (" + std::to_string(visited) + " rooms visited)");
             } else if (id == "Min") { int m = b.findMin(); if (m >= 0) run([&] { emitVisits({m}, "min"); }); }
@@ -223,7 +224,7 @@ class SandboxScreen : public Screen {
             } else if (id == "Rank") say("rank(" + std::to_string(num(0, 0)) + ") = " + std::to_string(avl.rank(num(0, 0))) + " keys <= it");
             else if (id == "Count range") say("countInRange = " + std::to_string(avl.countInRange(num(0, 0), num(1, num(0, 0)))));
             else if (id == "Sorted 1..n") {
-                int n = std::max(1, std::min(200, num(0, 12)));
+                int n = maxOf(1, minOf(200, num(0, 12)));
                 log.enabled = false;                                 // bulk build: show the result only
                 run([&] { b.clear(); for (int i = 1; i <= n; ++i) b.insert(i); });
                 log.enabled = true;
@@ -252,7 +253,7 @@ class SandboxScreen : public Screen {
             run([&] { m = heap.extractMax(); });
             say("extracted " + std::to_string(m));
         } else if (id == "Build") {
-            std::vector<int> a = hasNum() ? input.ints() : heap.data();
+            List<int> a = hasNum() ? input.ints() : heap.data();
             if (a.size() > 200) a.resize(200);
             heap.swaps = heap.comparisons = 0;
             run([&] { heap.load(a); heap.buildMaxHeap(); });
@@ -262,7 +263,7 @@ class SandboxScreen : public Screen {
             run([&] { heap.heapify(); });
         } else if (id == "Heap Sort") {
             heap.swaps = heap.comparisons = 0;
-            std::vector<int> a = heap.data();
+            List<int> a = heap.data();
             run([&] { heap.heapSort(a); });
             say("heap sort: " + joinInts(heap.data()) + "  (" + std::to_string(heap.swaps) + " swaps, " +
                 std::to_string(heap.comparisons) + " comparisons)");
@@ -271,12 +272,13 @@ class SandboxScreen : public Screen {
 
     void buildButtons() {
         typeButtons.clear();
-        for (Kind k : {Kind::Binary, Kind::BST, Kind::AVL, Kind::Heap}) {
+        const int kinds[] = {Kind::Binary, Kind::BST, Kind::AVL, Kind::Heap};
+        for (int k : kinds) {
             Button b{{}, kindName(k), std::string("type:") + kindName(k)};
             b.highlight = k == kind;
             typeButtons.push_back(b);
         }
-        std::vector<std::string> ops;
+        List<std::string> ops;
         switch (kind) {
             case Kind::Binary: ops = {"Add Left", "Add Right", "Preorder", "Inorder", "Postorder", "Level order", "Mirror", "Height", "Diameter", "LCA", "Rebuild"}; break;
             case Kind::BST: ops = {"Insert", "Delete", "Search", "Range", "Min", "Max", "Successor", "Predecessor", "kth", "Sorted 1..n"}; break;
@@ -306,6 +308,25 @@ class SandboxScreen : public Screen {
     }
 
 public:
+    // DecorSource: AVL badges, the selected "A" room and heap violations
+    NodeDecor decorate(int id) const override {
+        NodeDecor d;
+        if (id == sel2) { d.mark = Mark::Target; d.badge = "A"; d.badgeMark = Mark::Target; }
+        if (kind == Kind::AVL && avl.find(id)) {
+            int b = avl.balanceFactor(id);
+            d.badge = "bf=" + std::string(b > 0 ? "+" : "") + std::to_string(b) + " s=" + std::to_string(avl.find(id)->size);
+            d.badgeMark = (b > 1 || b < -1) ? Mark::Violation : b == 0 ? Mark::Balanced : Mark::Warning;
+            if (b > 1 || b < -1) d.mark = Mark::Violation;
+        }
+        if (kind == Kind::Heap) {
+            if (id >= heap.heapSize()) { d.mark = Mark::Done; d.badge = "sorted"; }
+            else if (id > 0 && heap.data()[id] > heap.data()[(id - 1) / 2]) {
+                d.mark = Mark::Violation; d.badge = "> parent"; d.badgeMark = Mark::Violation;
+            }
+        }
+        return d;
+    }
+
     explicit SandboxScreen(App& a) : Screen(a) {
         log.captureSnapshots = true;
         relink();
@@ -322,7 +343,7 @@ public:
                 TreeNode* r = Serializer::deserializeValues(app.save.sandboxTree, nid);
                 tree()->adopt(r, nid);
             }
-            std::vector<int> arr;
+            List<int> arr;
             int hs;
             if (!app.save.sandboxHeap.empty() && Serializer::deserializeHeap(app.save.sandboxHeap, arr, hs)) heap.load(arr, hs);
         } catch (...) {}
@@ -399,10 +420,10 @@ public:
 
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
-        drawText(w, f.bold, "SANDBOX", 14, 12, 20, Theme::Gold);
-        drawText(w, f.regular, status, 140, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok : Theme::Error);
+        drawText(w, f.bold, "SANDBOX", 14, 12, 20, Theme::Gold());
+        drawText(w, f.regular, status, 140, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
         sf::FloatRect cr = canvasRect();
-        drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge);
+        drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge());
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame(), prevF, curF;
         Scene sc;
@@ -414,25 +435,8 @@ public:
         } else {
             sc.prev = &live; sc.cur = &live;
         }
-        bool isAvl = kind == Kind::AVL, isHeap = kind == Kind::Heap;
-        int s2 = sel2;
-        const AVLTree* a = &avl;
-        const MaxHeap* hp = &heap;
-        sc.decor = [isAvl, isHeap, s2, a, hp](int id) {
-            NodeDecor d;
-            if (id == s2) { d.mark = Mark::Target; d.badge = "A"; d.badgeMark = Mark::Target; }
-            if (isAvl && a->find(id)) {
-                int b = a->balanceFactor(id);
-                d.badge = "bf=" + std::string(b > 0 ? "+" : "") + std::to_string(b) + " s=" + std::to_string(a->find(id)->size);
-                d.badgeMark = (b > 1 || b < -1) ? Mark::Violation : b == 0 ? Mark::Balanced : Mark::Warning;
-                if (b > 1 || b < -1) d.mark = Mark::Violation;
-            }
-            if (isHeap) {
-                if (id >= hp->heapSize()) { d.mark = Mark::Done; d.badge = "sorted"; }
-                else if (id > 0 && hp->data()[id] > hp->data()[(id - 1) / 2]) { d.mark = Mark::Violation; d.badge = "> parent"; d.badgeMark = Mark::Violation; }
-            }
-            return d;
-        };
+        bool isHeap = kind == Kind::Heap;
+        sc.decor = this;                 // decorate() below
         sc.hoverId = hoverId;
         sc.selectedId = sel;
         sc.showHeightBadge = kind == Kind::BST || kind == Kind::Binary;
@@ -445,7 +449,7 @@ public:
         cellRects.clear();
         if (isHeap) {
             sf::FloatRect ar(cr.left, cr.top + cr.height + 6, cr.width, 112);
-            drawPanel(w, ar, sf::Color(22, 24, 36), Theme::PanelEdge);
+            drawPanel(w, ar, sf::Color(22, 24, 36), Theme::PanelEdge());
             cellRects = app.renderer.drawHeapArray(w, sc, ar);
         }
         if (hoverId >= 0) app.renderer.drawTooltip(w, sc.cur->snap, hoverId, app.mouse, isHeap);
@@ -462,22 +466,22 @@ public:
 
         // right panel: type switch, input, operations, info
         sf::FloatRect r = rightPanel();
-        drawPanel(w, r, Theme::Panel, Theme::PanelEdge);
+        drawPanel(w, r, Theme::Panel(), Theme::PanelEdge());
         float x = r.left + 14, y = r.top + 12, width = r.width - 28;
-        drawText(w, f.bold, "TREE TYPE", x, y, 13, Theme::Gold);
+        drawText(w, f.bold, "TREE TYPE", x, y, 13, Theme::Gold());
         y = layoutButtons(typeButtons, x, y + 18, width, 34, 6, &f.regular) + 12;
         for (auto& b : typeButtons) b.draw(w, f, app.mouse);
-        drawText(w, f.bold, "INPUT", x, y, 13, Theme::Gold);
+        drawText(w, f.bold, "INPUT", x, y, 13, Theme::Gold());
         input.rect = sf::FloatRect(x, y + 18, width, 34);
         input.focused = true;
         input.draw(w, f);
         y += 62;
-        drawText(w, f.bold, "OPERATIONS", x, y, 13, Theme::Gold);
+        drawText(w, f.bold, "OPERATIONS", x, y, 13, Theme::Gold());
         y = layoutButtons(opButtons, x, y + 18, width, 32, 6, &f.regular, 14) + 14;
         for (auto& b : opButtons) b.draw(w, f, app.mouse);
-        drawText(w, f.bold, "INFO", x, y, 13, Theme::Gold);
+        drawText(w, f.bold, "INFO", x, y, 13, Theme::Gold());
         y += 18;
-        std::vector<std::string> info;
+        List<std::string> info;
         if (tree()) {
             info.push_back("rooms " + std::to_string(tree()->count()) + "   height " + std::to_string(tree()->height()) +
                            "   diameter " + std::to_string(tree()->diameter()));
@@ -491,10 +495,10 @@ public:
             info.push_back("Build uses the numbers typed in INPUT (or the current array).");
         }
         info.push_back("Range / Count range: type two numbers 'lo hi'. Random: type n.");
-        for (auto& l : info) y = drawWrapped(w, f.regular, l, x, y, 13, Theme::Dim, width, 2);
+        for (auto& l : info) y = drawWrapped(w, f.regular, l, x, y, 13, Theme::Dim(), width, 2);
     }
 };
 
 } // namespace
 
-std::unique_ptr<Screen> App::makeSandbox() { return std::make_unique<SandboxScreen>(*this); }
+Box<Screen> App::makeSandbox() { return makeBox<SandboxScreen>(*this); }

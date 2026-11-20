@@ -1,3 +1,5 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "Validator.h"
 #include <climits>
 
@@ -12,8 +14,8 @@ std::string ValidationResult::summary() const {
 namespace Validator {
 
 // every node of the tree, any order, O(n)
-static std::vector<const TreeNode*> allNodes(const BinaryTree& t) {
-    std::vector<const TreeNode*> out, st;
+static List<const TreeNode*> allNodes(const BinaryTree& t) {
+    List<const TreeNode*> out, st;
     if (t.root()) st.push_back(t.root());
     while (!st.empty()) {
         const TreeNode* n = st.back();
@@ -32,8 +34,8 @@ ValidationResult checkStructure(const BinaryTree& t) {
     if (root->parent) r.fail("root has a parent pointer");
     // ids are in [0, nextId); a seen[] array detects cycles / shared nodes
     int cap = t.nextId();
-    std::vector<char> seen(cap > 0 ? cap : 1, 0);
-    std::vector<const TreeNode*> st{root};
+    List<char> seen(cap > 0 ? cap : 1, 0);
+    List<const TreeNode*> st{root};
     int visited = 0;
     while (!st.empty()) {
         const TreeNode* n = st.back();
@@ -59,7 +61,7 @@ ValidationResult checkBST(const BST& t) {
     if (!r.ok) return r;
     // each node must lie strictly inside (lo, hi) inherited from its ancestors
     struct Item { const TreeNode* n; long long lo, hi; };
-    std::vector<Item> st;
+    List<Item> st;
     if (t.root()) st.push_back({t.root(), LLONG_MIN, LLONG_MAX});
     while (!st.empty()) {
         Item it = st.back();

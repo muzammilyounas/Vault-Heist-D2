@@ -1,8 +1,8 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "BinaryTree.h"
 #include "Serializer.h"
-#include <random>
 #include <stdexcept>
-#include <unordered_map>
 
 // ============================================================================
 // lifetime
@@ -11,7 +11,7 @@ BinaryTree::~BinaryTree() { destroy(root_); }
 
 void BinaryTree::destroy(TreeNode* n) {
     // iterative to survive degenerate (height = n) trees without deep recursion
-    std::vector<TreeNode*> st;
+    List<TreeNode*> st;
     if (n) st.push_back(n);
     while (!st.empty()) {
         TreeNode* c = st.back();
@@ -79,7 +79,7 @@ void BinaryTree::emit(Event e) const {
 int BinaryTree::count() const { return (int)preorderIterative().size(); }
 
 TreeNode* BinaryTree::find(int id) const {
-    std::vector<TreeNode*> st;
+    List<TreeNode*> st;
     if (root_) st.push_back(root_);
     while (!st.empty()) {
         TreeNode* n = st.back();
@@ -92,7 +92,7 @@ TreeNode* BinaryTree::find(int id) const {
 }
 
 TreeNode* BinaryTree::findByValue(int value) const {
-    std::vector<TreeNode*> st;
+    List<TreeNode*> st;
     if (root_) st.push_back(root_);
     while (!st.empty()) {
         TreeNode* n = st.back();
@@ -104,8 +104,8 @@ TreeNode* BinaryTree::findByValue(int value) const {
     return nullptr;
 }
 
-std::vector<int> BinaryTree::valuesOf(const std::vector<int>& ids) const {
-    std::vector<int> out;
+List<int> BinaryTree::valuesOf(const List<int>& ids) const {
+    List<int> out;
     for (int id : ids) {
         TreeNode* n = find(id);
         out.push_back(n ? n->value : 0);
@@ -144,23 +144,21 @@ void BinaryTree::adopt(TreeNode* r, int nextId) {
 }
 
 BinaryTree BinaryTree::randomTree(int n, unsigned seed, int minValue, int maxValue) {
-    std::mt19937 rng(seed);
+    Rng rng(seed);
     // distinct values: partial Fisher-Yates over the value range
-    std::vector<int> pool;
+    List<int> pool;
     for (int v = minValue; v <= maxValue; ++v) pool.push_back(v);
     if ((int)pool.size() < n) throw std::invalid_argument("value range too small");
     for (int i = 0; i < n; ++i) {
-        std::uniform_int_distribution<int> d(i, (int)pool.size() - 1);
-        int j = d(rng);
-        std::swap(pool[i], pool[j]);
+        int j = rng.range(i, (int)pool.size() - 1);
+        swapVals(pool[i], pool[j]);
     }
     BinaryTree t;
     if (n <= 0) return t;
     t.root_ = t.newNode(pool[0]);
-    std::vector<TreeNode*> open{t.root_};   // nodes with at least one free slot
+    List<TreeNode*> open{t.root_};   // nodes with at least one free slot
     for (int i = 1; i < n; ++i) {
-        std::uniform_int_distribution<int> pick(0, (int)open.size() - 1);
-        int k = pick(rng);
+        int k = rng.range(0, (int)open.size() - 1);
         TreeNode* p = open[k];
         int side;
         if (!p->left && !p->right) side = (int)(rng() % 2);
@@ -181,41 +179,41 @@ BinaryTree BinaryTree::randomTree(int n, unsigned seed, int minValue, int maxVal
 // ============================================================================
 // traversals - recursive
 // ============================================================================
-static void preRec(const TreeNode* n, std::vector<int>& o) {
+static void preRec(const TreeNode* n, List<int>& o) {
     if (!n) return;
     o.push_back(n->id); preRec(n->left, o); preRec(n->right, o);
 }
-static void inRec(const TreeNode* n, std::vector<int>& o) {
+static void inRec(const TreeNode* n, List<int>& o) {
     if (!n) return;
     inRec(n->left, o); o.push_back(n->id); inRec(n->right, o);
 }
-static void postRec(const TreeNode* n, std::vector<int>& o) {
+static void postRec(const TreeNode* n, List<int>& o) {
     if (!n) return;
     postRec(n->left, o); postRec(n->right, o); o.push_back(n->id);
 }
-static void levelRec(const TreeNode* n, int level, std::vector<int>& o) {
+static void levelRec(const TreeNode* n, int level, List<int>& o) {
     if (!n) return;
     if (level == 1) { o.push_back(n->id); return; }
     levelRec(n->left, level - 1, o);
     levelRec(n->right, level - 1, o);
 }
 
-std::vector<int> BinaryTree::preorder() const { std::vector<int> o; preRec(root_, o); return o; }
-std::vector<int> BinaryTree::inorder() const { std::vector<int> o; inRec(root_, o); return o; }
-std::vector<int> BinaryTree::postorder() const { std::vector<int> o; postRec(root_, o); return o; }
-std::vector<int> BinaryTree::levelOrderRecursive() const {
-    std::vector<int> o;
+List<int> BinaryTree::preorder() const { List<int> o; preRec(root_, o); return o; }
+List<int> BinaryTree::inorder() const { List<int> o; inRec(root_, o); return o; }
+List<int> BinaryTree::postorder() const { List<int> o; postRec(root_, o); return o; }
+List<int> BinaryTree::levelOrderRecursive() const {
+    List<int> o;
     int h = height();
     for (int l = 1; l <= h; ++l) levelRec(root_, l, o);
     return o;
 }
 
 // ============================================================================
-// traversals - iterative (explicit stack / queue built on std::vector)
+// traversals - iterative (explicit stack / queue built on List)
 // ============================================================================
-std::vector<int> BinaryTree::preorderIterative() const {
-    std::vector<int> o;
-    std::vector<TreeNode*> st;
+List<int> BinaryTree::preorderIterative() const {
+    List<int> o;
+    List<TreeNode*> st;
     if (root_) st.push_back(root_);
     while (!st.empty()) {
         TreeNode* n = st.back();
@@ -227,9 +225,9 @@ std::vector<int> BinaryTree::preorderIterative() const {
     return o;
 }
 
-std::vector<int> BinaryTree::inorderIterative() const {
-    std::vector<int> o;
-    std::vector<TreeNode*> st;
+List<int> BinaryTree::inorderIterative() const {
+    List<int> o;
+    List<TreeNode*> st;
     TreeNode* cur = root_;
     while (cur || !st.empty()) {
         while (cur) { st.push_back(cur); cur = cur->left; }
@@ -241,9 +239,9 @@ std::vector<int> BinaryTree::inorderIterative() const {
     return o;
 }
 
-std::vector<int> BinaryTree::postorderIterative() const {
-    std::vector<int> o;
-    std::vector<TreeNode*> st;
+List<int> BinaryTree::postorderIterative() const {
+    List<int> o;
+    List<TreeNode*> st;
     TreeNode* cur = root_;
     TreeNode* lastVisited = nullptr;
     while (cur || !st.empty()) {
@@ -260,9 +258,9 @@ std::vector<int> BinaryTree::postorderIterative() const {
     return o;
 }
 
-std::vector<int> BinaryTree::levelOrder() const {
-    std::vector<int> o;
-    std::vector<TreeNode*> q;        // queue = vector + head index
+List<int> BinaryTree::levelOrder() const {
+    List<int> o;
+    List<TreeNode*> q;        // queue = vector + head index
     size_t head = 0;
     if (root_) q.push_back(root_);
     while (head < q.size()) {
@@ -274,7 +272,7 @@ std::vector<int> BinaryTree::levelOrder() const {
     return o;
 }
 
-std::vector<int> BinaryTree::traversal(const std::string& name) const {
+List<int> BinaryTree::traversal(const std::string& name) const {
     if (name == "preorder") return preorder();
     if (name == "inorder") return inorder();
     if (name == "postorder") return postorder();
@@ -285,23 +283,23 @@ std::vector<int> BinaryTree::traversal(const std::string& name) const {
 // ============================================================================
 // reconstruction
 // ============================================================================
-static void checkInputs(const std::vector<int>& a, const std::vector<int>& in,
-                        std::unordered_map<int, int>& pos) {
+static void checkInputs(const List<int>& a, const List<int>& in,
+                        IntMap& pos) {
     if (a.size() != in.size()) throw std::invalid_argument("traversal lengths differ");
     for (int i = 0; i < (int)in.size(); ++i) {
-        if (pos.count(in[i])) throw std::invalid_argument("values must be distinct");
-        pos[in[i]] = i;
+        if (pos.contains(in[i])) throw std::invalid_argument("values must be distinct");
+        pos.put(in[i], i);
     }
     for (int v : a)
-        if (!pos.count(v)) throw std::invalid_argument("traversals contain different values");
+        if (!pos.contains(v)) throw std::invalid_argument("traversals contain different values");
 }
 
 // pre[preL..] with inorder window [inL, inR]
-static TreeNode* buildPI(const std::vector<int>& pre, int& preIdx, int inL, int inR,
-                         std::unordered_map<int, int>& pos, int& nextId, TreeNode* parent) {
+static TreeNode* buildPI(const List<int>& pre, int& preIdx, int inL, int inR,
+                         IntMap& pos, int& nextId, TreeNode* parent) {
     if (inL > inR) return nullptr;
     int v = pre[preIdx++];
-    int m = pos[v];
+    int m = pos.get(v);
     if (m < inL || m > inR) throw std::invalid_argument("traversals are inconsistent");
     TreeNode* n = new TreeNode(nextId++, v);
     n->parent = parent;
@@ -311,11 +309,11 @@ static TreeNode* buildPI(const std::vector<int>& pre, int& preIdx, int inL, int 
 }
 
 // post consumed from the back: root, then RIGHT subtree, then left
-static TreeNode* buildPostI(const std::vector<int>& post, int& postIdx, int inL, int inR,
-                            std::unordered_map<int, int>& pos, int& nextId, TreeNode* parent) {
+static TreeNode* buildPostI(const List<int>& post, int& postIdx, int inL, int inR,
+                            IntMap& pos, int& nextId, TreeNode* parent) {
     if (inL > inR) return nullptr;
     int v = post[postIdx--];
-    int m = pos[v];
+    int m = pos.get(v);
     if (m < inL || m > inR) throw std::invalid_argument("traversals are inconsistent");
     TreeNode* n = new TreeNode(nextId++, v);
     n->parent = parent;
@@ -324,8 +322,8 @@ static TreeNode* buildPostI(const std::vector<int>& post, int& postIdx, int inL,
     return n;
 }
 
-BinaryTree BinaryTree::buildFromPreIn(const std::vector<int>& pre, const std::vector<int>& in) {
-    std::unordered_map<int, int> pos;
+BinaryTree BinaryTree::buildFromPreIn(const List<int>& pre, const List<int>& in) {
+    IntMap pos(in.size());
     checkInputs(pre, in, pos);
     BinaryTree t;
     int idx = 0, nid = 0;
@@ -334,8 +332,8 @@ BinaryTree BinaryTree::buildFromPreIn(const std::vector<int>& pre, const std::ve
     return t;
 }
 
-BinaryTree BinaryTree::buildFromPostIn(const std::vector<int>& post, const std::vector<int>& in) {
-    std::unordered_map<int, int> pos;
+BinaryTree BinaryTree::buildFromPostIn(const List<int>& post, const List<int>& in) {
+    IntMap pos(in.size());
     checkInputs(post, in, pos);
     BinaryTree t;
     int idx = (int)post.size() - 1, nid = 0;
@@ -389,20 +387,20 @@ int BinaryTree::lca(int a, int b) const {
     return n ? n->id : -1;
 }
 
-std::vector<int> BinaryTree::pathTo(int id) const {
-    std::vector<int> p;
+List<int> BinaryTree::pathTo(int id) const {
+    List<int> p;
     TreeNode* n = find(id);
     for (; n; n = n->parent) p.push_back(n->id);
     // reverse into root..id order
-    for (size_t i = 0, j = p.size(); i + 1 < j; ++i, --j) std::swap(p[i], p[j - 1]);
+    for (size_t i = 0, j = p.size(); i + 1 < j; ++i, --j) swapVals(p[i], p[j - 1]);
     return p;
 }
 
-std::vector<int> BinaryTree::pathBetween(int a, int b) const {
+List<int> BinaryTree::pathBetween(int a, int b) const {
     int l = lca(a, b);
     if (l < 0) return {};
-    std::vector<int> pa = pathTo(a), pb = pathTo(b);
-    std::vector<int> out;
+    List<int> pa = pathTo(a), pb = pathTo(b);
+    List<int> out;
     // a up to lca
     for (size_t i = pa.size(); i-- > 0;) {
         out.push_back(pa[i]);
@@ -420,7 +418,7 @@ std::vector<int> BinaryTree::pathBetween(int a, int b) const {
 // ============================================================================
 // mirror / comparison
 // ============================================================================
-static void mirrorRec(TreeNode* n, const BinaryTree& t, std::vector<TreeNode*>& order) {
+static void mirrorRec(TreeNode* n, const BinaryTree& t, List<TreeNode*>& order) {
     if (!n) return;
     mirrorRec(n->left, t, order);
     mirrorRec(n->right, t, order);
@@ -428,10 +426,10 @@ static void mirrorRec(TreeNode* n, const BinaryTree& t, std::vector<TreeNode*>& 
 }
 
 void BinaryTree::mirror() {
-    std::vector<TreeNode*> order;          // postorder = bottom-up
+    List<TreeNode*> order;          // postorder = bottom-up
     mirrorRec(root_, *this, order);
     for (TreeNode* n : order) {
-        std::swap(n->left, n->right);
+        swapVals(n->left, n->right);
         emit({EventType::SWAP_CHILDREN, n->id});
     }
 }
@@ -439,7 +437,7 @@ void BinaryTree::mirror() {
 bool BinaryTree::swapChildren(int id) {
     TreeNode* n = find(id);
     if (!n) return false;
-    std::swap(n->left, n->right);
+    swapVals(n->left, n->right);
     emit({EventType::SWAP_CHILDREN, n->id});
     return true;
 }

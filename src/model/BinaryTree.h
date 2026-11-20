@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "TreeNode.h"
 #include "EventLog.h"
 
@@ -32,7 +33,7 @@ public:
     int nextId() const { return nextId_; }
     TreeNode* find(int id) const;              // by id, O(n)
     TreeNode* findByValue(int value) const;    // first match in preorder, O(n)
-    std::vector<int> valuesOf(const std::vector<int>& ids) const;
+    List<int> valuesOf(const List<int>& ids) const;
 
     // --- manual construction (Act 1 / Sandbox) -----------------------------
     int addRoot(int value);                    // returns id (or -1 if a root exists)
@@ -42,20 +43,20 @@ public:
     static BinaryTree randomTree(int n, unsigned seed, int minValue, int maxValue);
 
     // --- traversals --------------------------------------------------------
-    std::vector<int> preorder() const;
-    std::vector<int> inorder() const;
-    std::vector<int> postorder() const;
-    std::vector<int> levelOrder() const;
-    std::vector<int> preorderIterative() const;
-    std::vector<int> inorderIterative() const;
-    std::vector<int> postorderIterative() const;
-    std::vector<int> levelOrderRecursive() const;
+    List<int> preorder() const;
+    List<int> inorder() const;
+    List<int> postorder() const;
+    List<int> levelOrder() const;
+    List<int> preorderIterative() const;
+    List<int> inorderIterative() const;
+    List<int> postorderIterative() const;
+    List<int> levelOrderRecursive() const;
     // Traversal by name ("preorder", "inorder", "postorder", "levelorder")
-    std::vector<int> traversal(const std::string& name) const;
+    List<int> traversal(const std::string& name) const;
 
     // --- reconstruction (values must be distinct; throws invalid_argument) --
-    static BinaryTree buildFromPreIn(const std::vector<int>& pre, const std::vector<int>& in);
-    static BinaryTree buildFromPostIn(const std::vector<int>& post, const std::vector<int>& in);
+    static BinaryTree buildFromPreIn(const List<int>& pre, const List<int>& in);
+    static BinaryTree buildFromPostIn(const List<int>& post, const List<int>& in);
 
     // --- measures ----------------------------------------------------------
     int height() const { return heightOf(root_); }
@@ -66,8 +67,8 @@ public:
 
     // --- paths / LCA ---------------------------------------------------------
     int lca(int a, int b) const;               // ids; -1 if either is missing
-    std::vector<int> pathTo(int id) const;     // root .. id (empty if missing)
-    std::vector<int> pathBetween(int a, int b) const;  // a .. lca .. b
+    List<int> pathTo(int id) const;     // root .. id (empty if missing)
+    List<int> pathBetween(int a, int b) const;  // a .. lca .. b
 
     // --- mirror / comparison --------------------------------------------------
     void mirror();                             // emits SWAP_CHILDREN bottom-up

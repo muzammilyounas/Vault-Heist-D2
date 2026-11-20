@@ -1,3 +1,5 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "Json.h"
 #include <cstdlib>
 #include <fstream>
@@ -133,20 +135,19 @@ bool Json::has(const std::string& key) const {
     return false;
 }
 
-const Json& Json::operator[](const std::string& key) const {
-    static const Json nullJson;
+Json Json::operator[](const std::string& key) const {
     for (auto& kv : obj) if (kv.first == key) return kv.second;
-    return nullJson;
+    return Json();                       // missing key -> Null value (no static object)
 }
 
-std::vector<int> Json::asIntList() const {
-    std::vector<int> v;
+List<int> Json::asIntList() const {
+    List<int> v;
     for (auto& x : arr) v.push_back(x.asInt());
     return v;
 }
 
-std::vector<std::string> Json::asStringList() const {
-    std::vector<std::string> v;
+List<std::string> Json::asStringList() const {
+    List<std::string> v;
     for (auto& x : arr) v.push_back(x.asString());
     return v;
 }

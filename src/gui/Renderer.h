@@ -1,7 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <SFML/Graphics.hpp>
-#include <functional>
-#include <vector>
 #include "../game/Level.h"
 #include "AnimationController.h"
 #include "LayoutEngine.h"
@@ -16,14 +16,14 @@ struct Scene {
     const Frame* prev = nullptr;      // interpolate from ...
     const Frame* cur = nullptr;       // ... to this frame
     double t = 1.0;                   // eased progress
-    std::function<NodeDecor(int)> decor;
+    const DecorSource* decor = nullptr;   // level or sandbox decides marks/badges
     int hoverId = -1;
     int selectedId = -1;
     int dragId = -1;
     sf::Vector2f dragPos;
-    std::vector<int> hintIds;
+    List<int> hintIds;
     float pulse = 0.f;                // 0..1 animation clock for pulses
-    std::vector<GhostSlot> ghosts;
+    List<GhostSlot> ghosts;
     bool showHeightBadge = false;     // default badge when decor gives none
 };
 
@@ -37,12 +37,12 @@ public:
     Renderer(const Fonts& f, const LayoutEngine& l) : fonts_(f), layout_(l) {}
 
     // Tree in WORLD coordinates. Returns interpolated node positions (for hit tests).
-    std::vector<NodePos> drawTree(sf::RenderTarget& t, const Scene& s);
-    std::vector<GhostHit> ghostPositions(const Scene& s, const std::vector<NodePos>& pos) const;
-    void drawGhosts(sf::RenderTarget& t, const std::vector<GhostHit>& g, sf::Vector2f mouseWorld);
+    List<NodePos> drawTree(sf::RenderTarget& t, const Scene& s);
+    List<GhostHit> ghostPositions(const Scene& s, const List<NodePos>& pos) const;
+    void drawGhosts(sf::RenderTarget& t, const List<GhostHit>& g, sf::Vector2f mouseWorld);
 
     // Heap array in SCREEN coordinates inside area. Returns cell rectangles.
-    std::vector<sf::FloatRect> drawHeapArray(sf::RenderTarget& t, const Scene& s, sf::FloatRect area);
+    List<sf::FloatRect> drawHeapArray(sf::RenderTarget& t, const Scene& s, sf::FloatRect area);
 
     // Hover tooltip (screen coords) with key, height, balance factor, size, depth.
     void drawTooltip(sf::RenderTarget& t, const TreeSnap& snap, int id, sf::Vector2f screen, bool heap);

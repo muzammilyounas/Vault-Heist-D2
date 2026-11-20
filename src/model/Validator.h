@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "BinaryTree.h"
 #include "BST.h"
 #include "AVLTree.h"
@@ -13,7 +14,7 @@
 // ---------------------------------------------------------------------------
 struct ValidationResult {
     bool ok = true;
-    std::vector<std::string> errors;
+    List<std::string> errors;
     void fail(const std::string& m) { ok = false; errors.push_back(m); }
     void merge(const ValidationResult& o) {
         if (!o.ok) ok = false;

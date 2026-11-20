@@ -1,8 +1,8 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <SFML/Graphics.hpp>
-#include <functional>
 #include <string>
-#include <vector>
 
 // ---------------------------------------------------------------------------
 // Small immediate-style widgets shared by all screens.
@@ -19,7 +19,7 @@ float drawText(sf::RenderTarget& t, const sf::Font& f, const std::string& s, flo
                sf::Color c, bool centered = false);
 float textWidth(const sf::Font& f, const std::string& s, unsigned size);
 // Word-wrap into lines no wider than maxWidth.
-std::vector<std::string> wrapText(const sf::Font& f, const std::string& s, unsigned size, float maxWidth);
+List<std::string> wrapText(const sf::Font& f, const std::string& s, unsigned size, float maxWidth);
 // Draws wrapped text, returns the y after the last line.
 float drawWrapped(sf::RenderTarget& t, const sf::Font& f, const std::string& s, float x, float y, unsigned size,
                   sf::Color c, float maxWidth, float lineGap = 4.f);
@@ -38,7 +38,7 @@ struct Button {
 };
 
 // Lays buttons out left-to-right, wrapping inside width. Returns the bottom y.
-float layoutButtons(std::vector<Button>& b, float x, float y, float width, float h = 34.f, float gap = 8.f,
+float layoutButtons(List<Button>& b, float x, float y, float width, float h = 34.f, float gap = 8.f,
                     const sf::Font* font = nullptr, unsigned size = 15);
 
 struct Slider {
@@ -61,5 +61,5 @@ struct TextBox {
     size_t maxLen = 40;
     void draw(sf::RenderTarget& t, const Fonts& f) const;
     void typeChar(unsigned unicode);   // handles backspace (8)
-    std::vector<int> ints() const;     // all integers in the text
+    List<int> ints() const;     // all integers in the text
 };

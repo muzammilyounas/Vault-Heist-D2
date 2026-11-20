@@ -6,8 +6,14 @@ a BST, repair an AVL tree with rotations, and finally organise the treasure with
 Heap Sort.
 
 * **Language:** C++17. **GUI:** SFML 2.5 / 2.6.
-* All trees, the BST, AVL tree and Max Heap are implemented from scratch. The code uses no
-  `std::map`, `std::set` or `std::priority_queue`; containers are plain `std::vector`.
+* All trees, the BST, AVL tree and Max Heap are implemented from scratch.
+* **Course constraints (Nov 2026 clarifications) are followed:** no STL at all (no `std::vector`,
+  `std::list`, `std::map`, `std::stack`, `std::queue`, `<algorithm>`, smart pointers, `std::function`),
+  **no enums**, **no global variables**. Only `std::string`, SFML types, `<cmath>`/`<cstdlib>` and
+  file/console I/O streams are used. Leaf height = 1 everywhere.
+* `src/core/` holds our own replacements: `List<T>` (growable array), `Pair`, `Box<T>` (single-owner
+  pointer), `IntMap` (hash table), `Rng` (random generator) and sorting / min / max helpers.
+  Former enums are named `static constexpr int` constants inside structs (e.g. `EventType::ROTATE`).
 * The data structures know nothing about the GUI. Every operation returns an **event log**,
   and the GUI plays it back as an animation.
 
@@ -18,6 +24,7 @@ Heap Sort.
 ```
 VaultHeist/
 ├── src/
+│   ├── core/       List<T>, Pair, Box<T>, IntMap, Rng, sort/min/max helpers  (replaces the STL)
 │   ├── model/      BinaryTree, BST, AVLTree, MaxHeap, Validator, EventLog, Serializer   (no SFML)
 │   ├── game/       Level logic for all 20 levels + Endless, ScoreSystem, LevelManager,
 │   │               SaveManager, JSON reader                                          (no SFML)
@@ -63,9 +70,17 @@ build/Release/VaultHeist.exe      # Windows (Visual Studio generator)
 If CMake cannot find SFML, it still builds `vault_tests` and `vault_bench`, so the data
 structures can be tested on any machine.
 
+### Option C - macOS without Homebrew or CMake (what our team uses)
+
+1. Download **SFML 2.6.1 → macOS → Clang 64-bit** (Intel) or **Clang ARM64** (Apple Silicon),
+   unzip it, rename the folder to `SFML` and put it in your home folder.
+2. `sudo cp -R ~/SFML/extlibs/* /Library/Frameworks/` and `xattr -dr com.apple.quarantine ~/SFML`
+3. In the project folder: `chmod +x run.sh && ./run.sh` (builds with clang++ and starts the game).
+
 ### Option B - Visual Studio project without CMake
 
 1. Create an empty C++ console project and add every `.cpp` from `src/model`, `src/game`,
+   (and the headers in `src/core`)
    `src/gui` and `src/main.cpp`.
 2. Project Properties → C/C++ → Language: **ISO C++17**. C/C++ → Command Line: add `/utf-8`.
 3. C/C++ → General → Additional Include Directories: `C:\SFML-2.6.1\include`
@@ -78,7 +93,7 @@ structures can be tested on any machine.
 ### Running the tests and benchmarks
 
 ```bash
-build/vault_tests docs/TEST_REPORT_generated.md   # 48 tests, writes a Markdown report
+build/vault_tests docs/TEST_REPORT_generated.md   # 48 tests, 12,179 assertions
 build/vault_bench docs/benchmarks                 # writes benchmark_results.md + CSV files
 ```
 

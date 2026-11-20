@@ -3,17 +3,15 @@
 //
 // Usage:  vault_bench [output_folder]
 // Writes one CSV per experiment plus benchmark_results.md (Markdown tables).
-#include <algorithm>
+#include "../src/core/Algo.h"
+#include "../src/core/Box.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
-#include <functional>
 #include <iostream>
-#include <random>
 #include <sstream>
 #include <string>
-#include <vector>
 #include "../src/model/AVLTree.h"
 #include "../src/model/BST.h"
 #include "../src/model/MaxHeap.h"
@@ -25,33 +23,34 @@ static double msSince(Clock::time_point t0) {
 }
 
 // median of `reps` runs of f (milliseconds)
-static double timeIt(int reps, const std::function<void()>& f) {
-    std::vector<double> v;
+template <class F>
+static double timeIt(int reps, F f) {
+    List<double> v;
     for (int i = 0; i < reps; ++i) {
         auto t0 = Clock::now();
         f();
         v.push_back(msSince(t0));
     }
-    std::sort(v.begin(), v.end());
+    sortAsc(v);
     return v[v.size() / 2];
 }
 
-static std::vector<int> sortedKeys(int n) {
-    std::vector<int> v(n);
+static List<int> sortedKeys(int n) {
+    List<int> v(n);
     for (int i = 0; i < n; ++i) v[i] = i + 1;
     return v;
 }
-static std::vector<int> randomKeys(int n, unsigned seed) {
-    std::vector<int> v = sortedKeys(n);
-    std::mt19937 rng(seed);
-    std::shuffle(v.begin(), v.end(), rng);
+static List<int> randomKeys(int n, unsigned seed) {
+    List<int> v = sortedKeys(n);
+    Rng rng(seed);
+    shuffleList(v, rng);
     return v;
 }
 
 struct Table {
     std::string title, note;
-    std::vector<std::string> header;
-    std::vector<std::vector<std::string>> rows;
+    List<std::string> header;
+    List<List<std::string>> rows;
 };
 
 static std::string fmt(double v, int prec = 2) {
@@ -65,7 +64,7 @@ static std::string fmt(double v, int prec = 2) {
 // ---------------------------------------------------------------------------
 struct SortStats { long long cmp = 0, moves = 0; };
 
-static void insertionSort(std::vector<int>& a, SortStats& s) {
+static void insertionSort(List<int>& a, SortStats& s) {
     for (size_t i = 1; i < a.size(); ++i) {
         int x = a[i];
         size_t j = i;
@@ -80,7 +79,7 @@ static void insertionSort(std::vector<int>& a, SortStats& s) {
     }
 }
 
-static void mergeRec(std::vector<int>& a, std::vector<int>& tmp, int lo, int hi, SortStats& s) {
+static void mergeRec(List<int>& a, List<int>& tmp, int lo, int hi, SortStats& s) {
     if (hi - lo < 2) return;
     int mid = (lo + hi) / 2;
     mergeRec(a, tmp, lo, mid, s);
@@ -94,21 +93,21 @@ static void mergeRec(std::vector<int>& a, std::vector<int>& tmp, int lo, int hi,
     while (j < hi) tmp[k++] = a[j++];
     for (int t = lo; t < hi; ++t) { a[t] = tmp[t]; ++s.moves; }
 }
-static void mergeSort(std::vector<int>& a, SortStats& s) {
-    std::vector<int> tmp(a.size());
+static void mergeSort(List<int>& a, SortStats& s) {
+    List<int> tmp(a.size());
     mergeRec(a, tmp, 0, (int)a.size(), s);
 }
 
 // quicksort: median-of-three pivot placed at the floor-middle index, Hoare
 // partition (floor-middle pivot guarantees j < hi - 1, so both sides shrink),
 // recurse on the smaller side to keep the stack O(log n)
-static void quickRec(std::vector<int>& a, int lo, int hi, SortStats& s) {
+static void quickRec(List<int>& a, int lo, int hi, SortStats& s) {
     while (hi - lo > 1) {
         int mid = lo + (hi - 1 - lo) / 2;
         // order a[lo], a[mid], a[hi-1] so the median sits at mid
-        if (a[mid] < a[lo]) { std::swap(a[mid], a[lo]); s.moves += 3; }
-        if (a[hi - 1] < a[lo]) { std::swap(a[hi - 1], a[lo]); s.moves += 3; }
-        if (a[hi - 1] < a[mid]) { std::swap(a[hi - 1], a[mid]); s.moves += 3; }
+        if (a[mid] < a[lo]) { swapVals(a[mid], a[lo]); s.moves += 3; }
+        if (a[hi - 1] < a[lo]) { swapVals(a[hi - 1], a[lo]); s.moves += 3; }
+        if (a[hi - 1] < a[mid]) { swapVals(a[hi - 1], a[mid]); s.moves += 3; }
         s.cmp += 3;
         int pivot = a[mid];
         int i = lo - 1, j = hi;
@@ -116,19 +115,19 @@ static void quickRec(std::vector<int>& a, int lo, int hi, SortStats& s) {
             do { ++i; ++s.cmp; } while (a[i] < pivot);
             do { --j; ++s.cmp; } while (a[j] > pivot);
             if (i >= j) break;
-            std::swap(a[i], a[j]);
+            swapVals(a[i], a[j]);
             s.moves += 3;
         }
         if (j + 1 - lo < hi - (j + 1)) { quickRec(a, lo, j + 1, s); lo = j + 1; }
         else { quickRec(a, j + 1, hi, s); hi = j + 1; }
     }
 }
-static void quickSort(std::vector<int>& a, SortStats& s) { quickRec(a, 0, (int)a.size(), s); }
+static void quickSort(List<int>& a, SortStats& s) { quickRec(a, 0, (int)a.size(), s); }
 
 // ---------------------------------------------------------------------------
 int main(int argc, char** argv) {
     std::string out = argc > 1 ? argv[1] : ".";
-    std::vector<Table> tables;
+    List<Table> tables;
     const int sizes[] = {100, 1000, 10000};
 
     // ---- 1. Height comparison -------------------------------------------------
@@ -158,8 +157,8 @@ int main(int argc, char** argv) {
                 auto keys = kind == "sorted" ? sortedKeys(n) : randomKeys(n, 7);
                 BST b = BST::fromKeys(keys);
                 AVLTree a = AVLTree::fromKeys(keys);
-                std::mt19937 rng(99);
-                std::vector<int> q(10000);
+                Rng rng(99);
+                List<int> q(10000);
                 for (int& x : q) x = 1 + (int)(rng() % (unsigned)n);
                 b.comparisons = a.comparisons = 0;
                 for (int x : q) { b.search(x); a.search(x); }
@@ -188,7 +187,7 @@ int main(int argc, char** argv) {
                 for (int k : del) {
                     long long r0 = a.rotations;
                     a.remove(k);
-                    maxOne = std::max(maxOne, a.rotations - r0);
+                    maxOne = maxOf(maxOne, a.rotations - r0);
                 }
                 double perDel = (double)(a.rotations - before) / n;
                 double rebDel = (double)(a.rebalances - reb0) / n;
@@ -206,13 +205,13 @@ int main(int argc, char** argv) {
             auto keys = randomKeys(n, 5);
             AVLTree a = AVLTree::fromKeys(keys);
             BST b = BST::fromKeys(keys);
-            std::mt19937 rng(17);
-            std::vector<int> ks(1000);
+            Rng rng(17);
+            List<int> ks(1000);
             for (int& k : ks) k = 1 + (int)(rng() % (unsigned)n);
             volatile int sink = 0;
             double at = timeIt(3, [&] { for (int k : ks) sink += a.kth(k); });
             double bt = timeIt(3, [&] { for (int k : ks) sink += b.kthSmallest(k); });
-            t.rows.push_back({std::to_string(n), fmt(at, 3), fmt(bt, 3), fmt(bt / std::max(at, 1e-6), 1) + "x"});
+            t.rows.push_back({std::to_string(n), fmt(at, 3), fmt(bt, 3), fmt(bt / maxOf(at, 1e-6), 1) + "x"});
         }
         tables.push_back(t);
     }
@@ -225,8 +224,8 @@ int main(int argc, char** argv) {
                 {"n", "input", "time (ms)", "comparisons", "swaps", "cmp / n", "swaps / n"}};
         for (int n : {100, 1000, 10000, 100000, 1000000})
             for (std::string kind : {"random", "ascending", "descending"}) {
-                std::vector<int> a = kind == "random" ? randomKeys(n, 8) : sortedKeys(n);
-                if (kind == "descending") std::reverse(a.begin(), a.end());
+                List<int> a = kind == "random" ? randomKeys(n, 8) : sortedKeys(n);
+                if (kind == "descending") reverseList(a);
                 MaxHeap h;
                 h.buildMaxHeap(a);
                 long long c = h.comparisons, s = h.swaps;
@@ -244,14 +243,14 @@ int main(int argc, char** argv) {
                 {"n", "input", "time (ms)", "comparisons", "swaps", "cmp / (n log2 n)"}};
         for (int n : sizes)
             for (std::string kind : {"random", "sorted", "reverse", "duplicates"}) {
-                std::vector<int> a;
+                List<int> a;
                 if (kind == "random") a = randomKeys(n, 21);
                 else if (kind == "sorted") a = sortedKeys(n);
-                else if (kind == "reverse") { a = sortedKeys(n); std::reverse(a.begin(), a.end()); }
-                else { std::mt19937 r(4); a.resize(n); for (int& x : a) x = (int)(r() % 10); }
+                else if (kind == "reverse") { a = sortedKeys(n); reverseList(a); }
+                else { Rng r(4); a.resize(n); for (int& x : a) x = (int)(r() % 10); }
                 MaxHeap h;
                 auto res = h.heapSort(a);
-                if (!std::is_sorted(res.begin(), res.end())) { std::cerr << "HEAP SORT FAILED\n"; return 1; }
+                if (!isSortedAsc(res)) { std::cerr << "HEAP SORT FAILED\n"; return 1; }
                 double ms = timeIt(5, [&] { MaxHeap g; g.heapSort(a); });
                 t.rows.push_back({std::to_string(n), kind, fmt(ms, 3), std::to_string(h.comparisons),
                                   std::to_string(h.swaps), fmt(h.comparisons / (n * std::log2((double)n)), 3)});
@@ -265,22 +264,22 @@ int main(int argc, char** argv) {
                 "Moves = element writes (a swap counts 3). Auxiliary space: heap/quick/insertion sort are in-place "
                 "(quick sort uses an O(log n) recursion stack); merge sort needs an O(n) buffer.",
                 {"n", "input", "algorithm", "time (ms)", "comparisons", "moves", "aux space"}};
-        struct Algo { const char* name; const char* space; std::function<void(std::vector<int>&, SortStats&)> f; };
-        std::vector<Algo> algos = {
-            {"Heap Sort", "O(1)", [](std::vector<int>& a, SortStats& s) { MaxHeap h; a = h.heapSort(a); s.cmp = h.comparisons; s.moves = 3 * h.swaps; }},
+        struct Algo { const char* name; const char* space; void (*f)(List<int>&, SortStats&); };
+        List<Algo> algos = {
+            {"Heap Sort", "O(1)", [](List<int>& a, SortStats& s) { MaxHeap h; a = h.heapSort(a); s.cmp = h.comparisons; s.moves = 3 * h.swaps; }},
             {"Merge Sort", "O(n)", mergeSort},
             {"Quick Sort", "O(log n)", quickSort},
             {"Insertion Sort", "O(1)", insertionSort}};
         for (int n : sizes)
             for (std::string kind : {"random", "sorted", "reverse"}) {
-                std::vector<int> base = kind == "random" ? randomKeys(n, 77) : sortedKeys(n);
-                if (kind == "reverse") std::reverse(base.begin(), base.end());
+                List<int> base = kind == "random" ? randomKeys(n, 77) : sortedKeys(n);
+                if (kind == "reverse") reverseList(base);
                 for (auto& al : algos) {
-                    std::vector<int> a = base;
+                    List<int> a = base;
                     SortStats s;
                     al.f(a, s);
-                    if (!std::is_sorted(a.begin(), a.end())) { std::cerr << al.name << " FAILED\n"; return 1; }
-                    double ms = timeIt(3, [&] { std::vector<int> c = base; SortStats z; al.f(c, z); });
+                    if (!isSortedAsc(a)) { std::cerr << al.name << " FAILED\n"; return 1; }
+                    double ms = timeIt(3, [&] { List<int> c = base; SortStats z; al.f(c, z); });
                     t.rows.push_back({std::to_string(n), kind, al.name, fmt(ms, 3), std::to_string(s.cmp),
                                       std::to_string(s.moves), al.space});
                 }

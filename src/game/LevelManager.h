@@ -1,7 +1,7 @@
 #pragma once
-#include <memory>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "Level.h"
 
 // ---------------------------------------------------------------------------
@@ -15,18 +15,18 @@ public:
     bool loadFolder(const std::string& dir, std::string& error);
     bool loadFile(const std::string& path, std::string& error);
 
-    const std::vector<LevelDef>& campaign() const { return campaign_; }
+    const List<LevelDef>& campaign() const { return campaign_; }
     const LevelDef* find(const std::string& id) const;
     const LevelDef* next(const std::string& id) const;     // nullptr after the last level
     const LevelDef* endless() const { return endless_.empty() ? nullptr : &endless_[0]; }
-    std::vector<int> acts() const;
+    List<int> acts() const;
     std::string actTitle(int act) const;
-    std::vector<const LevelDef*> levelsOfAct(int act) const;
+    List<const LevelDef*> levelsOfAct(int act) const;
 
-    std::unique_ptr<Level> create(const std::string& id) const;
+    Box<Level> create(const std::string& id) const;
 
 private:
-    std::vector<LevelDef> campaign_;
-    std::vector<LevelDef> endless_;
+    List<LevelDef> campaign_;
+    List<LevelDef> endless_;
     void sortCampaign();
 };

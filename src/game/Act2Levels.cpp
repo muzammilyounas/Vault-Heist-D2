@@ -1,12 +1,13 @@
 // Act 2 - The Sorted Wing (BST)
-#include <algorithm>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "LevelTypes.h"
 
 namespace {
 
 BST makeBST(const LevelDef& d, int defNodes) {
     int n = d.params.getInt("nodes", defNodes);
-    std::vector<int> perm = seededPermutation(1, 99, d.seed);
+    List<int> perm = seededPermutation(1, 99, d.seed);
     perm.resize(n);
     return BST::fromKeys(perm);
 }
@@ -18,7 +19,7 @@ BST makeBST(const LevelDef& d, int defNodes) {
 // ----------------------------------------------------------------------------
 struct Walker {
     int cur = -1;
-    std::vector<int> trail;
+    List<int> trail;
     void reset() { cur = -1; trail.clear(); }
 };
 
@@ -64,7 +65,7 @@ NodeDecor walkDecor(const Walker& w, int id) {
 // ============================================================================
 class BstSearchLevel : public LevelImpl<BstSearchLevel> {
     BST t;
-    std::vector<int> targets;
+    List<int> targets;
     size_t ti = 0;
     Walker w;
     bool boss = false;
@@ -87,14 +88,14 @@ public:
             t = makeBST(d, 10);
             int rounds = d.params.getInt("targets", 3);
             // prefer deep rooms as targets
-            std::vector<int> ids = t.preorder();
-            std::mt19937 rng(d.seed + 17);
+            List<int> ids = t.preorder();
+            Rng rng(d.seed + 17);
             int h = t.height();
             for (int r = 0; r < rounds; ++r) {
                 for (int tries = 0; tries < 200; ++tries) {
                     int id = ids[rng() % ids.size()];
                     int k = t.find(id)->value;
-                    bool dup = std::find(targets.begin(), targets.end(), k) != targets.end();
+                    bool dup = indexOf(targets, k) >= 0;
                     if (!dup && t.depthOf(id) + 1 >= (h + 1) / 2) { targets.push_back(k); break; }
                 }
                 if ((int)targets.size() <= r) targets.push_back(t.find(ids[r % ids.size()])->value);
@@ -109,13 +110,13 @@ public:
     const BinaryTree* tree() const override { return &t; }
 
     std::string objective() const override {
-        return "Find the room holding treasure " + std::to_string(targets[std::min(ti, targets.size() - 1)]) +
+        return "Find the room holding treasure " + std::to_string(targets[minOf(ti, targets.size() - 1)]) +
                (boss ? " before the guards arrive!" : "");
     }
-    std::vector<std::string> info() const override {
-        std::vector<std::string> v = {
-            "Target " + std::to_string(std::min(ti + 1, targets.size())) + "/" + std::to_string(targets.size()) +
-                ": key " + std::to_string(targets[std::min(ti, targets.size() - 1)]),
+    List<std::string> info() const override {
+        List<std::string> v = {
+            "Target " + std::to_string(minOf(ti + 1, targets.size())) + "/" + std::to_string(targets.size()) +
+                ": key " + std::to_string(targets[minOf(ti, targets.size() - 1)]),
             "Start at the entrance (root). Smaller keys are to the LEFT, larger to the RIGHT.",
             "Every room you enter is one comparison = +1 alarm."};
         if (boss) {
@@ -185,7 +186,7 @@ public:
 // ============================================================================
 class BstInsertLevel : public LevelImpl<BstInsertLevel> {
     BST t;
-    std::vector<int> keys;
+    List<int> keys;
     size_t ki = 0;
     Walker w;
 
@@ -194,7 +195,7 @@ public:
         def = d;
         t = makeBST(d, 8);
         int count = d.params.getInt("inserts", 3);
-        std::vector<int> perm = seededPermutation(1, 99, d.seed + 99);
+        List<int> perm = seededPermutation(1, 99, d.seed + 99);
         BST sim = t;
         int opt = 0;
         for (int k : perm) {
@@ -210,10 +211,10 @@ public:
     void relink() override { t.setLog(&log); }
     const BinaryTree* tree() const override { return &t; }
     std::string objective() const override {
-        return "Stash treasure " + std::to_string(keys[std::min(ki, keys.size() - 1)]) +
+        return "Stash treasure " + std::to_string(keys[minOf(ki, keys.size() - 1)]) +
                ": walk down and click the empty slot where it belongs";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         std::string q;
         for (size_t i = ki; i < keys.size(); ++i) q += std::to_string(keys[i]) + " ";
         return {"Loot to stash: " + q,
@@ -221,8 +222,8 @@ public:
                 "When the way is blocked by an empty slot, click that dashed slot."};
     }
     NodeDecor decorate(int id) const override { return walkDecor(w, id); }
-    std::vector<GhostSlot> ghosts() const override {
-        std::vector<GhostSlot> g;
+    List<GhostSlot> ghosts() const override {
+        List<GhostSlot> g;
         if (w.cur < 0 || status != LevelStatus::Playing) return g;
         TreeNode* c = t.find(w.cur);
         if (!c->left) g.push_back({c->id, 0});
@@ -275,7 +276,7 @@ public:
 // ============================================================================
 class BstDeleteLevel : public LevelImpl<BstDeleteLevel> {
     BST t;
-    std::vector<int> keys;
+    List<int> keys;
     size_t ki = 0;
     Walker w;
     bool choosing = false;
@@ -284,13 +285,13 @@ public:
     explicit BstDeleteLevel(const LevelDef& d) {
         def = d;
         t = makeBST(d, 11);
-        std::vector<int> cases = d.params["cases"].asIntList();
+        List<int> cases = d.params["cases"].asIntList();
         if (cases.empty()) cases = {3, 1, 2};
         BST sim = t;
-        std::mt19937 rng(d.seed + 5);
+        Rng rng(d.seed + 5);
         int opt = 0;
         for (int c : cases) {
-            std::vector<int> cand;
+            List<int> cand;
             for (int k : sim.sortedKeys()) if (sim.deleteCase(k) == c) cand.push_back(k);
             if (cand.empty()) for (int k : sim.sortedKeys()) cand.push_back(k);
             int k = cand[rng() % cand.size()];
@@ -305,14 +306,14 @@ public:
     const BinaryTree* tree() const override { return &t; }
     std::string objective() const override {
         return choosing ? "Which delete case applies to this room?"
-                        : "Find treasure " + std::to_string(keys[std::min(ki, keys.size() - 1)]) + " and remove its room";
+                        : "Find treasure " + std::to_string(keys[minOf(ki, keys.size() - 1)]) + " and remove its room";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         return {"Leaf: just unlink it.  One child: link the parent straight to the child.",
                 "Two children: copy the inorder SUCCESSOR (min of right subtree) into the room,",
                 "then delete the successor's old room."};
     }
-    std::vector<std::string> buttons() const override {
+    List<std::string> buttons() const override {
         if (choosing) return {"Leaf", "One child", "Two children"};
         return {};
     }
@@ -378,20 +379,20 @@ public:
 class RangeLevel : public LevelImpl<RangeLevel> {
     BST t;
     int lo = 0, hi = 0;
-    std::vector<char> visited;
-    std::vector<int> modelVisitOrder;
+    List<char> visited;
+    List<int> modelVisitOrder;
 
 public:
     explicit RangeLevel(const LevelDef& d) {
         def = d;
         t = makeBST(d, 13);
-        std::vector<int> keys = t.sortedKeys();
+        List<int> keys = t.sortedKeys();
         int n = (int)keys.size();
         int a = d.params.getInt("fromRank", n / 3), b = d.params.getInt("toRank", n / 3 + 3);
-        a = std::max(0, std::min(a, n - 1));
-        b = std::max(a, std::min(b, n - 1));
-        lo = keys[a] - (a > 0 ? std::max(1, (keys[a] - keys[a - 1]) / 2) : 1);
-        hi = keys[b] + (b + 1 < n ? std::max(1, (keys[b + 1] - keys[b]) / 2) : 1);
+        a = maxOf(0, minOf(a, n - 1));
+        b = maxOf(a, minOf(b, n - 1));
+        lo = keys[a] - (a > 0 ? maxOf(1, (keys[a] - keys[a - 1]) / 2) : 1);
+        hi = keys[b] + (b + 1 < n ? maxOf(1, (keys[b + 1] - keys[b]) / 2) : 1);
         // model's pruned visit order = optimal number of rooms entered
         BST sim = t;
         EventLog l;
@@ -405,11 +406,11 @@ public:
     }
     void relink() override { t.setLog(&log); }
     const BinaryTree* tree() const override { return &t; }
-    std::vector<std::string> buttons() const override { return {"Done"}; }
+    List<std::string> buttons() const override { return {"Done"}; }
     std::string objective() const override {
         return "Steal every treasure in [" + std::to_string(lo) + ", " + std::to_string(hi) + "], then press Done";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         int found = 0;
         for (int id : t.preorder()) if (visited[id] && t.find(id)->value >= lo && t.find(id)->value <= hi) ++found;
         return {"Values are hidden until you enter a room (enter from a visited room).",
@@ -467,10 +468,10 @@ public:
 
 } // namespace
 
-std::unique_ptr<Level> createAct2Level(const LevelDef& d) {
-    if (d.type == "bst_search") return std::make_unique<BstSearchLevel>(d);
-    if (d.type == "bst_insert") return std::make_unique<BstInsertLevel>(d);
-    if (d.type == "bst_delete") return std::make_unique<BstDeleteLevel>(d);
-    if (d.type == "bst_range") return std::make_unique<RangeLevel>(d);
+Box<Level> createAct2Level(const LevelDef& d) {
+    if (d.type == "bst_search") return makeBox<BstSearchLevel>(d);
+    if (d.type == "bst_insert") return makeBox<BstInsertLevel>(d);
+    if (d.type == "bst_delete") return makeBox<BstDeleteLevel>(d);
+    if (d.type == "bst_range") return makeBox<RangeLevel>(d);
     return nullptr;
 }

@@ -1,3 +1,5 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "LayoutEngine.h"
 #include "../model/Serializer.h"
 
@@ -7,7 +9,7 @@ TreeSnap TreeSnap::fromString(const std::string& s) {
     auto tok = Serializer::split(s);
     // iterative preorder rebuild with an explicit stack of (parentIdx, side)
     struct Slot { int parent; int side; };
-    std::vector<Slot> st{{-1, -1}};
+    List<Slot> st{{-1, -1}};
     for (auto& k : tok) {
         if (st.empty()) break;
         Slot slot = st.back();
@@ -40,7 +42,7 @@ TreeSnap TreeSnap::fromTree(const BinaryTree* tr) {
     return fromString(Serializer::serializeIds(tr->root()));
 }
 
-TreeSnap TreeSnap::fromHeap(const std::vector<int>& a, int heapSize) {
+TreeSnap TreeSnap::fromHeap(const List<int>& a, int heapSize) {
     TreeSnap t;
     for (int i = 0; i < heapSize; ++i) {
         SnapNode n{};
@@ -71,7 +73,7 @@ int TreeSnap::balanceFactor(int idx) const {
 void TreeSnap::finish() {
     if (root < 0) return;
     // iterative inorder for rank + depth
-    std::vector<int> st;
+    List<int> st;
     int cur = root, rank = 0;
     nodes[root].depth = 0;
     while (cur >= 0 || !st.empty()) {
@@ -99,20 +101,20 @@ void TreeSnap::finish() {
 }
 
 // ---------------------------------------------------------------------------
-std::vector<NodePos> LayoutEngine::layoutTree(const TreeSnap& s) const {
-    std::vector<NodePos> out;
+List<NodePos> LayoutEngine::layoutTree(const TreeSnap& s) const {
+    List<NodePos> out;
     out.reserve(s.nodes.size());
     for (auto& n : s.nodes) out.push_back({n.id, {n.inorder * spacing, n.depth * levelGap}});
     return out;
 }
 
-bool LayoutEngine::find(const std::vector<NodePos>& v, int id, sf::Vector2f& out) {
+bool LayoutEngine::find(const List<NodePos>& v, int id, sf::Vector2f& out) {
     for (auto& p : v)
         if (p.id == id) { out = p.pos; return true; }
     return false;
 }
 
-void LayoutEngine::bounds(const std::vector<NodePos>& v, float& minX, float& minY, float& maxX, float& maxY) {
+void LayoutEngine::bounds(const List<NodePos>& v, float& minX, float& minY, float& maxX, float& maxY) {
     minX = minY = 0;
     maxX = maxY = 0;
     bool first = true;

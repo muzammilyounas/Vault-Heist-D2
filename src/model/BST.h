@@ -1,4 +1,6 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "BinaryTree.h"
 
 // ---------------------------------------------------------------------------
@@ -10,7 +12,7 @@ class BST : public BinaryTree {
 public:
     long long comparisons = 0;      // benchmark counter (key comparisons)
 
-    static BST fromKeys(const std::vector<int>& keys, EventLog* log = nullptr);
+    static BST fromKeys(const List<int>& keys, EventLog* log = nullptr);
 
     // returns id of the new node, or -1 if the key is a duplicate
     virtual int insert(int key);
@@ -27,12 +29,12 @@ public:
     int predecessor(int id) const;
     // in-range ids (inorder). visitedOut (optional) receives the number of rooms
     // actually visited thanks to pruning. Emits VISIT and HIGHLIGHT_SUBTREE(skipped).
-    std::vector<int> rangeQuery(int lo, int hi, int* visitedOut = nullptr);
+    List<int> rangeQuery(int lo, int hi, int* visitedOut = nullptr);
     int kthSmallest(int k);                     // plain O(n) inorder counter, id or -1
     int lcaBST(int keyA, int keyB) const;       // uses ordering, id or -1
-    std::vector<int> searchPath(int key) const; // ids compared while searching key
+    List<int> searchPath(int key) const; // ids compared while searching key
     TreeNode* findKey(int key) const;           // O(h), no events
-    std::vector<int> sortedKeys() const;        // inorder keys
+    List<int> sortedKeys() const;        // inorder keys
 
 protected:
     // Called after a structural change, starting at the lowest affected node.
@@ -43,5 +45,5 @@ protected:
     void replaceChild(TreeNode* parent, TreeNode* oldChild, TreeNode* newChild);
     // physically removes a node with at most one child; returns its parent
     TreeNode* spliceOut(TreeNode* n);
-    void rangeRec(TreeNode* n, int lo, int hi, std::vector<int>& out, int& visited);
+    void rangeRec(TreeNode* n, int lo, int hi, List<int>& out, int& visited);
 };

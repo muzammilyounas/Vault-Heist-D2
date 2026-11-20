@@ -1,5 +1,6 @@
 #pragma once
-#include <memory>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
 #include "Level.h"
 
@@ -8,10 +9,10 @@
 //   Act 2: bst_search, bst_insert, bst_delete, bst_range   (bst_search + "sorted" = boss)
 //   Act 3: avl_badges, avl_rotate, avl_predict, avl_kth, endless
 //   Act 4: heap  (mode = build / repair / extract / race / boss)
-std::unique_ptr<Level> createAct1Level(const LevelDef& def);
-std::unique_ptr<Level> createAct2Level(const LevelDef& def);
-std::unique_ptr<Level> createAct3Level(const LevelDef& def);
-std::unique_ptr<Level> createAct4Level(const LevelDef& def);
+Box<Level> createAct1Level(const LevelDef& def);
+Box<Level> createAct2Level(const LevelDef& def);
+Box<Level> createAct3Level(const LevelDef& def);
+Box<Level> createAct4Level(const LevelDef& def);
 
 // Endless mode can be resumed from a save file.
 struct EndlessSave {
@@ -21,9 +22,9 @@ struct EndlessSave {
     double elapsed = 0;
     double interval = 0;
 };
-std::unique_ptr<Level> createEndlessFromSave(const LevelDef& def, const EndlessSave& s);
+Box<Level> createEndlessFromSave(const LevelDef& def, const EndlessSave& s);
 bool endlessState(const Level& l, EndlessSave& out);   // false if l is not Endless
 
 // shared helpers
-std::vector<int> seededPermutation(int lo, int hi, unsigned seed);   // all values lo..hi shuffled
-std::string joinInts(const std::vector<int>& v, const std::string& sep = " ");
+List<int> seededPermutation(int lo, int hi, unsigned seed);   // all values lo..hi shuffled
+std::string joinInts(const List<int>& v, const std::string& sep = " ");

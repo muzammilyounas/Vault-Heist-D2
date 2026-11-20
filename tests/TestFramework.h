@@ -1,37 +1,41 @@
 #pragma once
-// Minimal from-scratch unit test framework (no external dependencies).
-#include <functional>
-#include <iostream>
+// Minimal from-scratch unit test framework (no STL, no global variables).
+// Each test is a plain function  void name(vt::Ctx& vt_ctx).  Every test file
+// ends with a register function that lists its tests; main() calls them.
 #include <sstream>
 #include <string>
-#include <vector>
+#include "../src/core/Algo.h"
+#include "../src/core/Box.h"
 
 namespace vt {
-
-struct TestCase {
-    std::string area, name;
-    std::function<void()> fn;
-};
-
-inline std::vector<TestCase>& registry() {
-    static std::vector<TestCase> r;
-    return r;
-}
-
-struct Registrar {
-    Registrar(const char* area, const char* name, std::function<void()> fn) {
-        registry().push_back({area, name, std::move(fn)});
-    }
-};
 
 struct Failure {
     std::string msg;
 };
 
-inline int& checkCount() {
-    static int c = 0;
-    return c;
-}
+
+struct Ctx {
+    long long checks = 0;                 // assertions executed
+    void* shared = nullptr;               // opaque per-run data (owned by main)
+};
+
+typedef void (*TestFn)(Ctx&);
+
+struct TestCase {
+    std::string area, name;
+    TestFn fn = nullptr;
+};
+
+struct Runner {
+    List<TestCase> tests;
+    void add(const char* area, const char* name, TestFn fn) {
+        TestCase t;
+        t.area = area;
+        t.name = name;
+        t.fn = fn;
+        tests.push_back(t);
+    }
+};
 
 template <class T>
 std::string str(const T& v) {
@@ -39,7 +43,7 @@ std::string str(const T& v) {
     o << v;
     return o.str();
 }
-inline std::string str(const std::vector<int>& v) {
+inline std::string str(const List<int>& v) {
     std::string s = "[";
     for (size_t i = 0; i < v.size(); ++i) s += (i ? "," : "") + std::to_string(v[i]);
     return s + "]";
@@ -47,23 +51,19 @@ inline std::string str(const std::vector<int>& v) {
 
 } // namespace vt
 
-#define VT_CAT2(a, b) a##b
-#define VT_CAT(a, b) VT_CAT2(a, b)
-#define TEST(area, name)                                                                   \
-    static void VT_CAT(test_fn_, __LINE__)();                                              \
-    static vt::Registrar VT_CAT(test_reg_, __LINE__)(area, name, VT_CAT(test_fn_, __LINE__)); \
-    static void VT_CAT(test_fn_, __LINE__)()
+// TEST(area, name, functionName) { ... }  defines one test function
+#define TEST(area, name, fn) static void fn(vt::Ctx& vt_ctx)
 
 #define CHECK(cond)                                                                        \
     do {                                                                                   \
-        ++vt::checkCount();                                                                \
+        ++vt_ctx.checks;                                                                   \
         if (!(cond)) throw vt::Failure{std::string(__FILE__) + ":" + std::to_string(__LINE__) + \
                                        "  CHECK(" #cond ") failed"};                       \
     } while (0)
 
 #define CHECK_EQ(a, b)                                                                     \
     do {                                                                                   \
-        ++vt::checkCount();                                                                \
+        ++vt_ctx.checks;                                                                   \
         auto _va = (a);                                                                    \
         auto _vb = (b);                                                                    \
         if (!(_va == _vb))                                                                 \
@@ -73,7 +73,7 @@ inline std::string str(const std::vector<int>& v) {
 
 #define CHECK_THROWS(expr)                                                                 \
     do {                                                                                   \
-        ++vt::checkCount();                                                                \
+        ++vt_ctx.checks;                                                                   \
         bool _thrown = false;                                                              \
         try { expr; } catch (...) { _thrown = true; }                                      \
         if (!_thrown) throw vt::Failure{std::string(__FILE__) + ":" + std::to_string(__LINE__) + \

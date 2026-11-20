@@ -1,5 +1,7 @@
 // Game-layer tests: level files, every level completable (auto-play), scoring,
 // undo snapshots, save/load, leaderboard. Still no GUI code.
+#include "../src/core/Algo.h"
+#include "../src/core/Box.h"
 #include "TestFramework.h"
 #include "../src/game/LevelManager.h"
 #include "../src/game/SaveManager.h"
@@ -11,16 +13,9 @@
 #define VH_LEVEL_DIR "levels"
 #endif
 
-static LevelManager& mgr() {
-    static LevelManager m;
-    static bool loaded = false;
-    if (!loaded) {
-        std::string err;
-        if (!m.loadFolder(VH_LEVEL_DIR, err)) throw vt::Failure{"cannot load levels: " + err};
-        loaded = true;
-    }
-    return m;
-}
+// The level manager is created once per run by test_main and handed over in
+// vt::Ctx::shared (no static / global object).
+static LevelManager& mgrOf(vt::Ctx& c) { return *static_cast<LevelManager*>(c.shared); }
 
 // play until the level ends; small time steps keep timed levels honest
 static void autoplay(Level& l, int maxSteps = 5000) {
@@ -30,8 +25,8 @@ static void autoplay(Level& l, int maxSteps = 5000) {
     }
 }
 
-TEST("Levels", "20 campaign levels in 4 acts load from JSON") {
-    auto& m = mgr();
+TEST("Levels", "20 campaign levels in 4 acts load from JSON", t01) {
+    auto& m = mgrOf(vt_ctx);
     CHECK_EQ((int)m.campaign().size(), 20);
     CHECK_EQ((int)m.acts().size(), 4);
     for (int a : m.acts()) CHECK_EQ((int)m.levelsOfAct(a).size(), 5);
@@ -40,8 +35,8 @@ TEST("Levels", "20 campaign levels in 4 acts load from JSON") {
     CHECK(m.next("4.5") == nullptr);
 }
 
-TEST("Levels", "every level is completable with 3 stars by perfect play") {
-    for (auto& d : mgr().campaign()) {
+TEST("Levels", "every level is completable with 3 stars by perfect play", t02) {
+    for (auto& d : mgrOf(vt_ctx).campaign()) {
         auto l = createLevel(d);
         CHECK(l != nullptr);
         CHECK(l->score.optimal > 0);
@@ -55,8 +50,8 @@ TEST("Levels", "every level is completable with 3 stars by perfect play") {
     }
 }
 
-TEST("Levels", "every level can be failed (alarm full) and retried") {
-    for (auto& d : mgr().campaign()) {
+TEST("Levels", "every level can be failed (alarm full) and retried", t03) {
+    for (auto& d : mgrOf(vt_ctx).campaign()) {
         auto l = createLevel(d);
         // spam an invalid action until the alarm fills, then retry from a fresh level
         for (int i = 0; i < 500 && l->status == LevelStatus::Playing; ++i) {
@@ -83,7 +78,7 @@ TEST("Levels", "every level can be failed (alarm full) and retried") {
             } else if (t) {
                 // click a node that is not the hinted one; if no suitable one, drop a wrong token
                 int target = h.nodes.empty() ? -1 : h.nodes[0];
-                std::vector<int> ids = t->postorder();
+                List<int> ids = t->postorder();
                 int pick = -1;
                 for (int id : ids) if (id != target) { pick = id; break; }
                 if (target >= 0 && t->find(target) && t->find(target)->parent) {   // prefer the wrong sibling
@@ -116,8 +111,8 @@ TEST("Levels", "every level can be failed (alarm full) and retried") {
     }
 }
 
-TEST("Levels", "levels are reproducible from their seed") {
-    for (auto& d : mgr().campaign()) {
+TEST("Levels", "levels are reproducible from their seed", t04) {
+    for (auto& d : mgrOf(vt_ctx).campaign()) {
         auto a = createLevel(d), b = createLevel(d);
         CHECK_EQ(a->score.optimal, b->score.optimal);
         if (a->tree()) CHECK_EQ(Serializer::serializeValues(a->tree()->root()), Serializer::serializeValues(b->tree()->root()));
@@ -125,8 +120,8 @@ TEST("Levels", "levels are reproducible from their seed") {
     }
 }
 
-TEST("Levels", "undo snapshots (clone) are independent deep copies") {
-    for (auto& d : mgr().campaign()) {
+TEST("Levels", "undo snapshots (clone) are independent deep copies", t05) {
+    for (auto& d : mgrOf(vt_ctx).campaign()) {
         auto l = createLevel(d);
         l->autoStep();
         auto snap = l->clone();
@@ -141,8 +136,8 @@ TEST("Levels", "undo snapshots (clone) are independent deep copies") {
     }
 }
 
-TEST("Levels", "events carry snapshots for the animator") {
-    auto l = mgr().create("3.4");
+TEST("Levels", "events carry snapshots for the animator", t06) {
+    auto l = mgrOf(vt_ctx).create("3.4");
     l->autoStep();
     bool rotate = false;
     for (int i = 0; i < 20 && l->status == LevelStatus::Playing; ++i) {
@@ -152,17 +147,17 @@ TEST("Levels", "events carry snapshots for the animator") {
         l->autoStep();
     }
     CHECK(rotate);
-    auto h = mgr().create("4.5");
+    auto h = mgrOf(vt_ctx).create("4.5");
     h->autoStep();
     for (auto& e : h->log.events()) if (e.type == EventType::HEAP_SWAP) CHECK(!e.heapState.empty());
 }
 
-TEST("Levels", "hint caps stars at 2, penalties reduce stars") {
-    auto l = mgr().create("1.1");
+TEST("Levels", "hint caps stars at 2, penalties reduce stars", t07) {
+    auto l = mgrOf(vt_ctx).create("1.1");
     l->useHint();
     autoplay(*l);
     CHECK_EQ(l->stars(), 2);
-    auto m = mgr().create("3.2");
+    auto m = mgrOf(vt_ctx).create("3.2");
     m->dragNode(m->tree()->root()->id, m->tree()->root()->id);   // ignored (not parent)
     // wrong rotation: rotate somewhere else
     Hint h = m->hint();
@@ -174,12 +169,12 @@ TEST("Levels", "hint caps stars at 2, penalties reduce stars") {
     autoplay(*m);
     CHECK(m->status == LevelStatus::Won);
     CHECK(m->stars() <= 2);
-    auto f = mgr().create("4.5");
+    auto f = mgrOf(vt_ctx).create("4.5");
     CHECK(!f->hintsAllowed);
 }
 
-TEST("Levels", "endless mode: survives while repaired, collapses when ignored") {
-    auto l = createLevel(*mgr().endless());
+TEST("Levels", "endless mode: survives while repaired, collapses when ignored", t08) {
+    auto l = createLevel(*mgrOf(vt_ctx).endless());
     for (int i = 0; i < 4000 && l->status == LevelStatus::Playing; ++i) {   // 200 s of play
         l->update(0.05);
         while (l->autoStep()) {}
@@ -187,19 +182,19 @@ TEST("Levels", "endless mode: survives while repaired, collapses when ignored") 
     }
     CHECK(l->status == LevelStatus::Playing);
     CHECK(l->finalScore() > 0);
-    auto idle = createLevel(*mgr().endless());
+    auto idle = createLevel(*mgrOf(vt_ctx).endless());
     for (int i = 0; i < 20000 && idle->status == LevelStatus::Playing; ++i) idle->update(0.05);
     CHECK(idle->status == LevelStatus::Lost);
 }
 
-TEST("Save/Load", "progress, settings, endless tree and sandbox round trip") {
+TEST("Save/Load", "progress, settings, endless tree and sandbox round trip", t09) {
     const char* path = "test_save.tmp";
     SaveManager s(path);
     s.record("1.1", 2, 700);
     s.record("1.1", 3, 650);      // keeps best of each
     s.record("2.3", 1, 300);
     s.speed = 1.5;
-    auto e = createLevel(*mgr().endless());
+    auto e = createLevel(*mgrOf(vt_ctx).endless());
     for (int i = 0; i < 400; ++i) { e->update(0.05); while (e->autoStep()) {} }
     CHECK(endlessState(*e, s.endless));
     s.hasEndless = true;
@@ -215,7 +210,7 @@ TEST("Save/Load", "progress, settings, endless tree and sandbox round trip") {
     CHECK(t.hasEndless);
     CHECK_EQ(t.endless.tree, s.endless.tree);
     CHECK_EQ(t.sandboxType, std::string("MaxHeap"));
-    auto resumed = createEndlessFromSave(*mgr().endless(), t.endless);
+    auto resumed = createEndlessFromSave(*mgrOf(vt_ctx).endless(), t.endless);
     CHECK_EQ(Serializer::serializeValues(resumed->tree()->root()), s.endless.tree);
     CHECK(Validator::checkAugmentation(*resumed->tree()).ok);   // recomputed on load
     std::remove(path);
@@ -223,13 +218,13 @@ TEST("Save/Load", "progress, settings, endless tree and sandbox round trip") {
     CHECK(!missing.load());
 }
 
-TEST("Save/Load", "corrupt saved endless tree is rejected by the validator") {
+TEST("Save/Load", "corrupt saved endless tree is rejected by the validator", t10) {
     EndlessSave bad;
     bad.tree = "10 20 # # 5 # #";          // 20 on the left of 10 -> not a BST
-    CHECK_THROWS(createEndlessFromSave(*mgr().endless(), bad));
+    CHECK_THROWS(createEndlessFromSave(*mgrOf(vt_ctx).endless(), bad));
 }
 
-TEST("Leaderboard", "keeps top 10 sorted by score") {
+TEST("Leaderboard", "keeps top 10 sorted by score", t11) {
     Leaderboard lb("lb_test.tmp");
     for (int i = 0; i < 15; ++i) lb.add({"p" + std::to_string(i), (i * 37) % 100, (double)i});
     CHECK_EQ((int)lb.entries().size(), 10);
@@ -242,7 +237,7 @@ TEST("Leaderboard", "keeps top 10 sorted by score") {
     std::remove("lb_test.tmp");
 }
 
-TEST("Scoring", "capacity, stars and score formula") {
+TEST("Scoring", "capacity, stars and score formula", t12) {
     CHECK_EQ(ScoreState::capacityFor(10), 17);   // ceil(15) + 2
     CHECK_EQ(ScoreState::capacityFor(7), 13);    // ceil(10.5) + 2
     ScoreState s;
@@ -260,7 +255,7 @@ TEST("Scoring", "capacity, stars and score formula") {
     CHECK_EQ(z.score(true), 0);                  // floored at 0
 }
 
-TEST("JSON", "parser handles nesting, escapes, comments and errors") {
+TEST("JSON", "parser handles nesting, escapes, comments and errors", t13) {
     Json j = Json::parse("// level\n{\"a\": [1, 2, -3.5], \"s\": \"x\\\"y\", \"o\": {\"t\": true, \"n\": null}}");
     CHECK_EQ(j["a"].size(), (size_t)3);
     CHECK(j["a"][2].asDouble() < -3.4);
@@ -270,4 +265,21 @@ TEST("JSON", "parser handles nesting, escapes, comments and errors") {
     CHECK(j["missing"].isNull());
     CHECK_THROWS(Json::parse("{\"a\": [1, 2}"));
     CHECK_THROWS(Json::parse("{\"a\": 1} extra"));
+}
+
+// ---- registration (called from test_main.cpp) ----
+void registerGameTests(vt::Runner& r) {
+    r.add("Levels", "20 campaign levels in 4 acts load from JSON", t01);
+    r.add("Levels", "every level is completable with 3 stars by perfect play", t02);
+    r.add("Levels", "every level can be failed (alarm full) and retried", t03);
+    r.add("Levels", "levels are reproducible from their seed", t04);
+    r.add("Levels", "undo snapshots (clone) are independent deep copies", t05);
+    r.add("Levels", "events carry snapshots for the animator", t06);
+    r.add("Levels", "hint caps stars at 2, penalties reduce stars", t07);
+    r.add("Levels", "endless mode: survives while repaired, collapses when ignored", t08);
+    r.add("Save/Load", "progress, settings, endless tree and sandbox round trip", t09);
+    r.add("Save/Load", "corrupt saved endless tree is rejected by the validator", t10);
+    r.add("Leaderboard", "keeps top 10 sorted by score", t11);
+    r.add("Scoring", "capacity, stars and score formula", t12);
+    r.add("JSON", "parser handles nesting, escapes, comments and errors", t13);
 }

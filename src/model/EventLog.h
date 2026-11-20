@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 
 // ---------------------------------------------------------------------------
 // Event model (Section 4.3). The data structures never draw anything: every
@@ -34,23 +35,25 @@
 // serialisation AFTER the event) and heap events carry heapState/heapSize, so
 // the GUI can replay/scrub/undo without touching the model.
 // ---------------------------------------------------------------------------
-enum class EventType {
-    VISIT, COMPARE, INSERT, UNLINK, SWAP_VALUE, SWAP_CHILDREN, ROTATE,
-    UPDATE_HEIGHT, UPDATE_SIZE, BALANCE_ALERT, HIGHLIGHT_SUBTREE,
-    HEAP_BUILD, HEAP_SWAP, HEAPIFY_START, HEAPIFY_DONE, EXTRACT_MAX,
-    MARK_SORTED, HEAP_SIZE_CHANGE, HEAP_SORT_COMPLETE, DONE
+// Event types as named integer constants (no enums: course rule).
+struct EventType {
+    static constexpr int VISIT = 0, COMPARE = 1, INSERT = 2, UNLINK = 3, SWAP_VALUE = 4, SWAP_CHILDREN = 5,
+                         ROTATE = 6, UPDATE_HEIGHT = 7, UPDATE_SIZE = 8, BALANCE_ALERT = 9,
+                         HIGHLIGHT_SUBTREE = 10, HEAP_BUILD = 11, HEAP_SWAP = 12, HEAPIFY_START = 13,
+                         HEAPIFY_DONE = 14, EXTRACT_MAX = 15, MARK_SORTED = 16, HEAP_SIZE_CHANGE = 17,
+                         HEAP_SORT_COMPLETE = 18, DONE = 19;
 };
 
 struct Event {
-    EventType type = EventType::DONE;
+    int type = EventType::DONE;          // one of the EventType constants
     int a = -1, b = -1, c = 0, d = 0;
     std::string text;
     std::string snapshot;            // tree state after this event (optional)
-    std::vector<int> heapState;      // heap array after this event (optional)
+    List<int> heapState;      // heap array after this event (optional)
     int heapSize = -1;               // active heap size after this event (optional)
 };
 
-const char* eventTypeName(EventType t);
+const char* eventTypeName(int t);
 
 class EventLog {
 public:
@@ -59,16 +62,16 @@ public:
 
     void add(const Event& e) { if (enabled) events_.push_back(e); }
     void clear() { events_.clear(); }
-    const std::vector<Event>& events() const { return events_; }
-    std::vector<Event>& events() { return events_; }
+    const List<Event>& events() const { return events_; }
+    List<Event>& events() { return events_; }
     size_t size() const { return events_.size(); }
     bool empty() const { return events_.empty(); }
 
     // Human-readable line for the Event Log panel.
     static std::string describe(const Event& e);
     // Events in reverse order (used to undo with inverse events).
-    std::vector<Event> reversed() const;
+    List<Event> reversed() const;
 
 private:
-    std::vector<Event> events_;
+    List<Event> events_;
 };

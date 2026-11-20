@@ -1,7 +1,8 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "AVLTree.h"
-#include <algorithm>
 
-AVLTree AVLTree::fromKeys(const std::vector<int>& keys, bool autoBal, EventLog* log) {
+AVLTree AVLTree::fromKeys(const List<int>& keys, bool autoBal, EventLog* log) {
     AVLTree t;
     t.autoBalance = autoBal;
     t.setLog(log);
@@ -39,9 +40,9 @@ TreeNode* AVLTree::rotateLeft(TreeNode* x, const std::string& label) {
     x->parent = y;
     replaceChild(p, x, y);
     // heights/sizes: x first (it is now below y)
-    x->height = 1 + std::max(nodeHeight(x->left), nodeHeight(x->right));
+    x->height = 1 + maxOf(nodeHeight(x->left), nodeHeight(x->right));
     x->size = 1 + nodeSize(x->left) + nodeSize(x->right);
-    y->height = 1 + std::max(nodeHeight(y->left), nodeHeight(y->right));
+    y->height = 1 + maxOf(nodeHeight(y->left), nodeHeight(y->right));
     y->size = 1 + nodeSize(y->left) + nodeSize(y->right);
     ++rotations;
     emit({EventType::ROTATE, x->id, y->id, 0, 0, label});
@@ -62,9 +63,9 @@ TreeNode* AVLTree::rotateRight(TreeNode* y, const std::string& label) {
     x->right = y;
     y->parent = x;
     replaceChild(p, y, x);
-    y->height = 1 + std::max(nodeHeight(y->left), nodeHeight(y->right));
+    y->height = 1 + maxOf(nodeHeight(y->left), nodeHeight(y->right));
     y->size = 1 + nodeSize(y->left) + nodeSize(y->right);
-    x->height = 1 + std::max(nodeHeight(x->left), nodeHeight(x->right));
+    x->height = 1 + maxOf(nodeHeight(x->left), nodeHeight(x->right));
     x->size = 1 + nodeSize(x->left) + nodeSize(x->right);
     ++rotations;
     emit({EventType::ROTATE, y->id, x->id, 0, 0, label});
@@ -137,8 +138,8 @@ std::string AVLTree::caseAt(int id) const {
     return "";
 }
 
-std::vector<int> AVLTree::unbalancedNodes() const {
-    std::vector<int> out;
+List<int> AVLTree::unbalancedNodes() const {
+    List<int> out;
     for (int id : preorderIterative()) {
         int b = bf(find(id));
         if (b > 1 || b < -1) out.push_back(id);
@@ -178,8 +179,8 @@ int AVLTree::kth(int k) const {
     return -1;
 }
 
-std::vector<int> AVLTree::kthPath(int k) const {
-    std::vector<int> p;
+List<int> AVLTree::kthPath(int k) const {
+    List<int> p;
     if (k < 1 || k > nodeSize(root_)) return p;
     TreeNode* n = root_;
     while (n) {

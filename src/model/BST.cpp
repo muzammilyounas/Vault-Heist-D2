@@ -1,6 +1,8 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "BST.h"
 
-BST BST::fromKeys(const std::vector<int>& keys, EventLog* log) {
+BST BST::fromKeys(const List<int>& keys, EventLog* log) {
     BST t;
     t.setLog(log);
     for (int k : keys) t.insert(k);
@@ -13,8 +15,8 @@ TreeNode* BST::findKey(int key) const {
     return n;
 }
 
-std::vector<int> BST::searchPath(int key) const {
-    std::vector<int> p;
+List<int> BST::searchPath(int key) const {
+    List<int> p;
     TreeNode* n = root_;
     while (n) {
         p.push_back(n->id);
@@ -24,7 +26,7 @@ std::vector<int> BST::searchPath(int key) const {
     return p;
 }
 
-std::vector<int> BST::sortedKeys() const { return valuesOf(inorderIterative()); }
+List<int> BST::sortedKeys() const { return valuesOf(inorderIterative()); }
 
 // ----------------------------------------------------------------------------
 void BST::updateNode(TreeNode* n) {
@@ -191,7 +193,7 @@ int BST::predecessor(int id) const {
 
 // inorder with pruning: if key <= lo the left subtree cannot contain answers,
 // if key >= hi the right subtree cannot. Skipped subtrees are greyed out.
-void BST::rangeRec(TreeNode* n, int lo, int hi, std::vector<int>& out, int& visited) {
+void BST::rangeRec(TreeNode* n, int lo, int hi, List<int>& out, int& visited) {
     if (!n) return;
     ++visited;
     comparisons += 2;
@@ -206,8 +208,8 @@ void BST::rangeRec(TreeNode* n, int lo, int hi, std::vector<int>& out, int& visi
     else if (n->right) emit({EventType::HIGHLIGHT_SUBTREE, n->right->id, -1, 0, 0, "skipped"});
 }
 
-std::vector<int> BST::rangeQuery(int lo, int hi, int* visitedOut) {
-    std::vector<int> out;
+List<int> BST::rangeQuery(int lo, int hi, int* visitedOut) {
+    List<int> out;
     int visited = 0;
     rangeRec(root_, lo, hi, out, visited);
     emit({EventType::DONE, -1, -1, 0, 0,
@@ -219,7 +221,7 @@ std::vector<int> BST::rangeQuery(int lo, int hi, int* visitedOut) {
 
 int BST::kthSmallest(int k) {
     // iterative inorder with a counter: O(h + k), O(n) worst case
-    std::vector<TreeNode*> st;
+    List<TreeNode*> st;
     TreeNode* cur = root_;
     int count = 0;
     while (cur || !st.empty()) {

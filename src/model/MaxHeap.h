@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "EventLog.h"
 
 // ---------------------------------------------------------------------------
@@ -20,12 +21,12 @@ public:
     long long swaps = 0;
 
     MaxHeap() = default;
-    explicit MaxHeap(const std::vector<int>& raw) { load(raw); }
+    explicit MaxHeap(const List<int>& raw) { load(raw); }
 
     void setLog(EventLog* log) { log_ = log; }
     EventLog* log() const { return log_; }
 
-    const std::vector<int>& data() const { return a_; }
+    const List<int>& data() const { return a_; }
     int heapSize() const { return heapSize_; }
     int arraySize() const { return (int)a_.size(); }
     bool empty() const { return heapSize_ == 0; }
@@ -35,9 +36,9 @@ public:
     static int right(int i) { return 2 * i + 2; }
 
     // raw load: no heapify, heapSize = n (used for puzzles and save/load)
-    void load(const std::vector<int>& raw, int heapSize = -1);
+    void load(const List<int>& raw, int heapSize = -1);
 
-    void buildMaxHeap(const std::vector<int>& arr);   // bottom-up, O(n)
+    void buildMaxHeap(const List<int>& arr);   // bottom-up, O(n)
     void buildMaxHeap();                               // on current contents
     void siftDown(int i, int heapSize);
     void siftDown(int i) { siftDown(i, heapSize_); }
@@ -46,14 +47,14 @@ public:
     int extractMax();                                  // throws std::out_of_range if empty
     int peekMax() const;
     void insert(int value);                            // drops any sorted region first
-    std::vector<int> heapSort(const std::vector<int>& arr);  // returns ascending copy
+    List<int> heapSort(const List<int>& arr);  // returns ascending copy
     void heapSortInPlace();
 
     bool isMaxHeap() const { return isMaxHeapArray(a_, heapSize_); }
-    static bool isMaxHeapArray(const std::vector<int>& a, int n);
+    static bool isMaxHeapArray(const List<int>& a, int n);
     bool sortedRegionValid() const;                    // ascending and >= every heap value
     bool isFullySorted() const;                        // heapSize <= 1 and ascending
-    std::vector<int> violations() const;               // child indices with child > parent
+    List<int> violations() const;               // child indices with child > parent
 
     // --- primitive player moves (Act 4) ------------------------------------
     // swap two indices with a HEAP_SWAP event; no validity checks here
@@ -62,7 +63,7 @@ public:
     bool shrink();
 
 private:
-    std::vector<int> a_;
+    List<int> a_;
     int heapSize_ = 0;
     EventLog* log_ = nullptr;
 

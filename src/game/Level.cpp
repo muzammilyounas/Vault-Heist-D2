@@ -1,3 +1,5 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "Level.h"
 #include "LevelTypes.h"
 
@@ -34,14 +36,14 @@ void Level::lose(const std::string& why) {
     messageIsError = true;
 }
 
-void Level::addEvent(EventType t, int a, int b, int c, int d, const std::string& text) {
+void Level::addEvent(int t, int a, int b, int c, int d, const std::string& text) {
     Event e;
     e.type = t; e.a = a; e.b = b; e.c = c; e.d = d; e.text = text;
     log.add(e);
 }
 
-std::unique_ptr<Level> createLevel(const LevelDef& def) {
-    std::unique_ptr<Level> l;
+Box<Level> createLevel(const LevelDef& def) {
+    Box<Level> l;
     if ((l = createAct1Level(def))) return l;
     if ((l = createAct2Level(def))) return l;
     if ((l = createAct3Level(def))) return l;

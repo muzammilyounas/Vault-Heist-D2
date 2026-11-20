@@ -1,8 +1,7 @@
 #pragma once
-#include <memory>
-#include <random>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "../model/AVLTree.h"
 #include "../model/BST.h"
 #include "../model/BinaryTree.h"
@@ -33,21 +32,22 @@ struct LevelDef {
     Json params;             // the whole JSON object (type-specific keys)
 };
 
-enum class LevelStatus { Playing, Won, Lost };
-enum class ViewKind { Tree, Heap };
+// Named integer constants instead of enums (course rule: no enums).
+struct LevelStatus { static constexpr int Playing = 0, Won = 1, Lost = 2; };
+struct ViewKind { static constexpr int Tree = 0, Heap = 1; };
 
 // Visual role of a room / array cell. The renderer maps each to a colour AND
 // an icon/outline/text so colour is never the only signal.
-enum class Mark {
-    None, Visited, Current, Target, Skipped, Selected, Done, Wrong, Result,
-    Balanced, Warning, Violation, Hidden
+struct Mark {
+    static constexpr int None = 0, Visited = 1, Current = 2, Target = 3, Skipped = 4, Selected = 5, Done = 6,
+                         Wrong = 7, Result = 8, Balanced = 9, Warning = 10, Violation = 11, Hidden = 12;
 };
 
 struct NodeDecor {
-    Mark mark = Mark::None;
+    int mark = Mark::None;          // a Mark constant
     bool hideValue = false;      // draw "?" instead of the value
     std::string badge;           // small text under the room (e.g. "h=3", "bf=+2")
-    Mark badgeMark = Mark::None; // colour of the badge
+    int badgeMark = Mark::None;     // colour of the badge (a Mark constant)
 };
 
 // An empty child position the player can click (BST insert levels).
@@ -56,16 +56,24 @@ struct GhostSlot {
     int side;                    // 0 = left, 1 = right
 };
 
-struct Hint {
-    std::string text;
-    std::vector<int> nodes;      // node ids (tree) or indices (heap) to flash
+// Anything that can describe how a room / array cell should look (levels, the
+// Sandbox). The renderer asks this interface instead of holding a callback.
+class DecorSource {
+public:
+    virtual ~DecorSource() = default;
+    virtual NodeDecor decorate(int nodeIdOrIndex) const = 0;
 };
 
-class Level {
+struct Hint {
+    std::string text;
+    List<int> nodes;      // node ids (tree) or indices (heap) to flash
+};
+
+class Level : public DecorSource {
 public:
     LevelDef def;
     ScoreState score;
-    LevelStatus status = LevelStatus::Playing;
+    int status = LevelStatus::Playing;  // a LevelStatus constant
     std::string message;               // feedback for the last action
     bool messageIsError = false;
     std::string winText;               // cut-scene / completion text
@@ -77,18 +85,18 @@ public:
 
     Level() { log.captureSnapshots = true; }   // levels are small: always keep snapshots
     virtual ~Level() = default;
-    virtual std::unique_ptr<Level> clone() const = 0;
+    virtual Box<Level> clone() const = 0;
 
     // ---- what to draw ------------------------------------------------------
-    virtual ViewKind view() const { return ViewKind::Tree; }
+    virtual int view() const { return ViewKind::Tree; }
     virtual const BinaryTree* tree() const { return nullptr; }
     virtual const MaxHeap* heap() const { return nullptr; }
-    virtual NodeDecor decorate(int /*nodeIdOrIndex*/) const { return {}; }
+    NodeDecor decorate(int /*nodeIdOrIndex*/) const override { return {}; }
     virtual std::string objective() const = 0;
-    virtual std::vector<std::string> info() const { return {}; }      // extra lines (sequences, queue...)
-    virtual std::vector<std::string> buttons() const { return {}; }   // level-specific actions
-    virtual std::vector<GhostSlot> ghosts() const { return {}; }
-    virtual std::vector<int> tokens() const { return {}; }            // draggable value tokens
+    virtual List<std::string> info() const { return {}; }      // extra lines (sequences, queue...)
+    virtual List<std::string> buttons() const { return {}; }   // level-specific actions
+    virtual List<GhostSlot> ghosts() const { return {}; }
+    virtual List<int> tokens() const { return {}; }            // draggable value tokens
     virtual bool wantsNumber() const { return false; }               // show the number box
     virtual std::string numberPrompt() const { return ""; }
     virtual int selected() const { return -1; }                      // selected node / cell
@@ -124,7 +132,7 @@ protected:
     void win(const std::string& text = "");
     void lose(const std::string& why);
     void note(const std::string& m) { message = m; messageIsError = false; }
-    void addEvent(EventType t, int a = -1, int b = -1, int c = 0, int d = 0, const std::string& text = "");
+    void addEvent(int t, int a = -1, int b = -1, int c = 0, int d = 0, const std::string& text = "");
     virtual void relink() {}           // re-point model logs after copying
 
     template <class D> friend class LevelImpl;
@@ -134,12 +142,12 @@ protected:
 template <class D>
 class LevelImpl : public Level {
 public:
-    std::unique_ptr<Level> clone() const override {
-        auto c = std::make_unique<D>(static_cast<const D&>(*this));
+    Box<Level> clone() const override {
+        auto c = makeBox<D>(static_cast<const D&>(*this));
         c->relink();
         return c;
     }
 };
 
 // ---------------------------------------------------------------------------
-std::unique_ptr<Level> createLevel(const LevelDef& def);
+Box<Level> createLevel(const LevelDef& def);

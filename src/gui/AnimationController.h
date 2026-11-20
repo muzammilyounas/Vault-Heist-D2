@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 #include "../model/EventLog.h"
 #include "LayoutEngine.h"
 
@@ -16,7 +17,7 @@
 struct Frame {
     bool heap = false;
     TreeSnap snap;
-    std::vector<int> arr;
+    List<int> arr;
     int heapSize = 0;
     bool hasEvent = false;
     Event ev;
@@ -28,8 +29,8 @@ public:
     double speed = 1.0;          // user multiplier (settings / slider)
     double baseDuration = 0.45;  // seconds per frame at speed 1
 
-    void loadTree(const std::string& beforeSnapshot, const std::vector<Event>& events);
-    void loadHeap(const std::vector<int>& beforeArr, int beforeSize, const std::vector<Event>& events);
+    void loadTree(const std::string& beforeSnapshot, const List<Event>& events);
+    void loadHeap(const List<int>& beforeArr, int beforeSize, const List<Event>& events);
     void clear() { frames_.clear(); idx_ = 0; t_ = 1; playing_ = false; }
 
     void update(double dt);
@@ -51,10 +52,10 @@ public:
     const Frame& previous() const { return frames_[idx_ > 0 ? idx_ - 1 : 0]; }
     double t() const { return t_; }       // 0..1 transition from previous() to current()
     double eased() const;                 // smoothstep(t)
-    const std::vector<Frame>& frames() const { return frames_; }
+    const List<Frame>& frames() const { return frames_; }
 
 private:
-    std::vector<Frame> frames_;
+    List<Frame> frames_;
     size_t idx_ = 0;
     double t_ = 1;
     bool playing_ = false;

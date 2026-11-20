@@ -1,11 +1,13 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "Serializer.h"
 #include <sstream>
 #include <stdexcept>
 
 namespace Serializer {
 
-std::vector<std::string> split(const std::string& s) {
-    std::vector<std::string> out;
+List<std::string> split(const std::string& s) {
+    List<std::string> out;
     std::istringstream in(s);
     std::string tok;
     while (in >> tok) out.push_back(tok);
@@ -44,7 +46,7 @@ static int toInt(const std::string& t) {
 }
 
 // Recursive descent over the token list. withIds selects the token format.
-static TreeNode* build(const std::vector<std::string>& tok, size_t& i, bool withIds, int& idCounter,
+static TreeNode* build(const List<std::string>& tok, size_t& i, bool withIds, int& idCounter,
                        TreeNode* parent) {
     if (i >= tok.size()) throw std::invalid_argument("serialisation ended early");
     const std::string& t = tok[i++];
@@ -90,20 +92,20 @@ TreeNode* deserializeIds(const std::string& s, int& maxId) {
     return r;
 }
 
-std::string serializeHeap(const std::vector<int>& arr, int heapSize) {
+std::string serializeHeap(const List<int>& arr, int heapSize) {
     std::string s = std::to_string(arr.size()) + " " + std::to_string(heapSize);
     for (int v : arr) s += " " + std::to_string(v);
     return s;
 }
 
-bool deserializeHeap(const std::string& s, std::vector<int>& arr, int& heapSize) {
+bool deserializeHeap(const std::string& s, List<int>& arr, int& heapSize) {
     auto tok = split(s);
     try {
         if (tok.size() < 2) return false;
         int n = toInt(tok[0]);
         int h = toInt(tok[1]);
         if (n < 0 || h < 0 || h > n || (int)tok.size() != n + 2) return false;
-        std::vector<int> a(n);
+        List<int> a(n);
         for (int i = 0; i < n; ++i) a[i] = toInt(tok[i + 2]);
         arr = a;
         heapSize = h;

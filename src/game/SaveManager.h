@@ -1,7 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <utility>
-#include <vector>
 #include "LevelTypes.h"
 
 // ---------------------------------------------------------------------------
@@ -36,7 +36,7 @@ public:
     // keeps the best stars / score
     void record(const std::string& id, int stars, int score);
     int totalStars() const;
-    const std::vector<LevelProgress>& progress() const { return progress_; }
+    const List<LevelProgress>& progress() const { return progress_; }
 
     double speed = 1.0;
     bool hasEndless = false;
@@ -48,5 +48,5 @@ public:
 
 private:
     std::string path_;
-    std::vector<LevelProgress> progress_;
+    List<LevelProgress> progress_;
 };

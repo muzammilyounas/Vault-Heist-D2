@@ -1,3 +1,5 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "MaxHeap.h"
 #include <stdexcept>
 
@@ -10,7 +12,7 @@ void MaxHeap::emit(Event e) const {
     log_->add(e);
 }
 
-void MaxHeap::load(const std::vector<int>& raw, int hs) {
+void MaxHeap::load(const List<int>& raw, int hs) {
     a_ = raw;
     heapSize_ = (hs < 0 || hs > (int)raw.size()) ? (int)raw.size() : hs;
 }
@@ -77,7 +79,7 @@ void MaxHeap::buildMaxHeap() {
     if (logging()) emit({EventType::DONE, -1, -1, 0, 0, "max heap built"});
 }
 
-void MaxHeap::buildMaxHeap(const std::vector<int>& arr) {
+void MaxHeap::buildMaxHeap(const List<int>& arr) {
     a_ = arr;
     heapSize_ = (int)arr.size();
     buildMaxHeap();
@@ -138,14 +140,14 @@ void MaxHeap::heapSortInPlace() {
     }
 }
 
-std::vector<int> MaxHeap::heapSort(const std::vector<int>& arr) {
+List<int> MaxHeap::heapSort(const List<int>& arr) {
     a_ = arr;
     heapSortInPlace();
     return a_;
 }
 
 // ----------------------------------------------------------------------------
-bool MaxHeap::isMaxHeapArray(const std::vector<int>& a, int n) {
+bool MaxHeap::isMaxHeapArray(const List<int>& a, int n) {
     for (int i = 1; i < n; ++i)
         if (a[i] > a[(i - 1) / 2]) return false;
     return true;
@@ -169,8 +171,8 @@ bool MaxHeap::isFullySorted() const {
     return true;
 }
 
-std::vector<int> MaxHeap::violations() const {
-    std::vector<int> v;
+List<int> MaxHeap::violations() const {
+    List<int> v;
     for (int i = 1; i < heapSize_; ++i)
         if (a_[i] > a_[parent(i)]) v.push_back(i);
     return v;

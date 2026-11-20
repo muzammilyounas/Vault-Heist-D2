@@ -1,5 +1,7 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "LevelManager.h"
-#include <filesystem>
+#include <fstream>
 #include <stdexcept>
 
 bool LevelManager::loadFile(const std::string& path, std::string& error) {
@@ -38,18 +40,18 @@ bool LevelManager::loadFile(const std::string& path, std::string& error) {
 }
 
 bool LevelManager::loadFolder(const std::string& dir, std::string& error) {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    if (!fs::is_directory(dir, ec)) { error = "level folder not found: " + dir; return false; }
-    std::vector<std::string> files;
-    for (auto& e : fs::directory_iterator(dir, ec))
-        if (e.path().extension() == ".json") files.push_back(e.path().string());
-    // insertion sort the file names for a stable load order
-    for (size_t i = 1; i < files.size(); ++i)
-        for (size_t j = i; j > 0 && files[j] < files[j - 1]; --j) std::swap(files[j], files[j - 1]);
-    for (auto& f : files)
-        if (!loadFile(f, error)) return false;
-    if (campaign_.empty()) { error = "no levels found in " + dir; return false; }
+    // Level files are named act1.json, act2.json, ... act99.json (gaps allowed).
+    // Each existing file is loaded in that order.
+    int found = 0;
+    for (int i = 1; i <= 99; ++i) {
+        std::string path = dir + "/act" + std::to_string(i) + ".json";
+        std::ifstream probe(path);
+        if (!probe) continue;
+        probe.close();
+        ++found;
+        if (!loadFile(path, error)) return false;
+    }
+    if (found == 0 || campaign_.empty()) { error = "no level files (act1.json ...) found in " + dir; return false; }
     return true;
 }
 
@@ -59,7 +61,7 @@ void LevelManager::sortCampaign() {
         for (size_t j = i; j > 0; --j) {
             auto& a = campaign_[j - 1];
             auto& b = campaign_[j];
-            if (a.act > b.act || (a.act == b.act && a.order > b.order)) std::swap(a, b);
+            if (a.act > b.act || (a.act == b.act && a.order > b.order)) swapVals(a, b);
             else break;
         }
 }
@@ -76,8 +78,8 @@ const LevelDef* LevelManager::next(const std::string& id) const {
     return nullptr;
 }
 
-std::vector<int> LevelManager::acts() const {
-    std::vector<int> v;
+List<int> LevelManager::acts() const {
+    List<int> v;
     for (auto& d : campaign_)
         if (v.empty() || v.back() != d.act) v.push_back(d.act);
     return v;
@@ -88,13 +90,13 @@ std::string LevelManager::actTitle(int act) const {
     return "";
 }
 
-std::vector<const LevelDef*> LevelManager::levelsOfAct(int act) const {
-    std::vector<const LevelDef*> v;
+List<const LevelDef*> LevelManager::levelsOfAct(int act) const {
+    List<const LevelDef*> v;
     for (auto& d : campaign_) if (d.act == act) v.push_back(&d);
     return v;
 }
 
-std::unique_ptr<Level> LevelManager::create(const std::string& id) const {
+Box<Level> LevelManager::create(const std::string& id) const {
     const LevelDef* d = find(id);
     return d ? createLevel(*d) : nullptr;
 }

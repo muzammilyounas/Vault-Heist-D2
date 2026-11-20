@@ -1,6 +1,8 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "AnimationController.h"
 
-void AnimationController::loadTree(const std::string& before, const std::vector<Event>& events) {
+void AnimationController::loadTree(const std::string& before, const List<Event>& events) {
     frames_.clear();
     Frame f0;
     f0.snap = TreeSnap::fromString(before);
@@ -26,7 +28,7 @@ void AnimationController::loadTree(const std::string& before, const std::vector<
     playing_ = frames_.size() > 1;
 }
 
-void AnimationController::loadHeap(const std::vector<int>& beforeArr, int beforeSize, const std::vector<Event>& events) {
+void AnimationController::loadHeap(const List<int>& beforeArr, int beforeSize, const List<Event>& events) {
     frames_.clear();
     Frame f0;
     f0.heap = true;

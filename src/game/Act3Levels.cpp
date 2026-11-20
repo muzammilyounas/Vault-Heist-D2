@@ -1,5 +1,6 @@
 // Act 3 - The Architect's Wing (AVL)
-#include <algorithm>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <cmath>
 #include <stdexcept>
 #include "LevelTypes.h"
@@ -21,7 +22,7 @@ NodeDecor bfDecor(const AVLTree& t, int id) {
 
 // The rotation(s) that repair the lowest unbalanced node, as (pivotId, 'L'/'R').
 struct Move { int pivot; char dir; };
-std::vector<Move> repairMoves(const AVLTree& t, std::string* caseOut = nullptr) {
+List<Move> repairMoves(const AVLTree& t, std::string* caseOut = nullptr) {
     int z = t.lowestUnbalanced();
     if (z < 0) return {};
     std::string c = t.caseAt(z);
@@ -47,14 +48,14 @@ bool dragToMove(const AVLTree& t, int from, int to, Move& m) {
 // ============================================================================
 class BadgeLevel : public LevelImpl<BadgeLevel> {
     AVLTree t;
-    std::vector<char> found, wrong;
+    List<char> found, wrong;
 
 public:
     explicit BadgeLevel(const LevelDef& d) {
         def = d;
         int n = d.params.getInt("nodes", 11), need = d.params.getInt("minUnbalanced", 3);
         for (unsigned s = d.seed;; s += 101) {
-            std::vector<int> perm = seededPermutation(1, 99, s);
+            List<int> perm = seededPermutation(1, 99, s);
             perm.resize(n);
             t = AVLTree::fromKeys(perm, false);
             if ((int)t.unbalancedNodes().size() >= need) break;
@@ -68,10 +69,10 @@ public:
     const BinaryTree* tree() const override { return &t; }
     bool showHeights() const override { return true; }
     std::string objective() const override { return "Click every UNBALANCED room (|balance factor| > 1)"; }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         return {"Each badge shows the room's height h (leaf = 1, empty = 0).",
                 "balance factor = height(left) - height(right). Allowed: -1, 0, +1.",
-                "Unbalanced rooms found: " + std::to_string(std::count(found.begin(), found.end(), 1)) + "/" +
+                "Unbalanced rooms found: " + std::to_string(countOf(found, (char)1)) + "/" +
                     std::to_string(score.optimal)};
     }
     NodeDecor decorate(int id) const override {
@@ -94,7 +95,7 @@ public:
         found[id] = 1;
         step();
         addEvent(EventType::BALANCE_ALERT, id, -1, b);
-        if ((int)std::count(found.begin(), found.end(), 1) == score.optimal)
+        if (countOf(found, (char)1) == score.optimal)
             win("Every violation flagged. Time to learn how to fix them.");
     }
     Hint hint() const override {
@@ -113,14 +114,14 @@ public:
 // ============================================================================
 class RotationLevel : public LevelImpl<RotationLevel> {
     AVLTree t;
-    std::vector<std::string> cases;
+    List<std::string> cases;
     size_t si = 0;
     bool dbl = false, caseKnown = false;
     std::string curCase;
-    std::vector<Move> expected;
+    List<Move> expected;
     size_t mi = 0;
     int sel = -1;
-    std::vector<int> pool;
+    List<int> pool;
     size_t poolPos = 0;
 
     void nextScenario() {
@@ -156,8 +157,8 @@ public:
         def = d;
         dbl = d.params.getBool("double", false);
         cases = d.params["cases"].asStringList();
-        if (cases.empty()) cases = dbl ? std::vector<std::string>{"LR", "RL"} : std::vector<std::string>{"LL", "RR"};
-        std::vector<int> perm = seededPermutation(1, 99, d.seed);
+        if (cases.empty()) cases = dbl ? List<std::string>{"LR", "RL"} : List<std::string>{"LL", "RR"};
+        List<int> perm = seededPermutation(1, 99, d.seed);
         perm.resize(d.params.getInt("nodes", 6));
         t = AVLTree::fromKeys(perm, true);
         t.autoBalance = false;
@@ -174,16 +175,16 @@ public:
         if (!caseKnown) return "Identify the imbalance case: LL, RR, LR or RL";
         return "Repair the red room: drag a child onto its parent to rotate it up";
     }
-    std::vector<std::string> info() const override {
-        std::vector<std::string> v = {
-            "Repair " + std::to_string(std::min(si + 1, cases.size())) + "/" + std::to_string(cases.size()),
+    List<std::string> info() const override {
+        List<std::string> v = {
+            "Repair " + std::to_string(minOf(si + 1, cases.size())) + "/" + std::to_string(cases.size()),
             "Drag a child onto its parent (or select the pivot and use the buttons).",
             "LL: rotate right at z.   RR: rotate left at z."};
         if (dbl) v.push_back("LR: rotate left at z.left, then right at z.  RL: right at z.right, then left at z.");
         if (caseKnown && dbl) v.push_back("Case: " + curCase + "  - rotation " + std::to_string(mi + 1) + "/2");
         return v;
     }
-    std::vector<std::string> buttons() const override {
+    List<std::string> buttons() const override {
         if (!caseKnown) return {"LL", "RR", "LR", "RL"};
         return {"Rotate Left", "Rotate Right"};
     }
@@ -258,19 +259,19 @@ public:
 // ============================================================================
 class PredictLevel : public LevelImpl<PredictLevel> {
     AVLTree t;
-    std::vector<int> keys;
+    List<int> keys;
     size_t ki = 0;
 
 public:
     explicit PredictLevel(const LevelDef& d) {
         def = d;
-        std::vector<int> perm = seededPermutation(1, 99, d.seed);
+        List<int> perm = seededPermutation(1, 99, d.seed);
         perm.resize(d.params.getInt("nodes", 5));
         t = AVLTree::fromKeys(perm, true);
-        std::vector<std::string> want = d.params["cases"].asStringList();
+        List<std::string> want = d.params["cases"].asStringList();
         if (want.empty()) want = {"None", "LL", "RR", "LR", "RL", "None"};
         AVLTree sim = t;
-        std::vector<int> pool = seededPermutation(1, 99, d.seed + 11);
+        List<int> pool = seededPermutation(1, 99, d.seed + 11);
         for (auto& c : want) {
             int pick = -1;
             for (int k : pool) if (!sim.findKey(k) && sim.predictInsert(k) == c) { pick = k; break; }
@@ -284,15 +285,15 @@ public:
     void relink() override { t.setLog(&log); }
     const BinaryTree* tree() const override { return &t; }
     std::string objective() const override {
-        return "Predict what inserting " + std::to_string(keys[std::min(ki, keys.size() - 1)]) + " will do";
+        return "Predict what inserting " + std::to_string(keys[minOf(ki, keys.size() - 1)]) + " will do";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         std::string q;
         for (size_t i = ki; i < keys.size(); ++i) q += std::to_string(keys[i]) + " ";
         return {"Upcoming deliveries: " + q, "The vault now repairs itself. Will this insert need a rotation?",
                 "Wrong prediction: +2 alarm, -50 points."};
     }
-    std::vector<std::string> buttons() const override { return {"None", "LL", "RR", "LR", "RL"}; }
+    List<std::string> buttons() const override { return {"None", "LL", "RR", "LR", "RL"}; }
     NodeDecor decorate(int id) const override { return bfDecor(t, id); }
     void pressButton(const std::string& b) override {
         beginAction();
@@ -318,13 +319,13 @@ public:
 // ============================================================================
 class KthLevel : public LevelImpl<KthLevel> {
     AVLTree t;
-    std::vector<int> ks;        // k-th MOST valuable
+    List<int> ks;        // k-th MOST valuable
     size_t ri = 0;
     int cur = -1;
-    std::vector<int> trail, path;
+    List<int> trail, path;
     int sizeChecks = 0;
     bool sizesOk = true;
-    std::vector<int> deliveries;
+    List<int> deliveries;
 
     int target() const { return t.kth(t.count() - ks[ri] + 1); }
     void startRound() { cur = -1; trail.clear(); path = t.kthPath(t.count() - ks[ri] + 1); }
@@ -333,7 +334,7 @@ public:
     explicit KthLevel(const LevelDef& d) {
         def = d;
         t.setLog(&log);
-        std::vector<int> perm = seededPermutation(1, 99, d.seed);
+        List<int> perm = seededPermutation(1, 99, d.seed);
         perm.resize(d.params.getInt("nodes", 15));
         for (int k : perm) {               // animated build; boss validates sizes after every rotation
             long long before = t.rotations;
@@ -357,13 +358,13 @@ public:
     void relink() override { t.setLog(&log); }
     const BinaryTree* tree() const override { return &t; }
     bool showHeights() const override { return true; }
-    std::vector<std::string> buttons() const override { return {"Steal here"}; }
+    List<std::string> buttons() const override { return {"Steal here"}; }
     std::string objective() const override {
-        int k = ks[std::min(ri, ks.size() - 1)];
+        int k = ks[minOf(ri, ks.size() - 1)];
         return "Steal the " + std::to_string(k) + (k == 1 ? "st" : k == 2 ? "nd" : k == 3 ? "rd" : "th") +
                " most valuable treasure in O(log n) steps";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         return {"Badges show subtree SIZE. k-th largest = (n - k + 1)-th smallest.  n = " + std::to_string(t.count()),
                 "At a room: r = size(left) + 1. If target == r steal here; smaller: go left;",
                 "larger: go right and subtract r from the target rank.",
@@ -438,7 +439,7 @@ public:
         interval = d.params.getDouble("interval", 6.0);
         minInterval = d.params.getDouble("minInterval", 1.5);
         ramp = d.params.getDouble("ramp", 0.93);
-        std::vector<int> perm = seededPermutation(1, 199, seed);
+        List<int> perm = seededPermutation(1, 199, seed);
         perm.resize(d.params.getInt("nodes", 5));
         t = AVLTree::fromKeys(perm, true);
         t.autoBalance = false;
@@ -466,13 +467,13 @@ public:
     const BinaryTree* tree() const override { return &t; }
     bool allowsDrag() const override { return true; }
     int selected() const override { return sel; }
-    std::vector<std::string> buttons() const override { return {"Rotate Left", "Rotate Right"}; }
+    List<std::string> buttons() const override { return {"Rotate Left", "Rotate Right"}; }
     int finalScore() const override { return (int)(elapsed * 10) + 50 * ops; }
     std::string objective() const override {
         return "Survive! Keep every badge green or yellow. Next delivery in " +
                std::to_string((int)std::ceil(interval - timer)) + " s";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         return {"Survival: " + std::to_string((int)elapsed) + " s   Operations survived: " + std::to_string(ops),
                 "Score: " + std::to_string(finalScore()) + "   Rate: one operation every " +
                     std::to_string(interval).substr(0, 4) + " s",
@@ -484,13 +485,13 @@ public:
         return d;
     }
     void applyOp() {
-        std::mt19937 rng(seed * 7919u + (unsigned)ops);
+        Rng rng(seed * 7919u + (unsigned)ops);
         int n = t.count();
         bool del = n > 6 && rng() % 3 == 0;
         log.clear();
         ++logVersion;
         if (del) {
-            std::vector<int> keys = t.sortedKeys();
+            List<int> keys = t.sortedKeys();
             t.remove(keys[rng() % keys.size()]);
         } else {
             for (int tries = 0; tries < 400; ++tries) {
@@ -508,7 +509,7 @@ public:
             timer = 0;
             if (!t.isBalanced()) { lose("A delivery arrived while the vault was unbalanced - it collapsed!"); return; }
             applyOp();
-            interval = std::max(minInterval, interval * ramp);
+            interval = maxOf(minInterval, interval * ramp);
         }
     }
     void rotate(int pivot, char dir) {
@@ -550,17 +551,17 @@ public:
 
 } // namespace
 
-std::unique_ptr<Level> createAct3Level(const LevelDef& d) {
-    if (d.type == "avl_badges") return std::make_unique<BadgeLevel>(d);
-    if (d.type == "avl_rotate") return std::make_unique<RotationLevel>(d);
-    if (d.type == "avl_predict") return std::make_unique<PredictLevel>(d);
-    if (d.type == "avl_kth") return std::make_unique<KthLevel>(d);
-    if (d.type == "endless") return std::make_unique<EndlessLevel>(d);
+Box<Level> createAct3Level(const LevelDef& d) {
+    if (d.type == "avl_badges") return makeBox<BadgeLevel>(d);
+    if (d.type == "avl_rotate") return makeBox<RotationLevel>(d);
+    if (d.type == "avl_predict") return makeBox<PredictLevel>(d);
+    if (d.type == "avl_kth") return makeBox<KthLevel>(d);
+    if (d.type == "endless") return makeBox<EndlessLevel>(d);
     return nullptr;
 }
 
-std::unique_ptr<Level> createEndlessFromSave(const LevelDef& d, const EndlessSave& s) {
-    return std::make_unique<EndlessLevel>(d, s);
+Box<Level> createEndlessFromSave(const LevelDef& d, const EndlessSave& s) {
+    return makeBox<EndlessLevel>(d, s);
 }
 
 bool endlessState(const Level& l, EndlessSave& out) {

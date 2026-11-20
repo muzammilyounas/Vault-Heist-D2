@@ -1,7 +1,8 @@
 # How to add a new level
 
-Levels are data, not code. At startup the game reads **every `*.json` file in `levels/`**, so
-adding a level needs no recompilation.
+Levels are data, not code. At startup the game reads the files **`levels/act1.json`, `act2.json`, …
+`act99.json`** (missing numbers are skipped), so adding a level needs no recompilation. A new act
+is a new file with the next number, e.g. `levels/act5.json`.
 
 ## 1. File format
 
@@ -53,8 +54,8 @@ the generated vault.
 
 ## 3. Steps
 
-1. Open the act file, e.g. `levels/act2.json`, or create `levels/act5.json` with a new
-   `act` and `actTitle`. New acts appear as a new column on the campaign map.
+1. Open the act file, e.g. `levels/act2.json`, or create `levels/act5.json` (the file name must be
+   `act<number>.json`) with a new `act` and `actTitle`. New acts appear as a new column on the campaign map.
 2. Add a level object with a unique `id`, a `type` and a `seed`.
 3. Start the game. If a file is malformed or a `type` is unknown, the main menu shows the
    file name and the reason in a red box, and no level from that file is loaded.

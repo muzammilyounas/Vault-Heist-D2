@@ -1,4 +1,7 @@
 // Unit tests for the model layer (Section 9.1). No GUI code is linked.
+#include "../src/core/Algo.h"
+#include "../src/core/Box.h"
+#include <cmath>
 #include "TestFramework.h"
 #include "../src/model/AVLTree.h"
 #include "../src/model/BST.h"
@@ -6,8 +9,6 @@
 #include "../src/model/MaxHeap.h"
 #include "../src/model/Serializer.h"
 #include "../src/model/Validator.h"
-#include <algorithm>
-#include <random>
 
 // --- helpers ---------------------------------------------------------------
 static BinaryTree sampleTree() {
@@ -26,20 +27,20 @@ static BinaryTree sampleTree() {
     return t;
 }
 
-static std::vector<int> vals(const BinaryTree& t, const std::vector<int>& ids) { return t.valuesOf(ids); }
+static List<int> vals(const BinaryTree& t, const List<int>& ids) { return t.valuesOf(ids); }
 
-static std::vector<int> shuffled(int n, unsigned seed) {
-    std::vector<int> v;
+static List<int> shuffled(int n, unsigned seed) {
+    List<int> v;
     for (int i = 1; i <= n; ++i) v.push_back(i);
-    std::mt19937 rng(seed);
-    std::shuffle(v.begin(), v.end(), rng);
+    Rng rng(seed);
+    shuffleList(v, rng);
     return v;
 }
 
 // ============================================================================
 // Traversals
 // ============================================================================
-TEST("Traversals", "empty tree gives empty lists") {
+TEST("Traversals", "empty tree gives empty lists", t01) {
     BinaryTree t;
     CHECK(t.preorder().empty());
     CHECK(t.inorderIterative().empty());
@@ -49,24 +50,24 @@ TEST("Traversals", "empty tree gives empty lists") {
     CHECK_EQ(t.diameter(), 0);
 }
 
-TEST("Traversals", "single node") {
+TEST("Traversals", "single node", t02) {
     BinaryTree t;
     t.addRoot(42);
     for (auto name : {"preorder", "inorder", "postorder", "levelorder"})
-        CHECK_EQ(vals(t, t.traversal(name)), std::vector<int>{42});
+        CHECK_EQ(vals(t, t.traversal(name)), List<int>{42});
     CHECK_EQ(t.height(), 1);
 }
 
-TEST("Traversals", "sample tree orders") {
+TEST("Traversals", "sample tree orders", t03) {
     BinaryTree t = sampleTree();
-    CHECK_EQ(vals(t, t.preorder()), (std::vector<int>{1, 2, 4, 5, 3, 6}));
-    CHECK_EQ(vals(t, t.inorder()), (std::vector<int>{4, 2, 5, 1, 3, 6}));
-    CHECK_EQ(vals(t, t.postorder()), (std::vector<int>{4, 5, 2, 6, 3, 1}));
-    CHECK_EQ(vals(t, t.levelOrder()), (std::vector<int>{1, 2, 3, 4, 5, 6}));
+    CHECK_EQ(vals(t, t.preorder()), (List<int>{1, 2, 4, 5, 3, 6}));
+    CHECK_EQ(vals(t, t.inorder()), (List<int>{4, 2, 5, 1, 3, 6}));
+    CHECK_EQ(vals(t, t.postorder()), (List<int>{4, 5, 2, 6, 3, 1}));
+    CHECK_EQ(vals(t, t.levelOrder()), (List<int>{1, 2, 3, 4, 5, 6}));
 }
 
-TEST("Traversals", "recursive equals iterative (random, skewed, full)") {
-    std::vector<BinaryTree> trees;
+TEST("Traversals", "recursive equals iterative (random, skewed, full)", t04) {
+    List<BinaryTree> trees;
     for (unsigned s = 1; s <= 20; ++s) trees.push_back(BinaryTree::randomTree(1 + s % 15, s, 1, 99));
     trees.push_back(BST::fromKeys({1, 2, 3, 4, 5, 6, 7, 8}));       // right skewed
     trees.push_back(BST::fromKeys({8, 7, 6, 5, 4, 3, 2, 1}));       // left skewed
@@ -80,7 +81,7 @@ TEST("Traversals", "recursive equals iterative (random, skewed, full)") {
     }
 }
 
-TEST("Traversals", "height, diameter, LCA, paths") {
+TEST("Traversals", "height, diameter, LCA, paths", t05) {
     BinaryTree t = sampleTree();
     CHECK_EQ(t.height(), 3);
     CHECK_EQ(t.diameter(), 4);   // 4-2-1-3-6
@@ -88,17 +89,17 @@ TEST("Traversals", "height, diameter, LCA, paths") {
     CHECK_EQ(t.lca(n4, n5), t.findByValue(2)->id);
     CHECK_EQ(t.lca(n4, n6), t.root()->id);
     CHECK_EQ(t.lca(n4, 999), -1);
-    CHECK_EQ(vals(t, t.pathTo(n6)), (std::vector<int>{1, 3, 6}));
-    CHECK_EQ(vals(t, t.pathBetween(n4, n6)), (std::vector<int>{4, 2, 1, 3, 6}));
+    CHECK_EQ(vals(t, t.pathTo(n6)), (List<int>{1, 3, 6}));
+    CHECK_EQ(vals(t, t.pathBetween(n4, n6)), (List<int>{4, 2, 1, 3, 6}));
     CHECK_EQ(t.depthOf(n5), 2);
 }
 
-TEST("Traversals", "mirror and symmetry") {
+TEST("Traversals", "mirror and symmetry", t06) {
     BinaryTree t = sampleTree();
     BinaryTree m = t;
     m.mirror();
     CHECK(m.isMirrorOf(t));
-    CHECK_EQ(vals(m, m.inorder()), (std::vector<int>{6, 3, 1, 5, 2, 4}));
+    CHECK_EQ(vals(m, m.inorder()), (List<int>{6, 3, 1, 5, 2, 4}));
     m.mirror();
     CHECK(m.isSameTree(t));
     BinaryTree s;
@@ -112,7 +113,7 @@ TEST("Traversals", "mirror and symmetry") {
 // ============================================================================
 // Reconstruction
 // ============================================================================
-TEST("Reconstruction", "round trip pre+in and post+in on random trees") {
+TEST("Reconstruction", "round trip pre+in and post+in on random trees", t07) {
     for (unsigned seed = 1; seed <= 50; ++seed) {
         BinaryTree t = BinaryTree::randomTree(1 + seed % 15, seed, 1, 200);
         auto pre = vals(t, t.preorder()), in = vals(t, t.inorder()), post = vals(t, t.postorder());
@@ -125,7 +126,7 @@ TEST("Reconstruction", "round trip pre+in and post+in on random trees") {
     }
 }
 
-TEST("Reconstruction", "empty input and invalid input") {
+TEST("Reconstruction", "empty input and invalid input", t08) {
     BinaryTree e = BinaryTree::buildFromPreIn({}, {});
     CHECK(e.empty());
     CHECK_THROWS(BinaryTree::buildFromPreIn({1, 2}, {1}));
@@ -136,26 +137,26 @@ TEST("Reconstruction", "empty input and invalid input") {
 // ============================================================================
 // BST
 // ============================================================================
-TEST("BST", "insert keeps ordering, search counts comparisons") {
+TEST("BST", "insert keeps ordering, search counts comparisons", t09) {
     BST t = BST::fromKeys({50, 30, 70, 20, 40, 60, 80});
     CHECK(Validator::checkBST(t).ok);
     CHECK(Validator::checkAugmentation(t).ok);
-    CHECK_EQ(t.sortedKeys(), (std::vector<int>{20, 30, 40, 50, 60, 70, 80}));
+    CHECK_EQ(t.sortedKeys(), (List<int>{20, 30, 40, 50, 60, 70, 80}));
     t.comparisons = 0;
     CHECK(t.search(60) >= 0);
     CHECK_EQ(t.comparisons, 3);
     CHECK_EQ(t.search(65), -1);
 }
 
-TEST("BST", "delete leaf") {
+TEST("BST", "delete leaf", t10) {
     BST t = BST::fromKeys({50, 30, 70, 20});
     CHECK_EQ(t.deleteCase(20), 1);
     CHECK(t.remove(20));
-    CHECK_EQ(t.sortedKeys(), (std::vector<int>{30, 50, 70}));
+    CHECK_EQ(t.sortedKeys(), (List<int>{30, 50, 70}));
     CHECK(Validator::checkBST(t).ok && Validator::checkAugmentation(t).ok);
 }
 
-TEST("BST", "delete node with one left child") {
+TEST("BST", "delete node with one left child", t11) {
     BST t = BST::fromKeys({50, 30, 70, 20});
     CHECK_EQ(t.deleteCase(30), 2);
     CHECK(t.remove(30));
@@ -163,7 +164,7 @@ TEST("BST", "delete node with one left child") {
     CHECK(Validator::checkBST(t).ok && Validator::checkAugmentation(t).ok);
 }
 
-TEST("BST", "delete node with one right child") {
+TEST("BST", "delete node with one right child", t12) {
     BST t = BST::fromKeys({50, 30, 70, 80});
     CHECK_EQ(t.deleteCase(70), 2);
     CHECK(t.remove(70));
@@ -171,7 +172,7 @@ TEST("BST", "delete node with one right child") {
     CHECK(Validator::checkBST(t).ok && Validator::checkAugmentation(t).ok);
 }
 
-TEST("BST", "delete node with two children uses inorder successor") {
+TEST("BST", "delete node with two children uses inorder successor", t13) {
     BST t = BST::fromKeys({50, 30, 70, 60, 80, 65});
     EventLog log;
     t.setLog(&log);
@@ -186,7 +187,7 @@ TEST("BST", "delete node with two children uses inorder successor") {
     CHECK(Validator::checkBST(t).ok && Validator::checkAugmentation(t).ok);
 }
 
-TEST("BST", "delete root repeatedly and delete missing key") {
+TEST("BST", "delete root repeatedly and delete missing key", t14) {
     BST t = BST::fromKeys(shuffled(30, 7));
     CHECK(!t.remove(1000));
     for (int i = 0; i < 30; ++i) {
@@ -197,7 +198,7 @@ TEST("BST", "delete root repeatedly and delete missing key") {
     CHECK(t.empty());
 }
 
-TEST("BST", "min, max, successor, predecessor, range, kth, lca") {
+TEST("BST", "min, max, successor, predecessor, range, kth, lca", t15) {
     BST t = BST::fromKeys({50, 30, 70, 20, 40, 60, 80, 35});
     CHECK_EQ(t.find(t.findMin())->value, 20);
     CHECK_EQ(t.find(t.findMax())->value, 80);
@@ -206,15 +207,15 @@ TEST("BST", "min, max, successor, predecessor, range, kth, lca") {
     CHECK_EQ(t.successor(t.findKey(80)->id), -1);
     int visited = 0;
     auto r = t.rangeQuery(33, 62, &visited);
-    CHECK_EQ(t.valuesOf(r), (std::vector<int>{35, 40, 50, 60}));
+    CHECK_EQ(t.valuesOf(r), (List<int>{35, 40, 50, 60}));
     CHECK(visited < t.count());              // pruning skipped something
     for (int k = 1; k <= 8; ++k) CHECK_EQ(t.find(t.kthSmallest(k))->value, t.sortedKeys()[k - 1]);
     CHECK_EQ(t.find(t.lcaBST(20, 40))->value, 30);
     CHECK_EQ(t.find(t.lcaBST(35, 80))->value, 50);
 }
 
-TEST("BST", "sorted inserts degenerate to height n (Lazy Architect)") {
-    std::vector<int> keys;
+TEST("BST", "sorted inserts degenerate to height n (Lazy Architect)", t16) {
+    List<int> keys;
     for (int i = 1; i <= 50; ++i) keys.push_back(i);
     BST t = BST::fromKeys(keys);
     CHECK_EQ(t.height(), 50);
@@ -224,7 +225,7 @@ TEST("BST", "sorted inserts degenerate to height n (Lazy Architect)") {
 // ============================================================================
 // Duplicates
 // ============================================================================
-TEST("Duplicates", "rejected consistently by BST and AVL") {
+TEST("Duplicates", "rejected consistently by BST and AVL", t17) {
     BST b = BST::fromKeys({5, 3, 8});
     CHECK_EQ(b.insert(3), -1);
     CHECK_EQ(b.count(), 3);
@@ -240,20 +241,20 @@ TEST("Duplicates", "rejected consistently by BST and AVL") {
 // ============================================================================
 // AVL rotations
 // ============================================================================
-static AVLTree avlWithLog(const std::vector<int>& keys, EventLog& log) {
+static AVLTree avlWithLog(const List<int>& keys, EventLog& log) {
     AVLTree t;
     t.setLog(&log);
     for (int k : keys) t.insert(k);
     return t;
 }
 
-static std::vector<std::string> rotationLabels(const EventLog& log) {
-    std::vector<std::string> out;
+static List<std::string> rotationLabels(const EventLog& log) {
+    List<std::string> out;
     for (auto& e : log.events()) if (e.type == EventType::ROTATE) out.push_back(e.text);
     return out;
 }
 
-TEST("AVL rotations", "LL case (single right rotation)") {
+TEST("AVL rotations", "LL case (single right rotation)", t18) {
     EventLog log;
     AVLTree t = avlWithLog({30, 20, 10}, log);
     CHECK_EQ(t.lastCase, std::string("LL"));
@@ -262,7 +263,7 @@ TEST("AVL rotations", "LL case (single right rotation)") {
     CHECK(Validator::checkAVL(t).ok);
 }
 
-TEST("AVL rotations", "RR case (single left rotation)") {
+TEST("AVL rotations", "RR case (single left rotation)", t19) {
     EventLog log;
     AVLTree t = avlWithLog({10, 20, 30}, log);
     CHECK_EQ(t.lastCase, std::string("RR"));
@@ -270,7 +271,7 @@ TEST("AVL rotations", "RR case (single left rotation)") {
     CHECK(Validator::checkAVL(t).ok);
 }
 
-TEST("AVL rotations", "LR case (left then right)") {
+TEST("AVL rotations", "LR case (left then right)", t20) {
     EventLog log;
     AVLTree t = avlWithLog({30, 10, 20}, log);
     CHECK_EQ(t.lastCase, std::string("LR"));
@@ -279,7 +280,7 @@ TEST("AVL rotations", "LR case (left then right)") {
     CHECK(Validator::checkAVL(t).ok);
 }
 
-TEST("AVL rotations", "RL case (right then left)") {
+TEST("AVL rotations", "RL case (right then left)", t21) {
     EventLog log;
     AVLTree t = avlWithLog({10, 30, 20}, log);
     CHECK_EQ(t.lastCase, std::string("RL"));
@@ -287,7 +288,7 @@ TEST("AVL rotations", "RL case (right then left)") {
     CHECK(Validator::checkAVL(t).ok);
 }
 
-TEST("AVL rotations", "delete with balance factor 0 on heavy child uses single rotation") {
+TEST("AVL rotations", "delete with balance factor 0 on heavy child uses single rotation", t22) {
     //        20
     //       /  \ .
     //     10    30
@@ -304,7 +305,7 @@ TEST("AVL rotations", "delete with balance factor 0 on heavy child uses single r
     CHECK(Validator::checkAVL(u).ok);
 }
 
-TEST("AVL rotations", "deletion LR / RL cases") {
+TEST("AVL rotations", "deletion LR / RL cases", t23) {
     AVLTree t = AVLTree::fromKeys({20, 10, 30, 15});
     CHECK(t.remove(30));
     CHECK_EQ(t.lastCase, std::string("LR"));
@@ -315,10 +316,10 @@ TEST("AVL rotations", "deletion LR / RL cases") {
     CHECK(Validator::checkAVL(u).ok);
 }
 
-TEST("AVL rotations", "random inserts/deletes keep every invariant") {
-    std::mt19937 rng(123);
+TEST("AVL rotations", "random inserts/deletes keep every invariant", t24) {
+    Rng rng(123);
     AVLTree t;
-    std::vector<int> present;
+    List<int> present;
     for (int step = 0; step < 2000; ++step) {
         int k = (int)(rng() % 500);
         if (rng() % 3 == 0 && !present.empty()) {
@@ -337,7 +338,7 @@ TEST("AVL rotations", "random inserts/deletes keep every invariant") {
     CHECK(t.height() <= 1.45 * std::log2(t.count() + 2));
 }
 
-TEST("AVL rotations", "manual rotations and prediction") {
+TEST("AVL rotations", "manual rotations and prediction", t25) {
     AVLTree t;
     t.autoBalance = false;
     for (int k : {10, 20, 30}) t.insert(k);
@@ -354,48 +355,48 @@ TEST("AVL rotations", "manual rotations and prediction") {
 // ============================================================================
 // Order statistics
 // ============================================================================
-TEST("Order statistics", "kth and rank agree with a sorted array after every operation") {
-    std::mt19937 rng(99);
+TEST("Order statistics", "kth and rank agree with a sorted array after every operation", t26) {
+    Rng rng(99);
     AVLTree t;
-    std::vector<int> ref;
+    List<int> ref;
     for (int step = 0; step < 400; ++step) {
         int k = (int)(rng() % 300);
         bool del = rng() % 4 == 0 && !ref.empty();
         if (del) {
             int key = ref[rng() % ref.size()];
             t.remove(key);
-            ref.erase(std::find(ref.begin(), ref.end(), key));
+            ref.erase(ref.begin() + indexOf(ref, key));
         } else if (t.insert(k) >= 0) {
-            ref.insert(std::lower_bound(ref.begin(), ref.end(), k), k);
+            ref.insert(ref.begin() + lowerBound(ref, k), k);
         }
         for (int i = 1; i <= (int)ref.size(); i += 7) CHECK_EQ(t.find(t.kth(i))->value, ref[i - 1]);
         int probe = (int)(rng() % 300);
-        int expectRank = (int)(std::upper_bound(ref.begin(), ref.end(), probe) - ref.begin());
+        int expectRank = (int)upperBound(ref, probe);
         CHECK_EQ(t.rank(probe), expectRank);
     }
     CHECK_EQ(t.kth(0), -1);
     CHECK_EQ(t.kth((int)ref.size() + 1), -1);
     CHECK_EQ(t.countInRange(50, 150),
-             (int)(std::upper_bound(ref.begin(), ref.end(), 150) - std::lower_bound(ref.begin(), ref.end(), 50)));
+             (int)(upperBound(ref, 150) - lowerBound(ref, 50)));
 }
 
 // ============================================================================
 // Max Heap
 // ============================================================================
-static std::vector<std::vector<int>> heapInputs() {
-    std::vector<std::vector<int>> v = {
+static List<List<int>> heapInputs() {
+    List<List<int>> v = {
         {}, {7}, {5, 5, 5, 5}, {9, 7, 8, 3, 6, 2}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
         {10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, {3, -1, -7, 4, 0, -2}, {2, 2, 1, 1, 3, 3, 2, 1}};
-    std::mt19937 rng(5);
+    Rng rng(5);
     for (int t = 0; t < 30; ++t) {
-        std::vector<int> a(rng() % 40);
+        List<int> a(rng() % 40);
         for (int& x : a) x = (int)(rng() % 50) - 10;
         v.push_back(a);
     }
     return v;
 }
 
-TEST("Heap property", "after build, insertion, extraction and heapify") {
+TEST("Heap property", "after build, insertion, extraction and heapify", t27) {
     for (auto& in : heapInputs()) {
         MaxHeap h;
         h.buildMaxHeap(in);
@@ -415,15 +416,15 @@ TEST("Heap property", "after build, insertion, extraction and heapify") {
     }
 }
 
-TEST("Build Max Heap", "empty, one, duplicates, already-heap, reverse-sorted, random") {
+TEST("Build Max Heap", "empty, one, duplicates, already-heap, reverse-sorted, random", t28) {
     for (auto& in : heapInputs()) {
         MaxHeap h;
         h.buildMaxHeap(in);
         CHECK(h.isMaxHeap());
         CHECK_EQ(h.heapSize(), (int)in.size());
         auto a = h.data(), b = in;
-        std::sort(a.begin(), a.end());
-        std::sort(b.begin(), b.end());
+        sortAsc(a);
+        sortAsc(b);
         CHECK_EQ(a, b);                      // same multiset
     }
     MaxHeap already;
@@ -432,8 +433,8 @@ TEST("Build Max Heap", "empty, one, duplicates, already-heap, reverse-sorted, ra
     CHECK_EQ(already.swaps, 0);            // a valid heap needs no swaps
 }
 
-TEST("Build Max Heap", "bottom-up construction is linear (swaps <= n)") {
-    std::vector<int> a;
+TEST("Build Max Heap", "bottom-up construction is linear (swaps <= n)", t29) {
+    List<int> a;
     for (int i = 0; i < 10000; ++i) a.push_back(i);   // worst case: sorted ascending
     MaxHeap h;
     h.buildMaxHeap(a);
@@ -441,13 +442,13 @@ TEST("Build Max Heap", "bottom-up construction is linear (swaps <= n)") {
     CHECK(h.comparisons <= 2 * 10000);
 }
 
-TEST("Extract maximum", "returns the maximum, rest stays a valid heap") {
+TEST("Extract maximum", "returns the maximum, rest stays a valid heap", t30) {
     for (auto& in : heapInputs()) {
         if (in.empty()) continue;
         MaxHeap h;
         h.buildMaxHeap(in);
-        std::vector<int> sorted = in;
-        std::sort(sorted.rbegin(), sorted.rend());
+        List<int> sorted = in;
+        sortDesc(sorted);
         for (size_t i = 0; i < in.size(); ++i) {
             CHECK_EQ(h.extractMax(), sorted[i]);
             CHECK(Validator::checkHeap(h).ok);
@@ -456,19 +457,19 @@ TEST("Extract maximum", "returns the maximum, rest stays a valid heap") {
     }
 }
 
-TEST("Heap Sort", "matches trusted reference on all input classes") {
+TEST("Heap Sort", "matches trusted reference on all input classes", t31) {
     for (auto& in : heapInputs()) {
         MaxHeap h;
         auto out = h.heapSort(in);
         auto ref = in;
-        std::sort(ref.begin(), ref.end());
+        sortAsc(ref);
         CHECK_EQ(out, ref);
         CHECK_EQ(h.heapSize(), 0);
         CHECK(h.isFullySorted());
     }
 }
 
-TEST("Heap Sort", "events: HEAP_SORT_COMPLETE and MARK_SORTED for each element") {
+TEST("Heap Sort", "events: HEAP_SORT_COMPLETE and MARK_SORTED for each element", t32) {
     EventLog log;
     log.captureSnapshots = true;
     MaxHeap h;
@@ -486,7 +487,7 @@ TEST("Heap Sort", "events: HEAP_SORT_COMPLETE and MARK_SORTED for each element")
 // ============================================================================
 // Serialisation / Validator
 // ============================================================================
-TEST("Serialisation", "tree preorder with null markers round trip") {
+TEST("Serialisation", "tree preorder with null markers round trip", t33) {
     BST t = BST::fromKeys({50, 30, 70, 60});
     std::string s = Serializer::serializeValues(t.root());
     CHECK_EQ(s, std::string("50 30 # # 70 60 # # #"));
@@ -505,17 +506,17 @@ TEST("Serialisation", "tree preorder with null markers round trip") {
     CHECK_THROWS(Serializer::deserializeValues("50 # # 7", nid));
 }
 
-TEST("Serialisation", "heap array plus active size") {
+TEST("Serialisation", "heap array plus active size", t34) {
     std::string s = Serializer::serializeHeap({9, 5, 7, 10}, 3);
-    std::vector<int> a;
+    List<int> a;
     int hs;
     CHECK(Serializer::deserializeHeap(s, a, hs));
-    CHECK_EQ(a, (std::vector<int>{9, 5, 7, 10}));
+    CHECK_EQ(a, (List<int>{9, 5, 7, 10}));
     CHECK_EQ(hs, 3);
     CHECK(!Serializer::deserializeHeap("3 5 1 2 3", a, hs));
 }
 
-TEST("Validator", "detects broken invariants") {
+TEST("Validator", "detects broken invariants", t35) {
     BST t = BST::fromKeys({50, 30, 70});
     t.root()->left->value = 90;                       // break ordering
     CHECK(!Validator::checkBST(t).ok);
@@ -532,4 +533,43 @@ TEST("Validator", "detects broken invariants") {
     MaxHeap h;
     h.load({1, 5, 3});
     CHECK(!Validator::checkHeap(h).ok);
+}
+
+// ---- registration (called from test_main.cpp) ----
+void registerModelTests(vt::Runner& r) {
+    r.add("Traversals", "empty tree gives empty lists", t01);
+    r.add("Traversals", "single node", t02);
+    r.add("Traversals", "sample tree orders", t03);
+    r.add("Traversals", "recursive equals iterative (random, skewed, full)", t04);
+    r.add("Traversals", "height, diameter, LCA, paths", t05);
+    r.add("Traversals", "mirror and symmetry", t06);
+    r.add("Reconstruction", "round trip pre+in and post+in on random trees", t07);
+    r.add("Reconstruction", "empty input and invalid input", t08);
+    r.add("BST", "insert keeps ordering, search counts comparisons", t09);
+    r.add("BST", "delete leaf", t10);
+    r.add("BST", "delete node with one left child", t11);
+    r.add("BST", "delete node with one right child", t12);
+    r.add("BST", "delete node with two children uses inorder successor", t13);
+    r.add("BST", "delete root repeatedly and delete missing key", t14);
+    r.add("BST", "min, max, successor, predecessor, range, kth, lca", t15);
+    r.add("BST", "sorted inserts degenerate to height n (Lazy Architect)", t16);
+    r.add("Duplicates", "rejected consistently by BST and AVL", t17);
+    r.add("AVL rotations", "LL case (single right rotation)", t18);
+    r.add("AVL rotations", "RR case (single left rotation)", t19);
+    r.add("AVL rotations", "LR case (left then right)", t20);
+    r.add("AVL rotations", "RL case (right then left)", t21);
+    r.add("AVL rotations", "delete with balance factor 0 on heavy child uses single rotation", t22);
+    r.add("AVL rotations", "deletion LR / RL cases", t23);
+    r.add("AVL rotations", "random inserts/deletes keep every invariant", t24);
+    r.add("AVL rotations", "manual rotations and prediction", t25);
+    r.add("Order statistics", "kth and rank agree with a sorted array after every operation", t26);
+    r.add("Heap property", "after build, insertion, extraction and heapify", t27);
+    r.add("Build Max Heap", "empty, one, duplicates, already-heap, reverse-sorted, random", t28);
+    r.add("Build Max Heap", "bottom-up construction is linear (swaps <= n)", t29);
+    r.add("Extract maximum", "returns the maximum, rest stays a valid heap", t30);
+    r.add("Heap Sort", "matches trusted reference on all input classes", t31);
+    r.add("Heap Sort", "events: HEAP_SORT_COMPLETE and MARK_SORTED for each element", t32);
+    r.add("Serialisation", "tree preorder with null markers round trip", t33);
+    r.add("Serialisation", "heap array plus active size", t34);
+    r.add("Validator", "detects broken invariants", t35);
 }

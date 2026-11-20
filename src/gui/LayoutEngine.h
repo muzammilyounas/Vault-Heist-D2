@@ -1,7 +1,8 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <SFML/System/Vector2.hpp>
 #include <string>
-#include <vector>
 #include "../model/BinaryTree.h"
 
 // ---------------------------------------------------------------------------
@@ -18,12 +19,12 @@ struct SnapNode {
 };
 
 struct TreeSnap {
-    std::vector<SnapNode> nodes;
+    List<SnapNode> nodes;
     int root = -1;
 
     static TreeSnap fromString(const std::string& snapshot);
     static TreeSnap fromTree(const BinaryTree* t);
-    static TreeSnap fromHeap(const std::vector<int>& a, int heapSize);   // ids = array indices
+    static TreeSnap fromHeap(const List<int>& a, int heapSize);   // ids = array indices
     int indexOf(int id) const;                       // -1 if not present (linear, small trees)
     int balanceFactor(int idx) const;
     bool empty() const { return nodes.empty(); }
@@ -47,12 +48,12 @@ class LayoutEngine {
 public:
     float spacing = 64.f, levelGap = 86.f, radius = 22.f;
 
-    std::vector<NodePos> layoutTree(const TreeSnap& s) const;
+    List<NodePos> layoutTree(const TreeSnap& s) const;
     // array cells for a heap: rectangle i starts at origin + (i * (cell + gap), 0)
     sf::Vector2f cellPos(int i, sf::Vector2f origin, float cell = 52.f, float gap = 6.f) const {
         return {origin.x + i * (cell + gap), origin.y};
     }
-    static bool find(const std::vector<NodePos>& v, int id, sf::Vector2f& out);
+    static bool find(const List<NodePos>& v, int id, sf::Vector2f& out);
     // bounding box of a layout (for "fit to screen")
-    static void bounds(const std::vector<NodePos>& v, float& minX, float& minY, float& maxX, float& maxY);
+    static void bounds(const List<NodePos>& v, float& minX, float& minY, float& maxX, float& maxY);
 };

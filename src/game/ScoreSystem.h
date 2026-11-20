@@ -1,6 +1,7 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include <string>
-#include <vector>
 
 // ---------------------------------------------------------------------------
 // ScoreSystem (Section 2.2 / 2.4)
@@ -46,10 +47,10 @@ public:
     void save() const;
     // returns the 1-based rank the entry got, or 0 if it did not make the list
     int add(const LeaderEntry& e);
-    const std::vector<LeaderEntry>& entries() const { return entries_; }
+    const List<LeaderEntry>& entries() const { return entries_; }
     static constexpr int kMax = 10;
 
 private:
     std::string path_;
-    std::vector<LeaderEntry> entries_;
+    List<LeaderEntry> entries_;
 };

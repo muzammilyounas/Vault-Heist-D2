@@ -1,4 +1,6 @@
 #pragma once
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "BST.h"
 
 // ---------------------------------------------------------------------------
@@ -17,7 +19,7 @@ public:
     long long rebalances = 0;    // LL/RR/LR/RL cases fixed (benchmark)
     std::string lastCase = "None";  // first rebalance case seen in the last insert/remove
 
-    static AVLTree fromKeys(const std::vector<int>& keys, bool autoBalance = true, EventLog* log = nullptr);
+    static AVLTree fromKeys(const List<int>& keys, bool autoBalance = true, EventLog* log = nullptr);
 
     int insert(int key) override;
     bool remove(int key) override;
@@ -34,14 +36,14 @@ public:
     std::string caseAt(int id) const;
     // Lowest unbalanced node (the one a rebalancing pass would fix first), -1 if none.
     int lowestUnbalanced() const;
-    std::vector<int> unbalancedNodes() const;
+    List<int> unbalancedNodes() const;
     bool isBalanced() const;
     // Rotation case the next insert of key would trigger ("None" if none).
     std::string predictInsert(int key) const;
 
     // order statistics, O(log n)
     int kth(int k) const;                       // id of k-th smallest (1-based), -1
-    std::vector<int> kthPath(int k) const;      // rooms visited by kth
+    List<int> kthPath(int k) const;      // rooms visited by kth
     int rank(int key) const;                    // number of keys <= key
     int countInRange(int lo, int hi) const { return lo > hi ? 0 : rank(hi) - rank(lo - 1); }
 

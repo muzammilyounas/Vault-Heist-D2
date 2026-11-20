@@ -1,14 +1,18 @@
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "App.h"
-#include <algorithm>
-#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include "Theme.h"
 
-static std::string findDir(const std::string& name) {
-    namespace fs = std::filesystem;
-    for (std::string p : {name, "../" + name, "../../" + name, "../../../" + name}) {
-        std::error_code ec;
-        if (fs::is_directory(p, ec)) return p;
+// Look for a folder next to the working directory or a few levels up. A folder
+// counts as found when a known file inside it can be opened.
+static std::string findDir(const std::string& name, const std::string& probeFile) {
+    const char* prefixes[] = {"", "../", "../../", "../../../"};
+    for (const char* pre : prefixes) {
+        std::string p = std::string(pre) + name;
+        std::ifstream f(p + "/" + probeFile);
+        if (f) return p;
     }
     return name;
 }
@@ -19,10 +23,10 @@ App::App() {
     window.create(sf::VideoMode(1360, 820), "Vault Heist: The Living Vault", sf::Style::Default, cs);
     window.setFramerateLimit(60);
     uiView_ = window.getDefaultView();
-    std::string assets = findDir("assets");
+    std::string assets = findDir("assets", "DejaVuSans.ttf");
     if (!fonts.load(assets)) loadError = "Could not load fonts from " + assets + "/ (DejaVuSans.ttf)";
     std::string err;
-    if (!levels.loadFolder(findDir("levels"), err)) loadError += (loadError.empty() ? "" : "\n") + err;
+    if (!levels.loadFolder(findDir("levels", "act1.json"), err)) loadError += (loadError.empty() ? "" : "\n") + err;
     save.load();
     leaderboard.load();
 }
@@ -55,16 +59,16 @@ int App::run() {
         }
         double dt = clock.restart().asSeconds();
         if (dt > 0.1) dt = 0.1;
-        if (next_) { screen_ = std::move(next_); continue; }
+        if (next_) { screen_ = mv(next_); continue; }
         screen_->update(dt);
-        if (next_) { screen_ = std::move(next_); continue; }
-        window.clear(Theme::Background);
+        if (next_) { screen_ = mv(next_); continue; }
+        window.clear(Theme::Background());
         window.setView(uiView_);
         screen_->draw(window);
         window.setView(uiView_);
         if (!loadError.empty()) {
-            drawPanel(window, sf::FloatRect(20, size().y - 90, size().x - 40, 70), sf::Color(80, 20, 20), Theme::Error);
-            drawWrapped(window, fonts.regular, "Setup problem: " + loadError, 30, size().y - 82, 14, Theme::Text, size().x - 60);
+            drawPanel(window, sf::FloatRect(20, size().y - 90, size().x - 40, 70), sf::Color(80, 20, 20), Theme::Error());
+            drawWrapped(window, fonts.regular, "Setup problem: " + loadError, 30, size().y - 82, 14, Theme::Text(), size().x - 60);
         }
         window.display();
     }
@@ -83,11 +87,11 @@ void Canvas::setArea(sf::FloatRect a, sf::Vector2u ws) {
     view.setCenter(c);
 }
 
-void Canvas::fit(const std::vector<NodePos>& pos, float margin) {
+void Canvas::fit(const List<NodePos>& pos, float margin) {
     float x0, y0, x1, y1;
     LayoutEngine::bounds(pos, x0, y0, x1, y1);
     float w = (x1 - x0) + 2 * margin, h = (y1 - y0) + 2 * margin;
-    float z = std::max(w / area.width, h / area.height);
+    float z = maxOf(w / area.width, h / area.height);
     if (z < 0.6f) z = 0.6f;
     zoom = z;
     view.setSize(area.width * zoom, area.height * zoom);
@@ -111,13 +115,13 @@ void Canvas::panTo(sf::RenderWindow& w, sf::Vector2i p) {
     panLast = p;
 }
 
-void drawEventLog(sf::RenderTarget& t, const Fonts& f, sf::FloatRect r, const std::vector<std::string>& history,
+void drawEventLog(sf::RenderTarget& t, const Fonts& f, sf::FloatRect r, const List<std::string>& history,
                   const AnimationController& anim) {
-    drawPanel(t, r, Theme::Panel, Theme::PanelEdge);
-    drawText(t, f.bold, "EVENT LOG", r.left + 10, r.top + 6, 13, Theme::Gold);
+    drawPanel(t, r, Theme::Panel(), Theme::PanelEdge());
+    drawText(t, f.bold, "EVENT LOG", r.left + 10, r.top + 6, 13, Theme::Gold());
     float lineH = 17.f;
     int maxLines = (int)((r.height - 30) / lineH);
-    std::vector<std::pair<std::string, int>> lines;   // text, 0 normal / 1 current / 2 future
+    List<Pair<std::string, int>> lines;   // text, 0 normal / 1 current / 2 future
     for (auto& h : history) lines.push_back({h, 0});
     if (anim.active()) {
         const auto& fr = anim.frames();
@@ -127,10 +131,10 @@ void drawEventLog(sf::RenderTarget& t, const Fonts& f, sf::FloatRect r, const st
     // keep the current line visible
     int cur = (int)lines.size() - 1;
     for (int i = 0; i < (int)lines.size(); ++i) if (lines[i].second == 1) cur = i;
-    int start = std::max(0, std::min(cur - maxLines / 2, (int)lines.size() - maxLines));
+    int start = maxOf(0, minOf(cur - maxLines / 2, (int)lines.size() - maxLines));
     float y = r.top + 26;
     for (int i = start; i < (int)lines.size() && i < start + maxLines; ++i) {
-        sf::Color c = lines[i].second == 1 ? Theme::Gold : lines[i].second == 2 ? sf::Color(90, 90, 100) : Theme::Text;
+        sf::Color c = lines[i].second == 1 ? Theme::Gold() : lines[i].second == 2 ? sf::Color(90, 90, 100) : Theme::Text();
         std::string s = (lines[i].second == 1 ? "\xE2\x96\xB6 " : "  ") + lines[i].first;
         if (s.size() > 120) s = s.substr(0, 117) + "...";
         drawText(t, f.regular, s, r.left + 10, y, 13, c);

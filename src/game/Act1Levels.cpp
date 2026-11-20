@@ -1,20 +1,21 @@
 // Act 1 - The Blueprint Wing (general binary tree)
-#include <algorithm>
+#include "../core/Algo.h"
+#include "../core/Box.h"
 #include "LevelTypes.h"
 #include "../model/Validator.h"
 
-std::vector<int> seededPermutation(int lo, int hi, unsigned seed) {
-    std::vector<int> v;
+List<int> seededPermutation(int lo, int hi, unsigned seed) {
+    List<int> v;
     for (int x = lo; x <= hi; ++x) v.push_back(x);
-    std::mt19937 rng(seed);
+    Rng rng(seed);
     for (int i = (int)v.size() - 1; i > 0; --i) {          // Fisher-Yates
         int j = (int)(rng() % (unsigned)(i + 1));
-        std::swap(v[i], v[j]);
+        swapVals(v[i], v[j]);
     }
     return v;
 }
 
-std::string joinInts(const std::vector<int>& v, const std::string& sep) {
+std::string joinInts(const List<int>& v, const std::string& sep) {
     std::string s;
     for (size_t i = 0; i < v.size(); ++i) s += (i ? sep : "") + std::to_string(v[i]);
     return s;
@@ -32,9 +33,9 @@ BinaryTree makeTree(const LevelDef& d, int defNodes, unsigned salt = 0) {
 // ============================================================================
 class TraversalLevel : public LevelImpl<TraversalLevel> {
     BinaryTree t;
-    std::vector<std::string> orders;
+    List<std::string> orders;
     size_t round = 0, pos = 0;
-    std::vector<int> expected, clicked;
+    List<int> expected, clicked;
 
     void startRound() {
         expected = t.traversal(orders[round]);
@@ -57,10 +58,10 @@ public:
 
     std::string objective() const override {
         return "Round " + std::to_string(round + 1) + "/" + std::to_string(orders.size()) +
-               ": click the rooms in " + orders[std::min(round, orders.size() - 1)] + " order";
+               ": click the rooms in " + orders[minOf(round, orders.size() - 1)] + " order";
     }
-    std::vector<std::string> info() const override {
-        return {"Patrol rule: " + orders[std::min(round, orders.size() - 1)],
+    List<std::string> info() const override {
+        return {"Patrol rule: " + orders[minOf(round, orders.size() - 1)],
                 "preorder = room, left, right   inorder = left, room, right",
                 "postorder = left, right, room  levelorder = top to bottom, left to right",
                 "Your route so far: " + joinInts(t.valuesOf(clicked))};
@@ -100,11 +101,11 @@ public:
 // 1.2  Decode the blueprint - reconstruction from traversals
 // ============================================================================
 class ReconstructLevel : public LevelImpl<ReconstructLevel> {
-    std::vector<std::string> modes;
+    List<std::string> modes;
     size_t round = 0;
     BinaryTree hidden, built;          // built = model reconstruction (the slots)
-    std::vector<int> pre, in, post, tokensLeft;
-    std::vector<char> filled;
+    List<int> pre, in, post, tokensLeft;
+    List<char> filled;
 
     void startRound() {
         hidden = makeTree(def, 7, (unsigned)round + 1);
@@ -115,8 +116,8 @@ class ReconstructLevel : public LevelImpl<ReconstructLevel> {
         built.setLog(&log);
         filled.assign(built.nextId() + 1, 0);
         tokensLeft = in;
-        std::mt19937 rng(def.seed + 31u * (unsigned)round);
-        for (int i = (int)tokensLeft.size() - 1; i > 0; --i) std::swap(tokensLeft[i], tokensLeft[rng() % (i + 1)]);
+        Rng rng(def.seed + 31u * (unsigned)round);
+        for (int i = (int)tokensLeft.size() - 1; i > 0; --i) swapVals(tokensLeft[i], tokensLeft[rng() % (i + 1)]);
     }
 
 public:
@@ -130,15 +131,15 @@ public:
     }
     void relink() override { built.setLog(&log); hidden.setLog(nullptr); }
     const BinaryTree* tree() const override { return &built; }
-    std::vector<int> tokens() const override { return tokensLeft; }
+    List<int> tokens() const override { return tokensLeft; }
 
     std::string objective() const override {
         return "Blueprint " + std::to_string(round + 1) + "/" + std::to_string(modes.size()) +
                ": drag each value token into its room";
     }
-    std::vector<std::string> info() const override {
-        std::vector<std::string> v;
-        if (modes[std::min(round, modes.size() - 1)] == "post_in") v.push_back("Postorder: " + joinInts(post));
+    List<std::string> info() const override {
+        List<std::string> v;
+        if (modes[minOf(round, modes.size() - 1)] == "post_in") v.push_back("Postorder: " + joinInts(post));
         else v.push_back("Preorder:  " + joinInts(pre));
         v.push_back("Inorder:   " + joinInts(in));
         v.push_back("Tip: the first preorder (last postorder) value is the root;");
@@ -192,7 +193,7 @@ public:
 // ============================================================================
 class HeightLevel : public LevelImpl<HeightLevel> {
     BinaryTree t;
-    std::vector<char> answered;
+    List<char> answered;
     int sel = -1, phase = 0;
 
     bool childrenDone(const TreeNode* n) const {
@@ -218,7 +219,7 @@ public:
         return phase == 0 ? "Click a room whose children are done, type its height, press Enter"
                           : "All heights known - now enter the vault's diameter";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         return {"Height = number of rooms on the longest path down (a leaf has height 1).",
                 "Height(room) = 1 + max(height(left), height(right)) - postorder!",
                 "Diameter = number of corridors (edges) on the longest path between two rooms."};
@@ -285,9 +286,9 @@ public:
 class LcaLevel : public LevelImpl<LcaLevel> {
     BinaryTree t;
     int rounds = 2, round = 0, phase = 0, a = -1, b = -1, lcaId = -1;
-    std::vector<int> path;
+    List<int> path;
     size_t pathPos = 0;
-    std::vector<int> pairs;      // a0 b0 a1 b1 ...
+    List<int> pairs;      // a0 b0 a1 b1 ...
 
     void startRound() {
         a = pairs[2 * round];
@@ -304,8 +305,8 @@ public:
         t = makeTree(d, 10);
         rounds = d.params.getInt("rounds", 2);
         // choose pairs whose path is at least 3 edges long (interesting meeting points)
-        std::vector<int> ids = t.preorder();
-        std::mt19937 rng(d.seed);
+        List<int> ids = t.preorder();
+        Rng rng(d.seed);
         int opt = 0;
         for (int r = 0; r < rounds; ++r) {
             int x = -1, y = -1;
@@ -329,7 +330,7 @@ public:
         return phase == 0 ? "Click the room where the routes from A and B first meet (their LCA)"
                           : "Trace the escape path from A to B, one room at a time (start at A)";
     }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         std::string pl = phase == 1 ? std::to_string(pathPos ? pathPos - 1 : 0) : "-";
         return {"Pair " + std::to_string(round + 1) + "/" + std::to_string(rounds) + ":  A = " +
                     std::to_string(t.find(a)->value) + "   B = " + std::to_string(t.find(b)->value),
@@ -381,7 +382,7 @@ public:
 // ============================================================================
 class MirrorLevel : public LevelImpl<MirrorLevel> {
     BinaryTree original, t;
-    std::vector<char> swapped;
+    List<char> swapped;
 
     bool internal(const TreeNode* n) const { return n && (n->left || n->right); }
     bool needsSwap(const TreeNode* n) const { return internal(n) && !swapped[n->id]; }
@@ -399,9 +400,9 @@ public:
     }
     void relink() override { t.setLog(&log); original.setLog(nullptr); }
     const BinaryTree* tree() const override { return &t; }
-    std::vector<std::string> buttons() const override { return {"Auto Mirror"}; }
+    List<std::string> buttons() const override { return {"Auto Mirror"}; }
     std::string objective() const override { return "Mirror the vault: swap each room's children, bottom-up"; }
-    std::vector<std::string> info() const override {
+    List<std::string> info() const override {
         return {"mirror(room) = mirror(left); mirror(right); swap(left, right)",
                 "Only rooms with children need a swap. Work from the bottom up.",
                 "Original inorder: " + joinInts(original.valuesOf(original.inorder())),
@@ -459,11 +460,11 @@ public:
 
 } // namespace
 
-std::unique_ptr<Level> createAct1Level(const LevelDef& d) {
-    if (d.type == "traversal") return std::make_unique<TraversalLevel>(d);
-    if (d.type == "reconstruct") return std::make_unique<ReconstructLevel>(d);
-    if (d.type == "heights") return std::make_unique<HeightLevel>(d);
-    if (d.type == "lca") return std::make_unique<LcaLevel>(d);
-    if (d.type == "mirror") return std::make_unique<MirrorLevel>(d);
+Box<Level> createAct1Level(const LevelDef& d) {
+    if (d.type == "traversal") return makeBox<TraversalLevel>(d);
+    if (d.type == "reconstruct") return makeBox<ReconstructLevel>(d);
+    if (d.type == "heights") return makeBox<HeightLevel>(d);
+    if (d.type == "lca") return makeBox<LcaLevel>(d);
+    if (d.type == "mirror") return makeBox<MirrorLevel>(d);
     return nullptr;
 }

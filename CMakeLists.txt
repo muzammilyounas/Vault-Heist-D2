@@ -46,8 +46,12 @@ if(SFML_FOUND)
   add_executable(VaultHeist
     src/main.cpp src/gui/App.cpp src/gui/Widgets.cpp src/gui/LayoutEngine.cpp
     src/gui/AnimationController.cpp src/gui/Renderer.cpp src/gui/LevelScreen.cpp
-    src/gui/Screens.cpp src/gui/SandboxScreen.cpp src/gui/Cartoon.cpp)
+    src/gui/Screens.cpp src/gui/SandboxScreen.cpp src/gui/Cartoon.cpp src/gui/Dungeon.cpp src/gui/UiKit.cpp)
   target_link_libraries(VaultHeist PRIVATE vault_game sfml-graphics sfml-window sfml-system)
+  if(NOT MSVC)
+    # SFML 2.6's own headers use std::basic_string<Uint32>, which newer libc++ flags as deprecated
+    target_compile_options(VaultHeist PRIVATE -Wno-deprecated-declarations)
+  endif()
   # copy fonts and level files next to the executable
   add_custom_command(TARGET VaultHeist POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:VaultHeist>/assets

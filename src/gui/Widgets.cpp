@@ -151,9 +151,9 @@ void drawPanel(sf::RenderTarget& t, sf::FloatRect r, sf::Color fill, sf::Color e
 void Button::draw(sf::RenderTarget& t, const Fonts& f, sf::Vector2f mouse) const {
     bool hot = enabled && contains(mouse);
     bool down = hot && sf::Mouse::isButtonPressed(sf::Mouse::Left);
-    // pill buttons: blue by default, sunny yellow on hover, robber-red for the main action
-    sf::Color fill = !enabled ? sf::Color(62, 64, 96) : highlight ? (hot ? sf::Color(255, 120, 104) : Theme::Red())
-                                                    : hot ? Theme::Gold() : sf::Color(84, 96, 178);
+    // pill buttons: jungle green by default, sunny yellow on hover, robber-red for the main action
+    sf::Color fill = !enabled ? sf::Color(96, 78, 72) : highlight ? (hot ? sf::Color(255, 120, 104) : Theme::Red())
+                                                    : hot ? Theme::Gold() : sf::Color(78, 160, 84);
     sf::Color ink = Theme::Ink();
     float rad = minOf(rect.height / 2.f, 16.f);
     float lift = down ? 3.f : 0.f;
@@ -186,7 +186,7 @@ float layoutButtons(List<Button>& b, float x, float y, float width, float h, flo
 void Slider::draw(sf::RenderTarget& t, const Fonts& f, const std::string& valueText) const {
     drawText(t, f.regular, label + " " + valueText, rect.left, rect.top - 18.f, 13, Theme::Dim());
     drawRoundRect(t, sf::FloatRect(rect.left, rect.top + rect.height / 2.f - 3.f, rect.width, 6.f), 3.f,
-                  sf::Color(26, 27, 62), Theme::Ink(), 2.f);
+                  sf::Color(52, 30, 32), Theme::Ink(), 2.f);
     drawRoundRect(t, sf::FloatRect(rect.left, rect.top + rect.height / 2.f - 3.f, rect.width * value, 6.f), 3.f,
                   Theme::Gold(), sf::Color::Transparent);
     sf::CircleShape knob(8.f);

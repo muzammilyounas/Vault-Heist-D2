@@ -22,7 +22,7 @@
 | Heap property | after build, insert, extract and heapify on 38 inputs | Heap property 1 |
 | Build Max Heap | empty, one element, all duplicates, already a heap (0 swaps), sorted, reverse-sorted, negatives, random; multiset preserved; linear bound on 10,000 sorted values | Build Max Heap 1-2 |
 | Extract maximum | each returned value equals the next maximum; the remaining heap is valid after every extraction; extracting from an empty heap throws | Extract maximum 1 |
-| Heap Sort | empty, singleton, duplicates, negatives, sorted, reverse-sorted, 30 random arrays, all compared with `std::sort`; MARK_SORTED and HEAP_SORT_COMPLETE events | Heap Sort 1-2 |
+| Heap Sort | empty, singleton, duplicates, negatives, sorted, reverse-sorted, 30 random arrays, all compared with a trusted reference (our own `sortAsc` from `src/core/Algo.h`); MARK_SORTED and HEAP_SORT_COMPLETE events | Heap Sort 1-2 |
 
 ## Additional game-layer tests (beyond Section 9.1)
 

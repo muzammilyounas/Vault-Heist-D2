@@ -5,6 +5,7 @@
 #include <iostream>
 #include "Theme.h"
 #include "Cartoon.h"
+#include "UiKit.h"
 
 // Look for a folder next to the working directory or a few levels up. A folder
 // counts as found when a known file inside it can be opened.
@@ -33,6 +34,7 @@ App::App() {
 }
 
 bool App::unlocked(const std::string& id) const {
+    if (cheatOpenAll_) return true;
     const auto& c = levels.campaign();
     for (size_t i = 0; i < c.size(); ++i) {
         if (c[i].id != id) continue;
@@ -63,36 +65,79 @@ int App::run() {
                 mouse = window.mapPixelToCoords(sf::Vector2i(e.mouseMove.x, e.mouseMove.y), uiView_);
             if (e.type == sf::Event::MouseButtonPressed || e.type == sf::Event::MouseButtonReleased)
                 mouse = window.mapPixelToCoords(sf::Vector2i(e.mouseButton.x, e.mouseButton.y), uiView_);
+            if (e.type == sf::Event::TextEntered) onTextEntered(e.text.unicode);
             screen_->handle(e);
             if (next_) break;
         }
         double dt = clock.restart().asSeconds();
         if (dt > 0.1) dt = 0.1;
-        if (next_) { screen_ = mv(next_); fade_ = 0; continue; }
-        screen_->update(dt);
-        if (next_) { screen_ = mv(next_); fade_ = 0; continue; }
-        time_ += dt;
-        window.clear(Theme::Background());
-        window.setView(uiView_);
-        Cartoon::nightScene(window, fonts.bold, size(), time_, screen_->showBank());
-        screen_->draw(window);
-        window.setView(uiView_);
-        if (!loadError.empty()) {
-            drawPanel(window, sf::FloatRect(20, size().y - 90, size().x - 40, 70), sf::Color(80, 20, 20), Theme::Error());
-            drawWrapped(window, fonts.regular, "Setup problem: " + loadError, 30, size().y - 82, 14, Theme::Text(), size().x - 60);
-        }
-        fade_ += dt;
-        if (fade_ < 0.3) {                         // smooth fade-in after every screen change
-            sf::RectangleShape veil(size());
-            veil.setFillColor(sf::Color(8, 8, 14, (sf::Uint8)(255.0 * (1.0 - fade_ / 0.3))));
-            window.draw(veil);
-        }
-        window.display();
+        frame(dt);
     }
     persist();
     leaderboard.save();
     window.close();
     return 0;
+}
+
+// Cheat codes are typed (case-insensitive) on the menu or the campaign map. OPENALL unlocks every
+// campaign level for the rest of this session; it does not win any level and never touches the save file.
+void App::onTextEntered(sf::Uint32 unicode) {
+    if (!screen_ || !screen_->allowsCheatTyping()) { cheatBuf_.clear(); return; }
+    if (unicode >= 'a' && unicode <= 'z') unicode -= 32;
+    if (unicode < 'A' || unicode > 'Z') { cheatBuf_.clear(); return; }
+    cheatBuf_ += (char)unicode;
+    if (cheatBuf_.size() > 16) cheatBuf_.erase(0, cheatBuf_.size() - 16);
+    const std::string code = "OPENALL";
+    if (cheatBuf_.size() >= code.size() && cheatBuf_.compare(cheatBuf_.size() - code.size(), code.size(), code) == 0) {
+        cheatOpenAll_ = true;
+        cheatToast_ = 3.2;
+        cheatBuf_.clear();
+    }
+}
+
+// One update + draw + display. run() calls it every loop; the GUI test driver calls it as well.
+void App::frame(double dt) {
+    if (next_) { screen_ = mv(next_); fade_ = 0; return; }
+    screen_->update(dt);
+    if (next_) { screen_ = mv(next_); fade_ = 0; return; }
+    time_ += dt;
+    window.clear(Theme::Background());
+    window.setView(uiView_);
+    cutaway.draw(window, size(), time_);
+    if (screen_->backdropDim() > 0.f) {
+        sf::RectangleShape dim(size());
+        dim.setFillColor(sf::Color(10, 4, 4, (sf::Uint8)(255.f * screen_->backdropDim())));
+        window.draw(dim);
+    }
+    screen_->draw(window);
+    window.setView(uiView_);
+    if (cheatOpenAll_) {                       // persistent indicator while a cheat is active
+        sf::FloatRect b(size().x - 214.f, size().y - 52.f, 200.f, 38.f);
+        Ui::plaque(window, fonts.bold, b, "CHEAT USED", UiIcon::Siren, time_);
+    }
+    if (cheatToast_ > 0.0) {                   // activation banner
+        cheatToast_ -= dt;
+        float age = (float)(3.2 - cheatToast_);
+        float fade = cheatToast_ < 0.5 ? (float)(cheatToast_ / 0.5) : 1.f;
+        sf::Vector2f c(size().x / 2.f, size().y * 0.42f);
+        Ui::burstTitle(window, fonts.bold, c, "ALL LEVELS UNLOCKED", 30, Theme::Text(), sf::Color(60, 160, 70), age, time_);
+        drawInkText(window, fonts.bold, "Cheat code OPENALL accepted", c.x, c.y + 54.f, 16, withAlpha(Theme::Gold(), fade), 2.5f, true);
+        for (int k = 0; k < 14; ++k) {         // coins rain from the banner
+            float ph = (float)std::fmod(time_ * 0.9 + hash01(k) * 3.0, 1.0);
+            Cartoon::coin(window, fonts.bold, sf::Vector2f(c.x + (hash01(k + 40) - 0.5f) * 520.f, c.y + ph * 160.f), 9.f,
+                          (float)(time_ * 6.0 + k), fade * (1.f - ph));
+        }
+    }
+    if (!loadError.empty()) {
+        drawPanel(window, sf::FloatRect(20, size().y - 90, size().x - 40, 70), sf::Color(80, 20, 20), Theme::Error());
+        drawWrapped(window, fonts.regular, "Setup problem: " + loadError, 30, size().y - 82, 14, Theme::Text(), size().x - 60);
+    }
+    fade_ += dt;
+    if (fade_ < 0.5) {                         // vault-door iris opens after every screen change
+        float k = clamp01((float)(fade_ / 0.5));
+        Ui::iris(window, size(), 1.f - (1.f - k) * (1.f - k));
+    }
+    window.display();
 }
 
 // ---------------------------------------------------------------------------

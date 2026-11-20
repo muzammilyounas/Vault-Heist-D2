@@ -7,7 +7,7 @@ Heap Sort.
 
 * **Language:** C++17. **GUI:** SFML 2.5 / 2.6.
 * All trees, the BST, AVL tree and Max Heap are implemented from scratch.
-* **Course constraints (Nov 2026 clarifications) are followed:** no STL at all (no `std::vector`,
+* **Course constraints (Nov 2026 clarifications) are followed:** no STL containers or algorithms (no `std::vector`,
   `std::list`, `std::map`, `std::stack`, `std::queue`, `<algorithm>`, smart pointers, `std::function`,
   `std::initializer_list`, `<chrono>`, string streams), **no enums**, **no global variables**.
   Used from the standard library: `std::string` (allowed), `<cmath>`, `<cstdlib>`, `<ctime>`,

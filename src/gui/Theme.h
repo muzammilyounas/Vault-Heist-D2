@@ -8,19 +8,20 @@
 // Colour is never the only signal: every Mark also has a glyph and a word.
 // ---------------------------------------------------------------------------
 struct Theme {
-    // "Cartoon night robber": night-blue sky, thick black ink outlines, flat bright fills
-    static sf::Color Background() { return sf::Color(35, 37, 82); }
-    static sf::Color SkyTop() { return sf::Color(24, 25, 60); }
-    static sf::Color Ink() { return sf::Color(17, 17, 22); }             // cartoon outline
+    // Warm "inside the vault" look: brick, torch-light, thick dark ink outlines, flat bright fills
+    static sf::Color Background() { return sf::Color(46, 26, 30); }
+    static sf::Color SkyTop() { return sf::Color(34, 18, 24); }
+    static sf::Color Ink() { return sf::Color(22, 13, 13); }             // cartoon outline
     static sf::Color Moon() { return sf::Color(255, 243, 176); }
-    static sf::Color Panel() { return sf::Color(44, 47, 98); }
-    static sf::Color PanelEdge() { return sf::Color(17, 17, 22); }
-    static sf::Color Text() { return sf::Color(250, 246, 232); }
-    static sf::Color Dim() { return sf::Color(172, 178, 214); }
+    static sf::Color Panel() { return sf::Color(98, 62, 50); }
+    static sf::Color PanelDeep() { return sf::Color(52, 30, 32, 240); }   // dark inset panels (canvas, array, tooltips)
+    static sf::Color PanelEdge() { return sf::Color(22, 13, 13); }
+    static sf::Color Text() { return sf::Color(253, 245, 226); }
+    static sf::Color Dim() { return sf::Color(226, 200, 164); }
     static sf::Color Gold() { return sf::Color(255, 200, 61); }
     static sf::Color Red() { return sf::Color(255, 90, 78); }
     static sf::Color Room() { return sf::Color(142, 155, 176); }         // steel safe
-    static sf::Color Edge() { return sf::Color(17, 17, 22); }
+    static sf::Color Edge() { return sf::Color(22, 13, 13); }
     static sf::Color Error() { return sf::Color(255, 104, 92); }
     static sf::Color Ok() { return sf::Color(120, 220, 130); }
     static sf::Color Balanced() { return sf::Color(96, 204, 116); }
@@ -45,7 +46,7 @@ struct Theme {
             case Mark::Balanced: return Balanced();
             case Mark::Warning: return Warning();
             case Mark::Violation: return Violation();
-            case Mark::Hidden: return sf::Color(58, 60, 100);
+            case Mark::Hidden: return sf::Color(96, 66, 72);
             default: return Room();
         }
     }

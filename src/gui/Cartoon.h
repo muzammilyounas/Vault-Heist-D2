@@ -15,6 +15,13 @@ struct Cartoon {
     // content covers the bottom of the window hide it).
     static void nightScene(sf::RenderTarget& t, const sf::Font& font, sf::Vector2f size, double time, bool bank = true);
 
+    // A wall-mounted security camera that swings, throwing a translucent vision cone of `coneColor`.
+    static void securityCamera(sf::RenderTarget& t, sf::Vector2f p, float baseDeg, float swingDeg, double time, float phase,
+                               float scale, sf::Color coneColor = sf::Color(255, 70, 70, 70));
+
+    // A small night-watch guard strolling with a flashlight; `groundY` is where his feet are.
+    static void patrolGuard(sf::RenderTarget& t, float x, float groundY, float scale, double time, int facing);
+
     // The masked robber with a striped shirt and a loot bag. `p` is where his
     // feet touch the ground; `walk` > 0 animates the legs; facing = +1 / -1.
     static void robber(sf::RenderTarget& t, sf::Vector2f p, float scale, double time, bool walking, int facing = 1);

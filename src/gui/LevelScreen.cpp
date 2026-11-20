@@ -8,6 +8,8 @@
 #include "App.h"
 #include "Theme.h"
 #include "Cartoon.h"
+#include "Dungeon.h"
+#include "UiKit.h"
 
 namespace {
 
@@ -486,6 +488,20 @@ public:
         y += 20;
         y = drawWrapped(w, f.bold, (level->isEndless() ? "" : d.id + "  ") + d.title, x, y, 19, Theme::Text(), width);
         y += 6;
+        {   // HUD plaques: elapsed time, alarm and score (every value is repeated as text below, so icons are never the only signal)
+            int secs = (int)clockT;      // time spent on this level screen
+            std::string tm = std::string(secs / 60 < 10 ? "0" : "") + std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
+            std::string txt[3];
+            int ico[3];
+            int n = 0;
+            txt[n] = tm; ico[n++] = UiIcon::Clock;
+            if (!level->isEndless()) { txt[n] = std::to_string(level->score.alarm) + " / " + std::to_string(level->score.capacity); ico[n++] = UiIcon::Siren; }
+            txt[n] = std::to_string(level->finalScore()); ico[n++] = UiIcon::Coin;
+            float gap = 8.f, pw = (width - gap * (n - 1)) / n;
+            for (int k = 0; k < n; ++k)
+                Ui::plaque(w, f.bold, sf::FloatRect(x + k * (pw + gap), y + 2.f, pw, 34.f), txt[k], ico[k], clockT);
+            y += 46.f;
+        }
         // alarm meter
         if (!level->isEndless()) {
             const ScoreState& s = level->score;
@@ -564,6 +580,8 @@ public:
         for (auto& b : levelButtons) b.draw(w, f, app.mouse);
     }
 
+    float backdropDim() const override { return 0.62f; }
+
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         // title bar
@@ -572,8 +590,8 @@ public:
 
         // ----- canvas
         sf::FloatRect cr = canvasRect();
-        drawPanel(w, cr, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
-        drawVaultFloor(w, cr);
+        drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
+        dungeon_.draw(w, cr, Dungeon::styleForLevel(level->def.act, level->def.id), Dungeon::seedFromId(level->def.id), app.time());
         if (shakeT > 0) drawGlow(w, cr, 8.f, Theme::Violation(), (float)minOf(1.0, shakeT / 0.4));
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame();
@@ -636,7 +654,7 @@ public:
         cellRects.clear();
         if (isHeap()) {
             sf::FloatRect ar = arrayRect();
-            drawPanel(w, ar, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
+            drawPanel(w, ar, Theme::PanelDeep(), Theme::PanelEdge());
             cellRects = app.renderer.drawHeapArray(w, sc, ar);
         }
         // ----- token tray (reconstruction)
@@ -644,7 +662,7 @@ public:
         auto toks = level->tokens();
         if (!toks.empty()) {
             sf::FloatRect tr(cr.left, cr.top + cr.height + 6, cr.width, 62);
-            drawPanel(w, tr, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
+            drawPanel(w, tr, Theme::PanelDeep(), Theme::PanelEdge());
             drawText(w, f.bold, "TOKENS - drag onto a room", tr.left + 10, tr.top + 4, 12, Theme::Gold());
             for (size_t i = 0; i < toks.size(); ++i) {
                 sf::FloatRect r(tr.left + 10 + i * 58.f, tr.top + 22, 50, 34);
@@ -692,7 +710,16 @@ public:
 
         drawHud(w);
         drawEffects(w);
+        if (hintTimer > 0 && !hint.text.empty()) {       // hint popup: green board with a lightbulb, fades out at the end
+            sf::FloatRect cr2 = canvasRect();
+            float bw = minOf(640.f, cr2.width - 60.f);
+            float pop = (float)minOf(1.0, hintTimer / 0.4);
+            sf::FloatRect hb(cr2.left + (cr2.width - bw) / 2.f, cr2.top + cr2.height - 74.f + (1.f - pop) * 30.f, bw, 62.f);
+            Ui::hintBoard(w, f.bold, hb, "HINT: " + hint.text, clockT);
+        }
     }
+
+    DungeonBackground dungeon_;     // cached dungeon scenery behind the tree / heap
 
     // faint stone-tile grid on the canvas floor
     void drawVaultFloor(sf::RenderWindow& w, sf::FloatRect cr) {

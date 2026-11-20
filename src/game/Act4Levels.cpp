@@ -118,21 +118,21 @@ public:
         List<std::string> v = {
             "Click two connected rooms (or array cells) to swap them.",
             "Valid swap: a parent with its LARGER child, when that child is bigger.",
-            "Extract Max = swap root with the last active cell, shrink the heap, then sift down.",
+            "Extract Maximum = swap root with the last active cell, shrink the heap, then sift down.",
             "Active heap: " + std::to_string(h.heapSize()) + " cells   Sorted region: " +
                 std::to_string(h.arraySize() - h.heapSize()) + " cells"};
         if (mode == "race") v.push_back("The guards approach: +1 alarm every " + std::to_string((int)tick) + " s");
         if (mode == "boss") v.push_back("Final vault: no hints, no autopilot.");
         return v;
     }
+    // Operation panel (spec 6.2 item 5). All four are always shown; the ones a
+    // level does not allow explain why when pressed (Undo/Replay/Reset are in the toolbar).
     List<std::string> buttons() const override {
         List<std::string> b;
-        if (mode == "extract" || mode == "race" || mode == "boss") b.push_back("Extract Max");
-        if (hintsAllowed) {
-            if (mode == "build") b.push_back("Build Max Heap");
-            b.push_back("Heapify");
-            if (mode == "race") b.push_back("Heap Sort");
-        }
+        b.push_back("Build Max Heap");
+        b.push_back("Heapify");
+        b.push_back("Extract Maximum");
+        b.push_back("Heap Sort");
         return b;
     }
     NodeDecor decorate(int i) const override {
@@ -207,8 +207,10 @@ public:
         beginAction();
         if (status != LevelStatus::Playing) return;
         sel = -1;
-        if (b == "Extract Max") { doExtract(); return; }
-        if (!hintsAllowed) return;
+        if (b == "Extract Maximum") { doExtract(); return; }
+        if (!hintsAllowed) { note("No autopilot in the final vault - do it by hand."); return; }
+        if (b == "Build Max Heap" && mode != "build" && h.isMaxHeap()) { note("The treasure is already a valid Max Heap."); return; }
+        if (b == "Heap Sort" && mode != "race") { note("Heap Sort autopilot is only available in level 4.4."); return; }
         EventLog acc = log;
         auto run = [&](bool untilSorted) {
             useHint();
@@ -241,7 +243,7 @@ public:
             return {"Swap [" + std::to_string(p) + "]=" + std::to_string(h.data()[p]) + " with its larger child [" +
                         std::to_string(c) + "]=" + std::to_string(h.data()[c]) + ".",
                     {p, c}};
-        if (needsExtract()) return {"The heap is valid - Extract Max.", {0}};
+        if (needsExtract()) return {"The heap is valid - Extract Maximum.", {0}};
         return {"", {}};
     }
     bool autoStep() override {

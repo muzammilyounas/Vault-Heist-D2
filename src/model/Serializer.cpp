@@ -1,17 +1,46 @@
 #include "../core/Algo.h"
 #include "../core/Box.h"
 #include "Serializer.h"
-#include <sstream>
 #include <stdexcept>
 
 namespace Serializer {
 
+// split on spaces / tabs / newlines (hand-written tokenizer)
 List<std::string> split(const std::string& s) {
     List<std::string> out;
-    std::istringstream in(s);
     std::string tok;
-    while (in >> tok) out.push_back(tok);
+    for (char c : s) {
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+            if (!tok.empty()) { out.push_back(tok); tok.clear(); }
+        } else {
+            tok += c;
+        }
+    }
+    if (!tok.empty()) out.push_back(tok);
     return out;
+}
+
+// text after the first `skip` whitespace-separated tokens (keeps inner spaces)
+std::string restAfter(const std::string& s, int skip) {
+    size_t i = 0, n = s.size();
+    for (int k = 0; k < skip; ++k) {
+        while (i < n && (s[i] == ' ' || s[i] == '\t')) ++i;
+        while (i < n && s[i] != ' ' && s[i] != '\t') ++i;
+    }
+    while (i < n && (s[i] == ' ' || s[i] == '\t')) ++i;
+    std::string r = s.substr(i);
+    while (!r.empty() && (r.back() == '\r' || r.back() == '\n')) r.pop_back();
+    return r;
+}
+
+bool toInt(const std::string& t, int& out) {
+    try { size_t p = 0; long v = std::stol(t, &p); if (p != t.size()) return false; out = (int)v; return true; }
+    catch (...) { return false; }
+}
+
+bool toDouble(const std::string& t, double& out) {
+    try { size_t p = 0; double v = std::stod(t, &p); if (p != t.size()) return false; out = v; return true; }
+    catch (...) { return false; }
 }
 
 static void serVals(const TreeNode* n, std::string& out) {
@@ -105,7 +134,8 @@ bool deserializeHeap(const std::string& s, List<int>& arr, int& heapSize) {
         int n = toInt(tok[0]);
         int h = toInt(tok[1]);
         if (n < 0 || h < 0 || h > n || (int)tok.size() != n + 2) return false;
-        List<int> a(n);
+        List<int> a;
+        a.resize(n);
         for (int i = 0; i < n; ++i) a[i] = toInt(tok[i + 2]);
         arr = a;
         heapSize = h;

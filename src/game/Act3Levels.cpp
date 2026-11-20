@@ -30,8 +30,8 @@ List<Move> repairMoves(const AVLTree& t, std::string* caseOut = nullptr) {
     TreeNode* n = t.find(z);
     if (c == "LL") return {{z, 'R'}};
     if (c == "RR") return {{z, 'L'}};
-    if (c == "LR") return {{n->left->id, 'L'}, {z, 'R'}};
-    return {{n->right->id, 'R'}, {z, 'L'}};      // RL
+    if (c == "LR") return {Move{n->left->id, 'L'}, Move{z, 'R'}};
+    return {Move{n->right->id, 'R'}, Move{z, 'L'}};      // RL
 }
 
 // Convert "drag child onto parent" into a rotation at the parent.
@@ -70,15 +70,16 @@ public:
     bool showHeights() const override { return true; }
     std::string objective() const override { return "Click every UNBALANCED room (|balance factor| > 1)"; }
     List<std::string> info() const override {
-        return {"Each badge shows the room's height h (leaf = 1, empty = 0).",
-                "balance factor = height(left) - height(right). Allowed: -1, 0, +1.",
+        return {"Each badge shows the room's balance factor bf = height(left) - height(right).",
+                "Heights count rooms (leaf = 1, empty = 0). Allowed: -1, 0, +1 (green/yellow); red = violation.",
                 "Unbalanced rooms found: " + std::to_string(countOf(found, (char)1)) + "/" +
                     std::to_string(score.optimal)};
     }
     NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        if (status != LevelStatus::Playing || found[id] || wrong[id]) d = bfDecor(t, id);
-        else { d.badge = "h=" + std::to_string(t.find(id)->height); d.badgeMark = Mark::None; }
+        // Spec 3.3 (level 3.1): every room shows a badge - green for -1/0/+1
+        // (yellow marks the +/-1 warning, see colour code 6.3), red for a violation.
+        NodeDecor d = bfDecor(t, id);
+        if (!found[id] && d.mark == Mark::Violation) d.mark = Mark::None;   // room turns red once flagged
         if (found[id]) d.mark = Mark::Violation;
         return d;
     }
@@ -274,7 +275,18 @@ public:
         List<int> pool = seededPermutation(1, 99, d.seed + 11);
         for (auto& c : want) {
             int pick = -1;
-            for (int k : pool) if (!sim.findKey(k) && sim.predictInsert(k) == c) { pick = k; break; }
+            // Some shapes cannot produce a given case with one insert (e.g. a perfect
+            // tree). Then add a quiet "None" delivery and try again, so every case in
+            // the level file really appears, in order.
+            for (int attempt = 0; attempt < 30 && pick < 0; ++attempt) {
+                for (int k : pool) if (!sim.findKey(k) && sim.predictInsert(k) == c) { pick = k; break; }
+                if (pick >= 0) break;
+                int filler = -1;
+                for (int k : pool) if (!sim.findKey(k) && sim.predictInsert(k) == "None") { filler = k; break; }
+                if (filler < 0) break;
+                sim.insert(filler);
+                keys.push_back(filler);
+            }
             if (pick < 0) for (int k : pool) if (!sim.findKey(k)) { pick = k; break; }
             sim.insert(pick);
             keys.push_back(pick);

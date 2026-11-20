@@ -3,7 +3,6 @@
 #include "Json.h"
 #include <cstdlib>
 #include <fstream>
-#include <sstream>
 #include <stdexcept>
 
 namespace {
@@ -121,10 +120,10 @@ Json Json::parse(const std::string& text) {
 Json Json::parseFile(const std::string& path) {
     std::ifstream f(path);
     if (!f) throw std::runtime_error("cannot open " + path);
-    std::stringstream ss;
-    ss << f.rdbuf();
+    std::string text, line;
+    while (std::getline(f, line)) text += line + "\n";     // read the whole file
     try {
-        return parse(ss.str());
+        return parse(text);
     } catch (const std::runtime_error& e) {
         throw std::runtime_error(path + ": " + e.what());
     }

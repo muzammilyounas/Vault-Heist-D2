@@ -57,7 +57,8 @@ void mergeSortRange(List<T>& a, List<T>& tmp, size_t lo, size_t hi) {
     for (size_t t = lo; t < hi; ++t) a[t] = tmp[t];
 }
 template <class T> void sortAsc(List<T>& a) {
-    List<T> tmp(a.size());
+    List<T> tmp;
+    tmp.resize(a.size());
     mergeSortRange(a, tmp, 0, a.size());
 }
 template <class T> void sortDesc(List<T>& a) {

@@ -21,12 +21,12 @@ Average key comparisons per search and total time for all 10,000 searches (media
 
 | n | input | BST avg cmp | AVL avg cmp | BST time (ms) | AVL time (ms) |
 |---|---|---|---|---|---|
-| 100 | sorted | 50.78 | 5.80 | 7.893 | 1.062 |
-| 100 | random | 7.10 | 5.90 | 1.254 | 1.091 |
-| 1000 | sorted | 505.04 | 9.00 | 78.676 | 1.952 |
-| 1000 | random | 11.64 | 9.16 | 2.535 | 1.602 |
-| 10000 | sorted | 4991.84 | 12.38 | 838.181 | 2.138 |
-| 10000 | random | 15.70 | 12.53 | 2.661 | 2.160 |
+| 100 | sorted | 50.78 | 5.80 | 7.241 | 0.957 |
+| 100 | random | 7.10 | 5.90 | 1.131 | 0.980 |
+| 1000 | sorted | 505.04 | 9.00 | 95.367 | 1.583 |
+| 1000 | random | 11.64 | 9.16 | 2.014 | 1.773 |
+| 10000 | sorted | 4991.84 | 12.38 | 728.691 | 2.119 |
+| 10000 | random | 15.70 | 12.53 | 3.139 | 2.327 |
 
 ## Experiment 3 - AVL rotations
 
@@ -47,9 +47,9 @@ AVL kth walks down using subtree sizes, O(log n). BST kthSmallest is an inorder 
 
 | n | AVL kth time (ms) | BST inorder-scan time (ms) | speed-up |
 |---|---|---|---|
-| 100 | 0.032 | 0.733 | 23.2x |
-| 1000 | 0.066 | 7.158 | 108.3x |
-| 10000 | 0.104 | 89.786 | 864.2x |
+| 100 | 0.037 | 1.012 | 27.4x |
+| 1000 | 0.072 | 9.796 | 136.1x |
+| 10000 | 0.136 | 105.938 | 779.0x |
 
 ## Experiment 5 - Bottom-up heap construction
 
@@ -57,21 +57,21 @@ If construction is O(n), comparisons/n and swaps/n stay roughly constant as n gr
 
 | n | input | time (ms) | comparisons | swaps | cmp / n | swaps / n |
 |---|---|---|---|---|---|---|
-| 100 | random | 0.001 | 176 | 60 | 1.760 | 0.600 |
-| 100 | ascending | 0.001 | 190 | 96 | 1.900 | 0.960 |
-| 100 | descending | 0.000 | 99 | 0 | 0.990 | 0.000 |
-| 1000 | random | 0.009 | 1875 | 747 | 1.875 | 0.747 |
-| 1000 | ascending | 0.009 | 1982 | 992 | 1.982 | 0.992 |
-| 1000 | descending | 0.004 | 999 | 0 | 0.999 | 0.000 |
-| 10000 | random | 0.169 | 18724 | 7312 | 1.872 | 0.731 |
-| 10000 | ascending | 0.089 | 19982 | 9992 | 1.998 | 0.999 |
-| 10000 | descending | 0.047 | 9999 | 0 | 1.000 | 0.000 |
-| 100000 | random | 1.510 | 188173 | 74521 | 1.882 | 0.745 |
-| 100000 | ascending | 0.848 | 199978 | 99990 | 2.000 | 1.000 |
-| 100000 | descending | 0.371 | 99999 | 0 | 1.000 | 0.000 |
-| 1000000 | random | 16.439 | 1881249 | 744235 | 1.881 | 0.744 |
-| 1000000 | ascending | 9.736 | 1999974 | 999988 | 2.000 | 1.000 |
-| 1000000 | descending | 3.169 | 999999 | 0 | 1.000 | 0.000 |
+| 100 | random | 0.002 | 176 | 60 | 1.760 | 0.600 |
+| 100 | ascending | 0.002 | 190 | 96 | 1.900 | 0.960 |
+| 100 | descending | 0.001 | 99 | 0 | 0.990 | 0.000 |
+| 1000 | random | 0.012 | 1875 | 747 | 1.875 | 0.747 |
+| 1000 | ascending | 0.012 | 1982 | 992 | 1.982 | 0.992 |
+| 1000 | descending | 0.006 | 999 | 0 | 0.999 | 0.000 |
+| 10000 | random | 0.194 | 18724 | 7312 | 1.872 | 0.731 |
+| 10000 | ascending | 0.125 | 19982 | 9992 | 1.998 | 0.999 |
+| 10000 | descending | 0.053 | 9999 | 0 | 1.000 | 0.000 |
+| 100000 | random | 1.958 | 188173 | 74521 | 1.882 | 0.745 |
+| 100000 | ascending | 1.263 | 199978 | 99990 | 2.000 | 1.000 |
+| 100000 | descending | 0.490 | 99999 | 0 | 1.000 | 0.000 |
+| 1000000 | random | 20.779 | 1881249 | 744235 | 1.881 | 0.744 |
+| 1000000 | ascending | 11.212 | 1999974 | 999988 | 2.000 | 1.000 |
+| 1000000 | descending | 4.120 | 999999 | 0 | 1.000 | 0.000 |
 
 ## Experiment 6 - Heap Sort
 
@@ -79,18 +79,18 @@ comparisons / (n log2 n) staying near a constant (about 2) shows O(n log n) on e
 
 | n | input | time (ms) | comparisons | swaps | cmp / (n log2 n) |
 |---|---|---|---|---|---|
-| 100 | random | 0.004 | 1039 | 578 | 1.564 |
-| 100 | sorted | 0.004 | 1081 | 640 | 1.627 |
-| 100 | reverse | 0.003 | 944 | 516 | 1.421 |
-| 100 | duplicates | 0.003 | 977 | 521 | 1.471 |
-| 1000 | random | 0.088 | 16807 | 9050 | 1.686 |
-| 1000 | sorted | 0.080 | 17583 | 9708 | 1.764 |
-| 1000 | reverse | 0.079 | 15965 | 8316 | 1.602 |
-| 1000 | duplicates | 0.082 | 15551 | 8128 | 1.560 |
-| 10000 | random | 1.270 | 235365 | 124274 | 1.771 |
-| 10000 | sorted | 1.070 | 244460 | 131956 | 1.840 |
-| 10000 | reverse | 1.017 | 226682 | 116696 | 1.706 |
-| 10000 | duplicates | 0.993 | 218077 | 112847 | 1.641 |
+| 100 | random | 0.005 | 1039 | 578 | 1.564 |
+| 100 | sorted | 0.006 | 1081 | 640 | 1.627 |
+| 100 | reverse | 0.005 | 944 | 516 | 1.421 |
+| 100 | duplicates | 0.005 | 977 | 521 | 1.471 |
+| 1000 | random | 0.116 | 16807 | 9050 | 1.686 |
+| 1000 | sorted | 0.103 | 17583 | 9708 | 1.764 |
+| 1000 | reverse | 0.099 | 15965 | 8316 | 1.602 |
+| 1000 | duplicates | 0.100 | 15551 | 8128 | 1.560 |
+| 10000 | random | 1.661 | 235365 | 124274 | 1.771 |
+| 10000 | sorted | 1.356 | 244460 | 131956 | 1.840 |
+| 10000 | reverse | 1.460 | 226682 | 116696 | 1.706 |
+| 10000 | duplicates | 1.363 | 218077 | 112847 | 1.641 |
 
 ## Experiment 7 - Heap Sort vs other course sorting algorithms
 
@@ -98,40 +98,40 @@ Moves = element writes (a swap counts 3). Auxiliary space: heap/quick/insertion 
 
 | n | input | algorithm | time (ms) | comparisons | moves | aux space |
 |---|---|---|---|---|---|---|
-| 100 | random | Heap Sort | 0.004 | 1026 | 1740 | O(1) |
-| 100 | random | Merge Sort | 0.001 | 544 | 672 | O(n) |
+| 100 | random | Heap Sort | 0.007 | 1026 | 1740 | O(1) |
+| 100 | random | Merge Sort | 0.002 | 544 | 672 | O(n) |
 | 100 | random | Quick Sort | 0.001 | 1141 | 564 | O(log n) |
-| 100 | random | Insertion Sort | 0.002 | 2482 | 2388 | O(1) |
-| 100 | sorted | Heap Sort | 0.005 | 1081 | 1920 | O(1) |
+| 100 | random | Insertion Sort | 0.004 | 2482 | 2388 | O(1) |
+| 100 | sorted | Heap Sort | 0.006 | 1081 | 1920 | O(1) |
 | 100 | sorted | Merge Sort | 0.001 | 316 | 672 | O(n) |
 | 100 | sorted | Quick Sort | 0.001 | 1068 | 0 | O(log n) |
 | 100 | sorted | Insertion Sort | 0.000 | 99 | 0 | O(1) |
-| 100 | reverse | Heap Sort | 0.004 | 944 | 1548 | O(1) |
+| 100 | reverse | Heap Sort | 0.005 | 944 | 1548 | O(1) |
 | 100 | reverse | Merge Sort | 0.001 | 356 | 672 | O(n) |
 | 100 | reverse | Quick Sort | 0.001 | 1069 | 156 | O(log n) |
-| 100 | reverse | Insertion Sort | 0.003 | 4950 | 4950 | O(1) |
-| 1000 | random | Heap Sort | 0.102 | 16853 | 27279 | O(1) |
-| 1000 | random | Merge Sort | 0.038 | 8721 | 9976 | O(n) |
-| 1000 | random | Quick Sort | 0.035 | 15314 | 8079 | O(log n) |
-| 1000 | random | Insertion Sort | 0.126 | 248652 | 247659 | O(1) |
-| 1000 | sorted | Heap Sort | 0.078 | 17583 | 29124 | O(1) |
-| 1000 | sorted | Merge Sort | 0.011 | 4932 | 9976 | O(n) |
-| 1000 | sorted | Quick Sort | 0.008 | 13972 | 0 | O(log n) |
+| 100 | reverse | Insertion Sort | 0.004 | 4950 | 4950 | O(1) |
+| 1000 | random | Heap Sort | 0.114 | 16853 | 27279 | O(1) |
+| 1000 | random | Merge Sort | 0.044 | 8721 | 9976 | O(n) |
+| 1000 | random | Quick Sort | 0.046 | 15314 | 8079 | O(log n) |
+| 1000 | random | Insertion Sort | 0.161 | 248652 | 247659 | O(1) |
+| 1000 | sorted | Heap Sort | 0.110 | 17583 | 29124 | O(1) |
+| 1000 | sorted | Merge Sort | 0.014 | 4932 | 9976 | O(n) |
+| 1000 | sorted | Quick Sort | 0.011 | 13972 | 0 | O(log n) |
 | 1000 | sorted | Insertion Sort | 0.001 | 999 | 0 | O(1) |
-| 1000 | reverse | Heap Sort | 0.077 | 15965 | 24948 | O(1) |
-| 1000 | reverse | Merge Sort | 0.011 | 5044 | 9976 | O(n) |
-| 1000 | reverse | Quick Sort | 0.008 | 13973 | 1506 | O(log n) |
-| 1000 | reverse | Insertion Sort | 0.249 | 499500 | 499500 | O(1) |
-| 10000 | random | Heap Sort | 1.274 | 235299 | 372189 | O(1) |
-| 10000 | random | Merge Sort | 0.547 | 120321 | 133616 | O(n) |
-| 10000 | random | Quick Sort | 0.638 | 192950 | 103665 | O(log n) |
-| 10000 | random | Insertion Sort | 13.724 | 24955050 | 24945059 | O(1) |
-| 10000 | sorted | Heap Sort | 1.376 | 244460 | 395868 | O(1) |
-| 10000 | sorted | Merge Sort | 0.159 | 64608 | 133616 | O(n) |
-| 10000 | sorted | Quick Sort | 0.117 | 173612 | 0 | O(log n) |
-| 10000 | sorted | Insertion Sort | 0.011 | 9999 | 0 | O(1) |
-| 10000 | reverse | Heap Sort | 1.069 | 226682 | 350088 | O(1) |
-| 10000 | reverse | Merge Sort | 0.119 | 69008 | 133616 | O(n) |
-| 10000 | reverse | Quick Sort | 0.094 | 173613 | 15006 | O(log n) |
-| 10000 | reverse | Insertion Sort | 33.304 | 49995000 | 49995000 | O(1) |
+| 1000 | reverse | Heap Sort | 0.097 | 15965 | 24948 | O(1) |
+| 1000 | reverse | Merge Sort | 0.014 | 5044 | 9976 | O(n) |
+| 1000 | reverse | Quick Sort | 0.011 | 13973 | 1506 | O(log n) |
+| 1000 | reverse | Insertion Sort | 0.331 | 499500 | 499500 | O(1) |
+| 10000 | random | Heap Sort | 1.613 | 235299 | 372189 | O(1) |
+| 10000 | random | Merge Sort | 0.842 | 120321 | 133616 | O(n) |
+| 10000 | random | Quick Sort | 0.777 | 192950 | 103665 | O(log n) |
+| 10000 | random | Insertion Sort | 15.653 | 24955050 | 24945059 | O(1) |
+| 10000 | sorted | Heap Sort | 1.320 | 244460 | 395868 | O(1) |
+| 10000 | sorted | Merge Sort | 0.166 | 64608 | 133616 | O(n) |
+| 10000 | sorted | Quick Sort | 0.115 | 173612 | 0 | O(log n) |
+| 10000 | sorted | Insertion Sort | 0.016 | 9999 | 0 | O(1) |
+| 10000 | reverse | Heap Sort | 1.314 | 226682 | 350088 | O(1) |
+| 10000 | reverse | Merge Sort | 0.159 | 69008 | 133616 | O(n) |
+| 10000 | reverse | Quick Sort | 0.115 | 173613 | 15006 | O(log n) |
+| 10000 | reverse | Insertion Sort | 31.880 | 49995000 | 49995000 | O(1) |
 

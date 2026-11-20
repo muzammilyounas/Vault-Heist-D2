@@ -68,7 +68,7 @@ TEST("Levels", "every level can be failed (alarm full) and retried", t03) {
             if (l->view() == ViewKind::Heap) {
                 l->clickCell(0);
                 l->clickCell(l->heap()->heapSize() - 1);   // never parent/child for n >= 7 -> invalid swap
-                if (l->status == LevelStatus::Playing && l->heap()->isMaxHeap()) l->pressButton("Extract Max");
+                if (l->status == LevelStatus::Playing && l->heap()->isMaxHeap()) l->pressButton("Extract Maximum");
                 if (l->status == LevelStatus::Playing && l->heap()->isMaxHeap()) { l->update(1000); }
             } else if (!l->buttons().empty() && (l->buttons()[0] == "LL" || l->buttons()[0] == "None" || l->buttons()[0] == "Leaf")) {
                 // pick a wrong answer button
@@ -267,6 +267,114 @@ TEST("JSON", "parser handles nesting, escapes, comments and errors", t13) {
     CHECK_THROWS(Json::parse("{\"a\": 1} extra"));
 }
 
+// ============================================================================
+// Spec conformance of individual levels (Section 3 / 7)
+// ============================================================================
+TEST("Spec conformance", "Act 3 uses every rotation type at least twice (3.2, 3.3)", t20) {
+    int ll = 0, rr = 0, lr = 0, rl = 0;
+    const char* rotLevels[] = {"3.2", "3.3"};
+    for (const char* id : rotLevels) {
+        Box<Level> l = mgrOf(vt_ctx).create(id);
+        for (int i = 0; i < 100 && l->status == LevelStatus::Playing; ++i) {
+            l->autoStep();
+            for (auto& e : l->log.events()) {
+                if (e.type != EventType::ROTATE) continue;
+                if (e.text == "LL") ++ll;
+                if (e.text == "RR") ++rr;
+                if (e.text == "LR") ++lr;
+                if (e.text == "RL") ++rl;
+            }
+        }
+    }
+    CHECK(ll >= 2);
+    CHECK(rr >= 2);
+    CHECK(lr >= 4);   // a double rotation emits two ROTATE events
+    CHECK(rl >= 4);
+}
+
+TEST("Spec conformance", "3.4 asks for every case listed in its level file, in order", t21) {
+    Box<Level> l = mgrOf(vt_ctx).create("3.4");
+    List<std::string> wanted = mgrOf(vt_ctx).find("3.4")->params["cases"].asStringList();
+    List<std::string> asked;
+    for (int i = 0; i < 100 && l->status == LevelStatus::Playing; ++i) {
+        std::string h = l->hint().text;                 // "It will be: XX"
+        asked.push_back(h.substr(h.find(": ") + 2));
+        l->autoStep();
+    }
+    size_t j = 0;                                       // wanted must be a subsequence of asked
+    for (size_t i = 0; i < asked.size() && j < wanted.size(); ++i)
+        if (asked[i] == wanted[j]) ++j;
+    CHECK_EQ((long long)j, (long long)wanted.size());
+}
+
+TEST("Spec conformance", "2.5 inserts keys 1..n in sorted order: corridor of height n", t22) {
+    Box<Level> l = mgrOf(vt_ctx).create("2.5");
+    const BinaryTree* t = l->tree();
+    int n = t->count();
+    CHECK_EQ((long long)t->height(), (long long)n);
+    List<int> keys = t->valuesOf(t->inorder());
+    for (int i = 0; i < n; ++i) CHECK_EQ((long long)keys[i], (long long)(i + 1));
+}
+
+TEST("Spec conformance", "3.5 steals exactly the k-th most valuable treasure each round", t23) {
+    Box<Level> l = mgrOf(vt_ctx).create("3.5");
+    List<int> ks = mgrOf(vt_ctx).find("3.5")->params["ks"].asIntList();
+    size_t round = 0;
+    for (int i = 0; i < 200 && l->status == LevelStatus::Playing; ++i) {
+        bool steal = l->hint().text.find("Steal here") != std::string::npos;
+        if (steal) {
+            List<int> sorted = l->tree()->valuesOf(l->tree()->inorder());   // ascending
+            int expected = sorted[sorted.size() - ks[round]];
+            int at = l->tree()->find(l->hint().nodes[0])->value;
+            CHECK_EQ((long long)at, (long long)expected);
+            ++round;
+        }
+        l->autoStep();
+    }
+    CHECK(l->status == LevelStatus::Won);
+    CHECK_EQ((long long)round, (long long)ks.size());
+}
+
+TEST("Spec conformance", "Act 1 trees have 6 to 15 rooms; reconstruction values are distinct", t24) {
+    const char* act1[] = {"1.1", "1.2", "1.3", "1.4", "1.5"};
+    for (const char* id : act1) {
+        Box<Level> l = mgrOf(vt_ctx).create(id);
+        int n = l->tree()->count();
+        CHECK(n >= 6 && n <= 15);
+    }
+    Box<Level> r = mgrOf(vt_ctx).create("1.2");
+    List<int> v = r->tree()->valuesOf(r->tree()->preorder());
+    sortAsc(v);
+    for (size_t i = 1; i < v.size(); ++i) CHECK(v[i] != v[i - 1]);
+}
+
+TEST("Spec conformance", "Act 4 inputs cover random, sorted, reverse/already-heap and duplicates", t25) {
+    bool sortedIn = false, heapIn = false, dupIn = false, randomIn = false;
+    const char* act4[] = {"4.1", "4.2", "4.3", "4.4", "4.5"};
+    for (const char* id : act4) {
+        std::string kind = mgrOf(vt_ctx).find(id)->params.getString("input", "random");
+        if (kind == "sorted") sortedIn = true;
+        if (kind == "reverse") heapIn = true;
+        if (kind == "dups") dupIn = true;
+        if (kind == "random") randomIn = true;
+    }
+    CHECK(sortedIn && heapIn && dupIn && randomIn);
+    Box<Level> f = mgrOf(vt_ctx).create("4.5");          // final door opens only when sorted ascending
+    for (int i = 0; i < 500 && f->status == LevelStatus::Playing; ++i) f->autoStep();
+    CHECK(f->status == LevelStatus::Won);
+    CHECK(isSortedAsc(f->heap()->data()));
+}
+
+TEST("Spec conformance", "leaf height is 1 everywhere (model, AVL, snapshots)", t26) {
+    BinaryTree t;
+    t.addRoot(5);
+    CHECK_EQ((long long)t.height(), 1LL);
+    AVLTree a = AVLTree::fromKeys(List<int>{2, 1, 3});
+    CHECK_EQ((long long)a.root()->left->height, 1LL);
+    CHECK_EQ((long long)a.root()->height, 2LL);
+    CHECK_EQ((long long)a.root()->left->size, 1LL);
+}
+
 // ---- registration (called from test_main.cpp) ----
 void registerGameTests(vt::Runner& r) {
     r.add("Levels", "20 campaign levels in 4 acts load from JSON", t01);
@@ -282,4 +390,11 @@ void registerGameTests(vt::Runner& r) {
     r.add("Leaderboard", "keeps top 10 sorted by score", t11);
     r.add("Scoring", "capacity, stars and score formula", t12);
     r.add("JSON", "parser handles nesting, escapes, comments and errors", t13);
+    r.add("Spec conformance", "Act 3 uses every rotation type at least twice (3.2, 3.3)", t20);
+    r.add("Spec conformance", "3.4 asks for every case listed in its level file, in order", t21);
+    r.add("Spec conformance", "2.5 inserts keys 1..n in sorted order: corridor of height n", t22);
+    r.add("Spec conformance", "3.5 steals exactly the k-th most valuable treasure each round", t23);
+    r.add("Spec conformance", "Act 1 trees have 6 to 15 rooms; reconstruction values are distinct", t24);
+    r.add("Spec conformance", "Act 4 inputs cover random, sorted, reverse/already-heap and duplicates", t25);
+    r.add("Spec conformance", "leaf height is 1 everywhere (model, AVL, snapshots)", t26);
 }

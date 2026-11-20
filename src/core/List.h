@@ -1,6 +1,5 @@
 #pragma once
-#include <cstddef>
-#include <initializer_list>   // language support for brace lists {1, 2, 3}
+#include <cstddef>   // size_t
 
 // ---------------------------------------------------------------------------
 // List<T> - our own growable array (written from scratch; the STL is not used).
@@ -15,15 +14,15 @@ template <class T>
 class List {
 public:
     List() = default;
-    explicit List(size_t n) { resize(n); }
-    List(size_t n, const T& value) { resize(n, value); }
-    List(std::initializer_list<T> init) {
-        reserve(init.size());
-        for (const T& v : init) push_back(v);
-    }
-    List(const T* first, const T* last) {
-        reserve((size_t)(last - first));
-        for (const T* p = first; p != last; ++p) push_back(*p);
+    // Brace lists such as {1, 2, 3} or {"LL", "RR"}: each element becomes one
+    // constructor argument (variadic template; no std::initializer_list needed).
+    // Note: List<int> v(5) therefore makes the list {5}, NOT five zeros -
+    // use v.resize(n) / v.assign(n, value) for sized lists.
+    template <class... Rest>
+    List(const T& first, const Rest&... rest) {
+        reserve(1 + sizeof...(rest));
+        push_back(first);
+        (push_back(T(rest)), ...);
     }
     List(const List& o) {
         reserve(o.size_);

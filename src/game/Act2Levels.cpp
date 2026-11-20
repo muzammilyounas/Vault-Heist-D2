@@ -79,8 +79,8 @@ public:
             // deliveries arrive in sorted order -> corridor of height n
             int n = d.params.getInt("nodes", 12);
             t.setLog(&log);
-            for (int i = 1; i <= n; ++i) t.insert(i * 5);
-            targets = {d.params.getInt("target", (n - 1) * 5)};
+            for (int i = 1; i <= n; ++i) t.insert(i);        // spec 5.3: keys 1, 2, ..., n -> chain of height n
+            targets = {d.params.getInt("target", n - 1)};
             shrinkEvery = d.params.getDouble("shrinkEvery", 4.0);
             shrinkDelay = d.params.getDouble("shrinkDelay", 4.0);
             timed = true;

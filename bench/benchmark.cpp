@@ -5,29 +5,25 @@
 // Writes one CSV per experiment plus benchmark_results.md (Markdown tables).
 #include "../src/core/Algo.h"
 #include "../src/core/Box.h"
-#include <chrono>
+#include <ctime>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
-#include <sstream>
 #include <string>
 #include "../src/model/AVLTree.h"
 #include "../src/model/BST.h"
 #include "../src/model/MaxHeap.h"
 
-using Clock = std::chrono::steady_clock;
-
-static double msSince(Clock::time_point t0) {
-    return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
-}
+// processor time from the C library <ctime> (microsecond resolution on macOS/Linux)
+static double msSince(clock_t t0) { return 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC; }
 
 // median of `reps` runs of f (milliseconds)
 template <class F>
 static double timeIt(int reps, F f) {
     List<double> v;
     for (int i = 0; i < reps; ++i) {
-        auto t0 = Clock::now();
+        clock_t t0 = clock();
         f();
         v.push_back(msSince(t0));
     }
@@ -36,7 +32,8 @@ static double timeIt(int reps, F f) {
 }
 
 static List<int> sortedKeys(int n) {
-    List<int> v(n);
+    List<int> v;
+    v.resize(n);
     for (int i = 0; i < n; ++i) v[i] = i + 1;
     return v;
 }
@@ -94,7 +91,8 @@ static void mergeRec(List<int>& a, List<int>& tmp, int lo, int hi, SortStats& s)
     for (int t = lo; t < hi; ++t) { a[t] = tmp[t]; ++s.moves; }
 }
 static void mergeSort(List<int>& a, SortStats& s) {
-    List<int> tmp(a.size());
+    List<int> tmp;
+    tmp.resize(a.size());
     mergeRec(a, tmp, 0, (int)a.size(), s);
 }
 
@@ -136,7 +134,7 @@ int main(int argc, char** argv) {
                 "log2(n+1) is the minimum possible height.",
                 {"n", "input", "BST height", "AVL height", "log2(n+1)", "1.44 log2(n+2)"}};
         for (int n : sizes)
-            for (std::string kind : {"sorted", "random"}) {
+            for (std::string kind : List<std::string>{"sorted", "random"}) {
                 auto keys = kind == "sorted" ? sortedKeys(n) : randomKeys(n, 42);
                 BST b = BST::fromKeys(keys);
                 AVLTree a = AVLTree::fromKeys(keys);
@@ -153,12 +151,13 @@ int main(int argc, char** argv) {
                 "Average key comparisons per search and total time for all 10,000 searches (median of 3 runs).",
                 {"n", "input", "BST avg cmp", "AVL avg cmp", "BST time (ms)", "AVL time (ms)"}};
         for (int n : sizes)
-            for (std::string kind : {"sorted", "random"}) {
+            for (std::string kind : List<std::string>{"sorted", "random"}) {
                 auto keys = kind == "sorted" ? sortedKeys(n) : randomKeys(n, 7);
                 BST b = BST::fromKeys(keys);
                 AVLTree a = AVLTree::fromKeys(keys);
                 Rng rng(99);
-                List<int> q(10000);
+                List<int> q;
+                q.resize(10000);
                 for (int& x : q) x = 1 + (int)(rng() % (unsigned)n);
                 b.comparisons = a.comparisons = 0;
                 for (int x : q) { b.search(x); a.search(x); }
@@ -177,7 +176,7 @@ int main(int argc, char** argv) {
                 "Primitive rotations (a double rotation counts 2). Deletes remove every key in random order.",
                 {"n", "input", "rot / insert", "rot / delete", "max rot in one delete", "rebalances / delete"}};
         for (int n : sizes)
-            for (std::string kind : {"sorted", "random"}) {
+            for (std::string kind : List<std::string>{"sorted", "random"}) {
                 auto keys = kind == "sorted" ? sortedKeys(n) : randomKeys(n, 3);
                 AVLTree a;
                 for (int k : keys) a.insert(k);
@@ -206,7 +205,8 @@ int main(int argc, char** argv) {
             AVLTree a = AVLTree::fromKeys(keys);
             BST b = BST::fromKeys(keys);
             Rng rng(17);
-            List<int> ks(1000);
+            List<int> ks;
+            ks.resize(1000);
             for (int& k : ks) k = 1 + (int)(rng() % (unsigned)n);
             volatile int sink = 0;
             double at = timeIt(3, [&] { for (int k : ks) sink += a.kth(k); });
@@ -222,8 +222,8 @@ int main(int argc, char** argv) {
                 "If construction is O(n), comparisons/n and swaps/n stay roughly constant as n grows "
                 "(theory: swaps < n, comparisons < 2n). Time is the median of 5 runs.",
                 {"n", "input", "time (ms)", "comparisons", "swaps", "cmp / n", "swaps / n"}};
-        for (int n : {100, 1000, 10000, 100000, 1000000})
-            for (std::string kind : {"random", "ascending", "descending"}) {
+        for (int n : List<int>{100, 1000, 10000, 100000, 1000000})
+            for (std::string kind : List<std::string>{"random", "ascending", "descending"}) {
                 List<int> a = kind == "random" ? randomKeys(n, 8) : sortedKeys(n);
                 if (kind == "descending") reverseList(a);
                 MaxHeap h;
@@ -242,7 +242,7 @@ int main(int argc, char** argv) {
                 "comparisons / (n log2 n) staying near a constant (about 2) shows O(n log n) on every input class.",
                 {"n", "input", "time (ms)", "comparisons", "swaps", "cmp / (n log2 n)"}};
         for (int n : sizes)
-            for (std::string kind : {"random", "sorted", "reverse", "duplicates"}) {
+            for (std::string kind : List<std::string>{"random", "sorted", "reverse", "duplicates"}) {
                 List<int> a;
                 if (kind == "random") a = randomKeys(n, 21);
                 else if (kind == "sorted") a = sortedKeys(n);
@@ -265,13 +265,14 @@ int main(int argc, char** argv) {
                 "(quick sort uses an O(log n) recursion stack); merge sort needs an O(n) buffer.",
                 {"n", "input", "algorithm", "time (ms)", "comparisons", "moves", "aux space"}};
         struct Algo { const char* name; const char* space; void (*f)(List<int>&, SortStats&); };
-        List<Algo> algos = {
-            {"Heap Sort", "O(1)", [](List<int>& a, SortStats& s) { MaxHeap h; a = h.heapSort(a); s.cmp = h.comparisons; s.moves = 3 * h.swaps; }},
-            {"Merge Sort", "O(n)", mergeSort},
-            {"Quick Sort", "O(log n)", quickSort},
-            {"Insertion Sort", "O(1)", insertionSort}};
+        List<Algo> algos;
+        algos.push_back(Algo{"Heap Sort", "O(1)", [](List<int>& a, SortStats& s) {
+            MaxHeap h; a = h.heapSort(a); s.cmp = h.comparisons; s.moves = 3 * h.swaps; }});
+        algos.push_back(Algo{"Merge Sort", "O(n)", mergeSort});
+        algos.push_back(Algo{"Quick Sort", "O(log n)", quickSort});
+        algos.push_back(Algo{"Insertion Sort", "O(1)", insertionSort});
         for (int n : sizes)
-            for (std::string kind : {"random", "sorted", "reverse"}) {
+            for (std::string kind : List<std::string>{"random", "sorted", "reverse"}) {
                 List<int> base = kind == "random" ? randomKeys(n, 77) : sortedKeys(n);
                 if (kind == "reverse") reverseList(base);
                 for (auto& al : algos) {

@@ -26,4 +26,7 @@ namespace Serializer {
     bool deserializeHeap(const std::string& s, List<int>& arr, int& heapSize);
 
     List<std::string> split(const std::string& s);
+    std::string restAfter(const std::string& s, int skipTokens);   // the text after the first tokens
+    bool toInt(const std::string& token, int& out);                // false if not a whole integer
+    bool toDouble(const std::string& token, double& out);
 }

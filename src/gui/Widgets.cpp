@@ -1,7 +1,7 @@
 #include "../core/Algo.h"
 #include "../core/Box.h"
 #include "Widgets.h"
-#include <sstream>
+#include "../model/Serializer.h"
 #include "Theme.h"
 
 bool Fonts::load(const std::string& dir) {
@@ -28,9 +28,8 @@ float textWidth(const sf::Font& f, const std::string& s, unsigned size) {
 
 List<std::string> wrapText(const sf::Font& f, const std::string& s, unsigned size, float maxWidth) {
     List<std::string> lines;
-    std::istringstream in(s);
-    std::string word, line;
-    while (in >> word) {
+    std::string line;
+    for (const std::string& word : Serializer::split(s)) {
         std::string cand = line.empty() ? word : line + " " + word;
         if (!line.empty() && textWidth(f, cand, size) > maxWidth) {
             lines.push_back(line);

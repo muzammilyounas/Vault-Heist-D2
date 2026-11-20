@@ -1,6 +1,6 @@
 #include "SaveManager.h"
 #include <fstream>
-#include <sstream>
+#include "../model/Serializer.h"
 
 bool SaveManager::load() {
     progress_.clear();
@@ -10,24 +10,23 @@ bool SaveManager::load() {
     std::string line;
     if (!std::getline(f, line) || line.rfind("VAULTHEIST_SAVE", 0) != 0) { lastError = "not a save file"; return false; }
     while (std::getline(f, line)) {
-        std::istringstream in(line);
-        std::string key;
-        in >> key;
-        std::string rest;
-        std::getline(in, rest);
-        if (!rest.empty() && rest[0] == ' ') rest.erase(0, 1);
-        std::istringstream r(rest);
-        if (key == "level") {
+        List<std::string> tok = Serializer::split(line);
+        if (tok.empty()) continue;
+        const std::string& key = tok[0];
+        std::string rest = Serializer::restAfter(line, 1);
+        if (key == "level" && tok.size() >= 4) {
             LevelProgress p;
-            if (r >> p.id >> p.stars >> p.best) progress_.push_back(p);
-        } else if (key == "setting") {
-            std::string name;
-            r >> name;
-            if (name == "speed") r >> speed;
-        } else if (key == "endless_seed") {
-            r >> endless.seed;
-        } else if (key == "endless_state") {
-            r >> endless.ops >> endless.elapsed >> endless.interval;
+            p.id = tok[1];
+            if (Serializer::toInt(tok[2], p.stars) && Serializer::toInt(tok[3], p.best)) progress_.push_back(p);
+        } else if (key == "setting" && tok.size() >= 3) {
+            if (tok[1] == "speed") Serializer::toDouble(tok[2], speed);
+        } else if (key == "endless_seed" && tok.size() >= 2) {
+            int s = 0;
+            if (Serializer::toInt(tok[1], s)) endless.seed = (unsigned)s;
+        } else if (key == "endless_state" && tok.size() >= 4) {
+            Serializer::toInt(tok[1], endless.ops);
+            Serializer::toDouble(tok[2], endless.elapsed);
+            Serializer::toDouble(tok[3], endless.interval);
         } else if (key == "endless_tree") {
             endless.tree = rest;
             hasEndless = !rest.empty();

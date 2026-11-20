@@ -170,12 +170,12 @@ class LevelScreen : public Screen {
 
     void buildButtons() {
         levelButtons.clear();
-        for (auto& b : level->buttons()) levelButtons.push_back({{}, b, b});
-        toolButtons = {{{}, "Undo", "undo", true, false, "Z"}, {{}, "Replay", "replay"},
-                       {{}, "Reset", "reset"}, {{}, "Hint", "hint", level->hintsAllowed, false, "H"},
-                       {{}, "Fit", "fit", true, false, "F"}, {{}, anim.playing() ? "Pause" : "Play", "play", true, false, "Space"},
-                       {{}, "<", "back"}, {{}, ">", "fwd"}, {{}, "Menu", "menu", true, false, "Esc"}};
-        if (level->wantsNumber()) levelButtons.push_back({{}, "Submit", "submit", true, false, "Enter"});
+        for (auto& b : level->buttons()) levelButtons.push_back(Button{{}, b, b});
+        toolButtons = {Button{{}, "Undo", "undo", true, false, "Z"}, Button{{}, "Replay", "replay"},
+                       Button{{}, "Reset", "reset"}, Button{{}, "Hint", "hint", level->hintsAllowed, false, "H"},
+                       Button{{}, "Fit", "fit", true, false, "F"}, Button{{}, anim.playing() ? "Pause" : "Play", "play", true, false, "Space"},
+                       Button{{}, "<", "back"}, Button{{}, ">", "fwd"}, Button{{}, "Menu", "menu", true, false, "Esc"}};
+        if (level->wantsNumber()) levelButtons.push_back(Button{{}, "Submit", "submit", true, false, "Enter"});
     }
 
     void press(const std::string& id) {
@@ -362,8 +362,12 @@ public:
             w.draw(fg);
             drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), x + 60 + (width - 60) / 2, y, 13, Theme::Text(), true);
             y += 26;
-            drawText(w, f.regular, "Steps " + std::to_string(s.steps) + " (optimal " + std::to_string(s.optimal) +
-                                       ")   Penalties " + std::to_string(s.penalties), x, y, 14, Theme::Text());
+            drawText(w, f.regular, "Steps taken " + std::to_string(s.steps) + " / max steps " + std::to_string(s.capacity) +
+                                       "  (optimal " + std::to_string(s.optimal) + ")", x, y, 14, Theme::Text());
+            y += 20;
+            drawText(w, f.regular, "Penalties " + std::to_string(s.penalties) +
+                                       (s.penaltyPoints ? "  (-" + std::to_string(s.penaltyPoints) + " points)" : ""),
+                     x, y, 14, Theme::Text());
             y += 20;
             int stars = s.stars(true);
             std::string st;
@@ -394,7 +398,8 @@ public:
             numberBox.draw(w, f);
             levelButtons.back().rect = sf::FloatRect(x + 150, y, 120, 34);
             y += 44;
-            List<Button> others(levelButtons.begin(), levelButtons.end() - 1);
+            List<Button> others;
+            for (size_t i = 0; i + 1 < levelButtons.size(); ++i) others.push_back(levelButtons[i]);
             y = layoutButtons(others, x, y, width, 34, 8, &f.regular) + 8;
             for (size_t i = 0; i < others.size(); ++i) levelButtons[i].rect = others[i].rect;
         } else {

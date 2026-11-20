@@ -2,7 +2,6 @@
 // Minimal from-scratch unit test framework (no STL, no global variables).
 // Each test is a plain function  void name(vt::Ctx& vt_ctx).  Every test file
 // ends with a register function that lists its tests; main() calls them.
-#include <sstream>
 #include <string>
 #include "../src/core/Algo.h"
 #include "../src/core/Box.h"
@@ -37,12 +36,8 @@ struct Runner {
     }
 };
 
-template <class T>
-std::string str(const T& v) {
-    std::ostringstream o;
-    o << v;
-    return o.str();
-}
+inline std::string str(long long v) { return std::to_string(v); }
+inline std::string str(const std::string& v) { return v; }
 inline std::string str(const List<int>& v) {
     std::string s = "[";
     for (size_t i = 0; i < v.size(); ++i) s += (i ? "," : "") + std::to_string(v[i]);

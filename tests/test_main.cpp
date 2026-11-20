@@ -1,6 +1,6 @@
 // Test runner. Usage:  vault_tests [report.md]
 // Prints results to stdout and (optionally) writes a Markdown test report.
-#include <chrono>
+#include <ctime>
 #include <fstream>
 #include <iostream>
 #include "TestFramework.h"
@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
     int passed = 0, failed = 0;
     List<Row> rows;
     for (auto& t : runner.tests) {
-        auto t0 = std::chrono::steady_clock::now();
+        clock_t t0 = clock();
         Row row;
         row.area = t.area;
         row.name = t.name;
@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
         } catch (...) {
             row.ok = false; row.msg = "unknown exception";
         }
-        row.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        row.ms = 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC;
         (row.ok ? passed : failed)++;
         std::cout << (row.ok ? "[PASS] " : "[FAIL] ") << t.area << " :: " << t.name;
         if (!row.ok) std::cout << "\n       " << row.msg;

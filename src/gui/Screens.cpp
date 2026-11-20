@@ -22,12 +22,12 @@ class MenuScreen : public Screen {
 public:
     explicit MenuScreen(App& a) : Screen(a) {}
     void layout() {
-        buttons = {{{}, "Campaign", "campaign"}, {{}, "Endless", "endless"}};
-        if (app.save.hasEndless) buttons.push_back({{}, "Continue Endless", "resume"});
-        buttons.push_back({{}, "Sandbox", "sandbox"});
-        buttons.push_back({{}, "Leaderboard", "leaderboard"});
-        buttons.push_back({{}, "Settings", "settings"});
-        buttons.push_back({{}, "Quit", "quit"});
+        buttons = {Button{{}, "Campaign", "campaign"}, Button{{}, "Endless", "endless"}};
+        if (app.save.hasEndless) buttons.push_back(Button{{}, "Continue Endless", "resume"});
+        buttons.push_back(Button{{}, "Sandbox", "sandbox"});
+        buttons.push_back(Button{{}, "Leaderboard", "leaderboard"});
+        buttons.push_back(Button{{}, "Settings", "settings"});
+        buttons.push_back(Button{{}, "Quit", "quit"});
         float cx = app.size().x / 2.f, y = 380;
         for (auto& b : buttons) { b.rect = sf::FloatRect(cx - 150, y, 300, 44); y += 54; }
     }
@@ -205,15 +205,15 @@ public:
     void layout() {
         buttons.clear();
         if (level->isEndless()) {
-            if (!recorded) buttons.push_back({{}, "Save score", "savescore"});
-            buttons.push_back({{}, "Play again", "retry"});
-            buttons.push_back({{}, "Leaderboard", "leaderboard"});
-            buttons.push_back({{}, "Main menu", "menu"});
+            if (!recorded) buttons.push_back(Button{{}, "Save score", "savescore"});
+            buttons.push_back(Button{{}, "Play again", "retry"});
+            buttons.push_back(Button{{}, "Leaderboard", "leaderboard"});
+            buttons.push_back(Button{{}, "Main menu", "menu"});
         } else {
-            buttons.push_back({{}, "Retry", "retry"});
+            buttons.push_back(Button{{}, "Retry", "retry"});
             const LevelDef* nx = app.levels.next(level->def.id);
-            if (level->status == LevelStatus::Won && nx) buttons.push_back({{}, "Next level", "next"});
-            buttons.push_back({{}, "Campaign map", "map"});
+            if (level->status == LevelStatus::Won && nx) buttons.push_back(Button{{}, "Next level", "next"});
+            buttons.push_back(Button{{}, "Campaign map", "map"});
         }
         float total = buttons.size() * 190.f, x = app.size().x / 2 - total / 2;
         for (auto& b : buttons) { b.rect = sf::FloatRect(x, app.size().y - 140, 175, 46); x += 190; }

@@ -1,6 +1,6 @@
 #include "ScoreSystem.h"
 #include <fstream>
-#include <sstream>
+#include "../model/Serializer.h"
 
 int ScoreState::capacityFor(int opt) {
     // ceil(1.5 * opt) + 2 using integer arithmetic
@@ -29,11 +29,10 @@ void Leaderboard::load() {
     std::ifstream f(path_);
     std::string line;
     while (std::getline(f, line)) {
-        std::istringstream in(line);
+        List<std::string> tok = Serializer::split(line);
         LeaderEntry e;
-        if (in >> e.score >> e.seconds) {
-            std::getline(in, e.name);
-            if (!e.name.empty() && e.name[0] == ' ') e.name.erase(0, 1);
+        if (tok.size() >= 2 && Serializer::toInt(tok[0], e.score) && Serializer::toDouble(tok[1], e.seconds)) {
+            e.name = Serializer::restAfter(line, 2);
             add(e);
         }
     }

@@ -15,7 +15,7 @@
       "mission": "Grab every treasure in a value range while entering as few rooms as possible.",
       "concept": "Range query [lo, hi] with pruning" },
     { "id": "2.5", "title": "Boss: The Lazy Architect", "type": "bst_search", "seed": 1205, "sorted": true,
-      "nodes": 12, "target": 55, "shrinkEvery": 4.0, "shrinkDelay": 5.0,
+      "nodes": 12, "target": 11, "shrinkEvery": 4.0, "shrinkDelay": 5.0,
       "mission": "Deliveries arrived in sorted order. Search the corridor before the alarm capacity runs out.",
       "concept": "Degeneration: height n, O(n) search" }
   ]

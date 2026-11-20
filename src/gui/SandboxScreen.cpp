@@ -246,13 +246,13 @@ class SandboxScreen : public Screen, public DecorSource {
             auto vals = input.ints();
             if (vals.size() > 200) vals.resize(200);
             run([&] { for (int v : vals) heap.insert(v); });
-        } else if (id == "Extract Max") {
+        } else if (id == "Extract Maximum") {
             if (heap.empty()) { say("heap is empty"); return; }
             if (!heap.isMaxHeap()) { say("not a valid heap yet - Build or Heapify first"); return; }
             int m = 0;
             run([&] { m = heap.extractMax(); });
             say("extracted " + std::to_string(m));
-        } else if (id == "Build") {
+        } else if (id == "Build Max Heap") {
             List<int> a = hasNum() ? input.ints() : heap.data();
             if (a.size() > 200) a.resize(200);
             heap.swaps = heap.comparisons = 0;
@@ -283,14 +283,14 @@ class SandboxScreen : public Screen, public DecorSource {
             case Kind::Binary: ops = {"Add Left", "Add Right", "Preorder", "Inorder", "Postorder", "Level order", "Mirror", "Height", "Diameter", "LCA", "Rebuild"}; break;
             case Kind::BST: ops = {"Insert", "Delete", "Search", "Range", "Min", "Max", "Successor", "Predecessor", "kth", "Sorted 1..n"}; break;
             case Kind::AVL: ops = {"Insert", "Delete", "Search", "Range", "kth", "Rank", "Count range", "Rotate L", "Rotate R", "Auto-balance", "Sorted 1..n"}; break;
-            case Kind::Heap: ops = {"Insert", "Extract Max", "Build", "Heapify", "Heap Sort"}; break;
+            case Kind::Heap: ops = {"Insert", "Extract Maximum", "Build Max Heap", "Heapify", "Heap Sort"}; break;
         }
         ops.push_back("Random");
         ops.push_back("Clear");
         opButtons.clear();
-        for (auto& o : ops) opButtons.push_back({{}, o, o});
-        toolButtons = {{{}, "Replay", "replay"}, {{}, anim.playing() ? "Pause" : "Play", "play", true, false, "Space"},
-                       {{}, "<", "back"}, {{}, ">", "fwd"}, {{}, "Fit", "Fit", true, false, "F"}, {{}, "Menu", "menu", true, false, "Esc"}};
+        for (auto& o : ops) opButtons.push_back(Button{{}, o, o});
+        toolButtons = {Button{{}, "Replay", "replay"}, Button{{}, anim.playing() ? "Pause" : "Play", "play", true, false, "Space"},
+                       Button{{}, "<", "back"}, Button{{}, ">", "fwd"}, Button{{}, "Fit", "Fit", true, false, "F"}, Button{{}, "Menu", "menu", true, false, "Esc"}};
     }
 
     void leave() {

@@ -53,7 +53,7 @@ TEST("Traversals", "empty tree gives empty lists", t01) {
 TEST("Traversals", "single node", t02) {
     BinaryTree t;
     t.addRoot(42);
-    for (auto name : {"preorder", "inorder", "postorder", "levelorder"})
+    for (const std::string& name : List<std::string>{"preorder", "inorder", "postorder", "levelorder"})
         CHECK_EQ(vals(t, t.traversal(name)), List<int>{42});
     CHECK_EQ(t.height(), 1);
 }
@@ -341,7 +341,7 @@ TEST("AVL rotations", "random inserts/deletes keep every invariant", t24) {
 TEST("AVL rotations", "manual rotations and prediction", t25) {
     AVLTree t;
     t.autoBalance = false;
-    for (int k : {10, 20, 30}) t.insert(k);
+    for (int k : List<int>{10, 20, 30}) t.insert(k);
     CHECK(!t.isBalanced());
     CHECK_EQ(t.caseAt(t.root()->id), std::string("RR"));
     CHECK_EQ(AVLTree::fromKeys({10, 20}).predictInsert(30), std::string("RR"));
@@ -384,12 +384,19 @@ TEST("Order statistics", "kth and rank agree with a sorted array after every ope
 // Max Heap
 // ============================================================================
 static List<List<int>> heapInputs() {
-    List<List<int>> v = {
-        {}, {7}, {5, 5, 5, 5}, {9, 7, 8, 3, 6, 2}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-        {10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, {3, -1, -7, 4, 0, -2}, {2, 2, 1, 1, 3, 3, 2, 1}};
+    List<List<int>> v;
+    v.push_back(List<int>());                                   // empty
+    v.push_back(List<int>{7});                                  // one element
+    v.push_back(List<int>{5, 5, 5, 5});                         // all duplicates
+    v.push_back(List<int>{9, 7, 8, 3, 6, 2});                   // already a heap
+    v.push_back(List<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});      // sorted
+    v.push_back(List<int>{10, 9, 8, 7, 6, 5, 4, 3, 2, 1});      // reverse-sorted
+    v.push_back(List<int>{3, -1, -7, 4, 0, -2});                // negatives
+    v.push_back(List<int>{2, 2, 1, 1, 3, 3, 2, 1});             // duplicate-heavy
     Rng rng(5);
     for (int t = 0; t < 30; ++t) {
-        List<int> a(rng() % 40);
+        List<int> a;
+        a.resize(rng() % 40);
         for (int& x : a) x = (int)(rng() % 50) - 10;
         v.push_back(a);
     }
@@ -528,7 +535,7 @@ TEST("Validator", "detects broken invariants", t35) {
     CHECK(!Validator::checkStructure(p).ok);
     AVLTree u;
     u.autoBalance = false;
-    for (int k : {1, 2, 3}) u.insert(k);
+    for (int k : List<int>{1, 2, 3}) u.insert(k);
     CHECK(!Validator::checkAVL(u).ok);                // |bf| = 2
     MaxHeap h;
     h.load({1, 5, 3});

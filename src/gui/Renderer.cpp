@@ -120,7 +120,8 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
     auto posOf = [&](int idx, sf::Vector2f& p) { return LayoutEngine::find(out, snap.nodes[idx].id, p); };
 
     // subtree tint for HIGHLIGHT_SUBTREE (skipped = grey whole subtree)
-    List<char> tinted(snap.nodes.size(), 0);
+    List<char> tinted;
+    tinted.assign(snap.nodes.size(), 0);
     if (s.cur->hasEvent && s.cur->ev.type == EventType::HIGHLIGHT_SUBTREE && s.cur->ev.text == "skipped") {
         int r = snap.indexOf(s.cur->ev.a);
         List<int> st;
@@ -170,6 +171,17 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
             std::string arrow = ev.d < 0 ? "\xE2\x86\x99 left" : ev.d > 0 ? "right \xE2\x86\x98" : "found!";
             drawText(t, fonts_.bold, cmp, p.x, p.y - 58.f, 15, Theme::Visit(), true);
             drawText(t, fonts_.regular, arrow, p.x, p.y - 40.f, 13, Theme::Visit(), true);
+        }
+    }
+    // rooms that disappeared in this frame (UNLINK) shrink away at their old position
+    if (s.prev && !s.cur->heap && e < 1.f) {
+        for (auto& op : before) {
+            if (snap.indexOf(op.id) >= 0) continue;
+            int pi = s.prev->snap.indexOf(op.id);
+            if (pi < 0) continue;
+            NodeDecor gone;
+            gone.mark = Mark::Skipped;
+            drawRoom(t, op.pos, s.prev->snap.nodes[pi].value, gone, false, false, Theme::Violation(), 2.f, 1.f - e);
         }
     }
     // rotation label
@@ -239,6 +251,12 @@ List<sf::FloatRect> Renderer::drawHeapArray(sf::RenderTarget& t, const Scene& s,
         sf::Color edge = sorted ? Theme::Balanced() : Theme::Edge();
         float ew = 1.5f;
         if (s.cur->hasEvent && eventTouches(s.cur->ev, i)) { edge = eventColor(s.cur->ev); ew = 4.f; }
+        // HEAP_BUILD / HEAPIFY_START: highlight the whole active heap region (spec 4.3)
+        if (s.cur->hasEvent && !sorted &&
+            (s.cur->ev.type == EventType::HEAP_BUILD || s.cur->ev.type == EventType::HEAPIFY_START)) {
+            edge = Theme::Gold();
+            ew = maxOf(ew, 2.5f);
+        }
         if (i == s.selectedId) { edge = sf::Color(200, 150, 255); ew = 4.f; }
         for (int h : s.hintIds) if (h == i) { edge = Theme::Gold(); ew = 3.f + 3.f * s.pulse; }
         if (i == s.hoverId) ew += 1.f;

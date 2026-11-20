@@ -34,7 +34,8 @@ ValidationResult checkStructure(const BinaryTree& t) {
     if (root->parent) r.fail("root has a parent pointer");
     // ids are in [0, nextId); a seen[] array detects cycles / shared nodes
     int cap = t.nextId();
-    List<char> seen(cap > 0 ? cap : 1, 0);
+    List<char> seen;
+    seen.assign(cap > 0 ? cap : 1, 0);
     List<const TreeNode*> st{root};
     int visited = 0;
     while (!st.empty()) {
@@ -44,7 +45,8 @@ ValidationResult checkStructure(const BinaryTree& t) {
         if (seen[n->id]) { r.fail("node #" + std::to_string(n->id) + " reached twice (cycle or shared node)"); return r; }
         seen[n->id] = 1;
         ++visited;
-        for (const TreeNode* c : {n->left, n->right}) {
+        const TreeNode* kids[2] = {n->left, n->right};
+        for (const TreeNode* c : kids) {
             if (!c) continue;
             if (c->parent != n)
                 r.fail("parent pointer of #" + std::to_string(c->id) + " does not point to #" + std::to_string(n->id));

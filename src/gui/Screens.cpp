@@ -4,6 +4,8 @@
 #include <cmath>
 #include "../game/LevelTypes.h"
 #include "App.h"
+#include "Dungeon.h"
+#include "UiKit.h"
 #include "Theme.h"
 #include "Cartoon.h"
 
@@ -20,24 +22,11 @@ std::string actIcon(int act) {
     }
 }
 
-// a little padlock drawn from shapes
-void drawLock(sf::RenderTarget& t, sf::Vector2f c, sf::Color col) {
-    sf::CircleShape shackle(6.f, 20);
-    shackle.setOrigin(6.f, 6.f);
-    shackle.setPosition(c.x, c.y - 4.f);
-    shackle.setFillColor(sf::Color::Transparent);
-    shackle.setOutlineThickness(2.f);
-    shackle.setOutlineColor(col);
-    t.draw(shackle);
-    drawRoundRect(t, sf::FloatRect(c.x - 8.f, c.y - 2.f, 16.f, 12.f), 2.f, col, sf::Color::Transparent);
-    drawRoundRect(t, sf::FloatRect(c.x - 1.f, c.y + 2.f, 2.f, 4.f), 1.f, sf::Color(20, 20, 26), sf::Color::Transparent);
-}
-
 void drawStarRow(sf::RenderTarget& t, float x, float y, int n, float size) {
     for (int i = 0; i < 3; ++i) {
         sf::Vector2f c(x + size + i * size * 2.3f, y + size);
         drawStar(t, c, size + 2.5f, Theme::Ink());
-        drawStar(t, c, size, i < n ? Theme::Gold() : sf::Color(70, 72, 110));
+        drawStar(t, c, size, i < n ? Theme::Gold() : sf::Color(104, 84, 78));
     }
 }
 
@@ -49,7 +38,7 @@ class MenuScreen : public Screen {
 public:
     explicit MenuScreen(App& a) : Screen(a) {}
     void layout() {
-        buttons = {Button{{}, "Campaign", "campaign"}, Button{{}, "Endless", "endless"}};
+        buttons = {Button{{}, "Endless", "endless"}};
         if (app.save.hasEndless) buttons.push_back(Button{{}, "Continue Endless", "resume"});
         buttons.push_back(Button{{}, "Sandbox", "sandbox"});
         buttons.push_back(Button{{}, "Leaderboard", "leaderboard"});
@@ -58,15 +47,21 @@ public:
         float cx = app.size().x / 2.f, y = 380;
         for (auto& b : buttons) { b.rect = sf::FloatRect(cx - 150, y, 300, 44); y += 54; }
     }
+    // the big round Play button (starts the campaign) stands beside the menu board, above a gem on an altar
+    sf::Vector2f playCentre() const { return sf::Vector2f(app.size().x / 2.f + 410.f, 462.f); }
+    bool overPlay() const {
+        sf::Vector2f c = playCentre(), d(app.mouse.x - c.x, app.mouse.y - c.y);
+        return d.x * d.x + d.y * d.y <= 50.f * 50.f;
+    }
     void handle(const sf::Event& e) override {
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::Escape) { app.quit(); return; }
         if (e.type != sf::Event::MouseButtonPressed || e.mouseButton.button != sf::Mouse::Left) return;
         layout();
+        if (overPlay()) { app.switchTo(app.makeMap()); return; }
         for (auto& b : buttons) {
             if (!b.contains(app.mouse)) continue;
             const LevelDef* en = app.levels.endless();
-            if (b.id == "campaign") app.switchTo(app.makeMap());
-            else if (b.id == "endless" && en) { app.save.hasEndless = false; app.switchTo(app.makeLevel(en->id)); }
+            if (b.id == "endless" && en) { app.save.hasEndless = false; app.switchTo(app.makeLevel(en->id)); }
             else if (b.id == "resume" && en) app.switchTo(app.makeLevel(en->id, true));
             else if (b.id == "sandbox") app.switchTo(app.makeSandbox());
             else if (b.id == "leaderboard") app.switchTo(app.makeLeaderboard());
@@ -76,6 +71,7 @@ public:
         }
     }
     void update(double dt) override { t += dt; }
+    bool allowsCheatTyping() const override { return true; }
     void draw(sf::RenderWindow& w) override {
         layout();
         float cx = app.size().x / 2.f;
@@ -129,6 +125,8 @@ public:
         hub.setOutlineThickness(3);
         hub.setOutlineColor(Theme::Ink());
         w.draw(hub);
+        // wooden sign board so the title stays readable over the busy dungeon behind it
+        drawPanel(w, sf::FloatRect(cx - 360.f, 176.f, 720.f, 148.f), sf::Color(48, 26, 24, 228), Theme::Ink());
         drawInkText(w, app.fonts.bold, "VAULT HEIST", cx, 192, 56, Theme::Gold(), 5.f, true);
         drawInkText(w, app.fonts.bold, "The Living Vault - learn trees and heaps by breaking into them", cx, 268, 17, Theme::Text(), 2.5f, true);
         drawInkText(w, app.fonts.regular, "Stars collected: " + std::to_string(app.save.totalStars()) + " / " +
@@ -143,6 +141,8 @@ public:
             drawPanel(w, sf::FloatRect(cx - 175.f, top, 350.f, bottom - top), Theme::Panel(), Theme::Ink());
         }
         for (auto& b : buttons) b.draw(w, app.fonts, app.mouse);
+        Ui::gemAltar(w, sf::Vector2f(cx + 410.f, 724.f), 1.15f, t);
+        Ui::roundButton(w, app.fonts.bold, playCentre(), 50.f, UiIcon::Play, "PLAY", overPlay(), t);
     }
 };
 
@@ -158,6 +158,7 @@ class MapScreen : public Screen {
 
 public:
     explicit MapScreen(App& a) : Screen(a) {}
+    bool allowsCheatTyping() const override { return true; }
     bool showBank() const override { return false; }    // the level cards cover the skyline
     void layout() {
         cards.clear();
@@ -268,23 +269,50 @@ public:
         for (auto& c : cards) {
             bool hot = c.open && c.r.contains(app.mouse) && !briefing;
             int st = app.save.stars(c.d->id);
-            drawPanel(w, c.r, c.open ? (hot ? sf::Color(64, 70, 140) : Theme::Panel()) : sf::Color(30, 31, 62),
-                      hot ? Theme::Gold() : Theme::PanelEdge());
-            // accent strip: gold = cleared, blue = open, grey = locked
-            sf::Color accent = !c.open ? sf::Color(70, 70, 78) : st > 0 ? Theme::Gold() : Theme::Visit();
-            drawRoundRect(w, sf::FloatRect(c.r.left + 3, c.r.top + 8, 4, c.r.height - 16), 2.f, accent, sf::Color::Transparent);
-            std::string head = c.d->id + "  " + c.d->title;
+            // each card shows this level's own dungeon wall; locked cards go dull grey with a padlock
+            sf::FloatRect in(c.r.left + 3.f, c.r.top + 3.f, c.r.width - 6.f, c.r.height - 6.f);
+            drawRoundRect(w, sf::FloatRect(c.r.left + 4.f, c.r.top + 5.f, c.r.width, c.r.height), 10.f, sf::Color(0, 0, 0, 130), sf::Color::Transparent);
+            Dungeon::stoneWall(w, in, Dungeon::seedFromId(c.d->id), Dungeon::styleForLevel(c.d->act, c.d->id));
+            {   // darker on the left where the text sits, lighter on the right so the scene shows through
+                sf::Color l(18, 8, 8, c.open ? 200 : 235), rr(18, 8, 8, c.open ? 70 : 215);
+                sf::Vertex v[6] = {sf::Vertex(sf::Vector2f(in.left, in.top), l), sf::Vertex(sf::Vector2f(in.left + in.width, in.top), rr),
+                                   sf::Vertex(sf::Vector2f(in.left, in.top + in.height), l),
+                                   sf::Vertex(sf::Vector2f(in.left + in.width, in.top), rr),
+                                   sf::Vertex(sf::Vector2f(in.left + in.width, in.top + in.height), rr),
+                                   sf::Vertex(sf::Vector2f(in.left, in.top + in.height), l)};
+                w.draw(v, 6, sf::Triangles);
+            }
+            if (!c.open) {                                       // desaturate the scene
+                sf::RectangleShape grey(sf::Vector2f(in.width, in.height));
+                grey.setPosition(in.left, in.top);
+                grey.setFillColor(sf::Color(70, 70, 78, 150));
+                w.draw(grey);
+            }
+            drawRoundRect(w, c.r, 10.f, sf::Color::Transparent, hot ? Theme::Gold() : Theme::PanelEdge(), hot ? 4.f : 3.f);
+            // number badge (green when playable, grey when locked) like a level medal
+            {
+                sf::Vector2f bc(c.r.left + 26.f, c.r.top + 27.f);
+                sf::CircleShape medal(17.f, 28);
+                medal.setOrigin(17.f, 17.f);
+                medal.setPosition(bc);
+                medal.setFillColor(c.open ? sf::Color(78, 168, 84) : sf::Color(96, 96, 106));
+                medal.setOutlineThickness(3.f);
+                medal.setOutlineColor(c.open ? sf::Color(240, 246, 228) : sf::Color(170, 170, 178));
+                w.draw(medal);
+                drawText(w, f.bold, c.d->id, bc.x, bc.y - 9.f, c.d->id.size() > 3 ? 11 : 13, Theme::Text(), true);
+            }
+            std::string head = c.d->title;
             unsigned hs = 15;                                   // shrink long titles so they never touch the edge
-            while (hs > 11 && textWidth(f.bold, head, hs) > c.r.width - 30.f) --hs;
-            drawText(w, f.bold, head, c.r.left + 14, c.r.top + 8 + (15 - hs) * 0.5f, hs, c.open ? Theme::Text() : Theme::Dim());
-            drawWrapped(w, f.regular, c.d->concept_, c.r.left + 14, c.r.top + 32, 12, Theme::Dim(), c.r.width - 26, 2);
+            while (hs > 11 && textWidth(f.bold, head, hs) > c.r.width - 66.f - (c.open ? 0.f : 64.f)) --hs;
+            drawInkText(w, f.bold, head, c.r.left + 52.f, c.r.top + 10.f + (15 - hs) * 0.5f, hs, c.open ? Theme::Text() : Theme::Dim(), 2.f);
+            drawWrapped(w, f.regular, c.d->concept_, c.r.left + 14, c.r.top + 40, 12, Theme::Dim(), c.r.width - 110, 2);
+            drawStarRow(w, c.r.left + 14, c.r.top + 80, st, 9.f);
             if (c.open) {
-                drawStarRow(w, c.r.left + 14, c.r.top + 74, st, 9.f);
                 if (app.save.best(c.d->id) > 0)
-                    drawText(w, f.regular, "best " + std::to_string(app.save.best(c.d->id)), c.r.left + c.r.width - 90, c.r.top + 80, 13, Theme::Dim());
+                    drawText(w, f.regular, "best " + std::to_string(app.save.best(c.d->id)), c.r.left + c.r.width - 90, c.r.top + 84, 13, Theme::Dim());
             } else {
-                drawLock(w, sf::Vector2f(c.r.left + 24, c.r.top + 84), Theme::Dim());
-                drawText(w, f.regular, "Locked - win the previous level first", c.r.left + 40, c.r.top + 80, 12, Theme::Dim());
+                Ui::padlock(w, sf::Vector2f(c.r.left + c.r.width - 44.f, c.r.top + 44.f), 1.15f, 0.f, true);
+                drawText(w, f.bold, "LOCKED", c.r.left + c.r.width - 44.f, c.r.top + 82.f, 12, Theme::Dim(), true);
             }
         }
         if (briefing) {
@@ -326,6 +354,7 @@ class ResultScreen : public Screen {
     int rank = 0;
     double t = 0;              // seconds on this screen (drives the star and score animations)
     bool finale = false;       // true when this result completed the campaign for the first time
+    DungeonBackground chamber_;  // the result chamber (treasure chamber on a win, trap chamber when caught)
 
 public:
     ResultScreen(App& a, Box<Level> l) : Screen(a), level(mv(l)) {
@@ -355,13 +384,25 @@ public:
             if (level->status == LevelStatus::Won && nx) buttons.push_back(Button{{}, "Next level", "next"});
             buttons.push_back(Button{{}, "Campaign map", "map"});
         }
-        float total = 0;
-        for (auto& b : buttons) total += maxOf(175.f, textWidth(app.fonts.bold, b.label, 18) * 1.12f + 34.f) + 15.f;
-        float x = app.size().x / 2 - total / 2;
-        for (auto& b : buttons) {
-            float bw = maxOf(175.f, textWidth(app.fonts.bold, b.label, 18) * 1.12f + 34.f);
-            b.rect = sf::FloatRect(x, app.size().y - 140, bw, 46);
-            x += bw + 15.f;
+        if (level->isEndless()) {
+            float total = 0;
+            for (auto& b : buttons) total += maxOf(175.f, textWidth(app.fonts.bold, b.label, 18) * 1.12f + 34.f) + 15.f;
+            float x = app.size().x / 2 - total / 2;
+            for (auto& b : buttons) {
+                float bw = maxOf(175.f, textWidth(app.fonts.bold, b.label, 18) * 1.12f + 34.f);
+                b.rect = sf::FloatRect(x, app.size().y - 140, bw, 46);
+                x += bw + 15.f;
+            }
+        } else {   // campaign: big round icon buttons (each also has a text label underneath)
+            bool wonNow = level->status == LevelStatus::Won;
+            float gap = 130.f, by = app.size().y - 100.f;
+            float x = app.size().x / 2 - gap * (buttons.size() - 1) / 2;
+            for (auto& b : buttons) {
+                bool primary = b.id == "next" || b.id == "finale" || (!wonNow && b.id == "retry");
+                float r = primary ? 46.f : 35.f;
+                b.rect = sf::FloatRect(x - r, by - r, 2 * r, 2 * r);
+                x += gap;
+            }
         }
         buttons[0].highlight = true;
     }
@@ -437,6 +478,7 @@ public:
             return;
         }
     }
+    float backdropDim() const override { return level->isEndless() ? 0.40f : 0.f; }
     void draw(sf::RenderWindow& w) override {
         layout();
         const Fonts& f = app.fonts;
@@ -444,19 +486,18 @@ public:
         bool won = level->status == LevelStatus::Won;
         bool finalVault = won && level->def.id == "4.5";
         std::string title = level->isEndless() ? "THE VAULT COLLAPSED" : won ? (finalVault ? "FINAL VAULT UNLOCKED" : "HEIST SUCCESSFUL") : "CAUGHT!";
-        if (!won && !level->isEndless()) {           // caught: flashing police lights either side of the title
-            bool redOn = std::sin(t * 10.0) > 0;
-            for (int side = -1; side <= 1; side += 2) {
-                sf::CircleShape light(16.f, 24);
-                light.setOrigin(16.f, 16.f);
-                light.setPosition(cx + side * 240.f, y + 24.f);
-                light.setFillColor((side < 0) == redOn ? sf::Color(255, 60, 60) : sf::Color(60, 120, 255));
-                light.setOutlineThickness(3.f);
-                light.setOutlineColor(Theme::Ink());
-                w.draw(light);
-            }
+        if (!level->isEndless())
+            chamber_.draw(w, sf::FloatRect(0.f, 0.f, app.size().x, app.size().y),
+                          won ? (finalVault ? DungeonStyle::Vault : DungeonStyle::Treasure) : DungeonStyle::Trap,
+                          Dungeon::seedFromId(level->def.id), t);
+        if (level->isEndless()) {
+            drawInkText(w, f.bold, title, cx, y, 42, Theme::Gold(), 4.f, true);
+        } else if (won) {
+            Ui::burstTitle(w, f.bold, sf::Vector2f(cx, y + 34.f), title, 40, sf::Color(100, 220, 86), Theme::Gold(), t, t);
+        } else {
+            Ui::burstTitle(w, f.bold, sf::Vector2f(cx, y + 36.f), title, 40, sf::Color(255, 96, 80), sf::Color(255, 160, 64), t, t);
+            Ui::badge(w, sf::Vector2f(cx, y - 14.f), 26.f, UiIcon::Siren, t);
         }
-        drawInkText(w, f.bold, title, cx, y, 42, won || level->isEndless() ? Theme::Gold() : Theme::Error(), 4.f, true);
         y += 64;
         if (!level->isEndless()) {
             drawBigStars(w, cx, y + 44, level->stars());
@@ -497,7 +538,8 @@ public:
         y += 10;
         if (!level->winText.empty() || !level->message.empty()) {
             std::string txt = won ? level->winText : level->message;
-            drawWrapped(w, f.regular, txt, cx - 380, y, 17, won ? Theme::Text() : Theme::Error(), 760);
+            drawPanel(w, sf::FloatRect(cx - 390.f, y - 8.f, 780.f, 58.f), sf::Color(40, 22, 22, 228), Theme::Ink());
+            drawWrapped(w, f.regular, txt, cx - 372, y + 2.f, 17, won ? Theme::Text() : Theme::Error(), 744);
         }
         if (finalVault && level->heap()) {
             std::string arr;
@@ -505,7 +547,18 @@ public:
             drawText(w, f.bold, "Sorted treasure: " + arr, cx, app.size().y - 230, 20, Theme::Balanced(), true);
             drawText(w, f.bold, "\xE2\x98\x85 Achievement: Final Vault Unlocked \xE2\x98\x85", cx, app.size().y - 195, 20, Theme::Gold(), true);
         }
-        for (auto& b : buttons) b.draw(w, f, app.mouse);
+        if (!level->isEndless()) {          // the thief, and either the loot or an angry guard, flank the result panel
+            float gy = app.size().y - 62.f;                            // feet on the floor slab
+            Cartoon::robber(w, sf::Vector2f(cx - 450.f, gy), 2.3f, t, false, 1);
+            if (!won) Cartoon::guard(w, f.bold, sf::Vector2f(cx + 450.f, gy - 120.f), 56.f, 1.f, t);
+        }
+        for (auto& b : buttons) {
+            if (level->isEndless()) { b.draw(w, f, app.mouse); continue; }
+            int icon = b.id == "retry" ? UiIcon::Retry : b.id == "next" ? UiIcon::Play : b.id == "finale" ? UiIcon::Star : UiIcon::Exit;
+            std::string label = b.id == "retry" ? "Retry" : b.id == "next" ? "Next level" : b.id == "finale" ? "Finale" : "Map";
+            sf::Vector2f c(b.rect.left + b.rect.width / 2.f, b.rect.top + b.rect.height / 2.f);
+            Ui::roundButton(w, f.bold, c, b.rect.width / 2.f, icon, label, b.contains(app.mouse), t);
+        }
     }
 };
 
@@ -520,6 +573,7 @@ public:
             (e.type == sf::Event::MouseButtonPressed && back.contains(app.mouse)))
             app.switchTo(app.makeMenu());
     }
+    float backdropDim() const override { return 0.55f; }
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         float cx = app.size().x / 2, y = 60;
@@ -579,6 +633,7 @@ public:
         if (e.type == sf::Event::MouseMoved && speed.dragging) { speed.drag(app.mouse); app.save.speed = 0.25 + 2.75 * speed.value; }
         if (e.type == sf::Event::MouseButtonReleased) speed.release();
     }
+    float backdropDim() const override { return 0.55f; }
     void draw(sf::RenderWindow& w) override {
         layout();
         const Fonts& f = app.fonts;

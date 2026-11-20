@@ -7,6 +7,7 @@
 #include "../game/SaveManager.h"
 #include "../game/ScoreSystem.h"
 #include "AnimationController.h"
+#include "Dungeon.h"
 #include "LayoutEngine.h"
 #include "Renderer.h"
 #include "Widgets.h"
@@ -28,6 +29,10 @@ public:
     virtual void draw(sf::RenderWindow& w) = 0;
     // whether the bank in the backdrop skyline should be visible behind this screen
     virtual bool showBank() const { return true; }
+    // 0..1: how much the dungeon backdrop is darkened behind this page (gameplay pages dim it so small text stays readable)
+    virtual float backdropDim() const { return 0.f; }
+    // true on pages where typing a cheat code is accepted (menu and campaign map only, so letters never trigger gameplay keys)
+    virtual bool allowsCheatTyping() const { return false; }
 
 protected:
     App& app;
@@ -70,6 +75,7 @@ public:
     Leaderboard leaderboard{"leaderboard.txt"};
     LayoutEngine layout;
     Renderer renderer{fonts, layout};
+    DungeonCutaway cutaway;        // animated dungeon cross-section behind every full-screen page
     bool debugValidate = true;
     std::string loadError;
     sf::Vector2f mouse;            // UI coordinates
@@ -80,6 +86,9 @@ public:
     sf::Vector2f size() const { return sf::Vector2f((float)window.getSize().x, (float)window.getSize().y); }
     void useUiView() { window.setView(uiView_); }
     double time() const { return time_; }
+    void frame(double dt);                       // one update + draw + display (run() and the GUI test driver use it)
+    void onTextEntered(sf::Uint32 unicode);      // cheat-code typing
+    bool cheatOpenAll() const { return cheatOpenAll_; }
 
     // screen factories (defined in Screens.cpp / LevelScreen.cpp / SandboxScreen.cpp)
     Box<Screen> makeMenu();
@@ -96,6 +105,9 @@ public:
 private:
     Box<Screen> screen_, next_;
     bool quit_ = false;
+    std::string cheatBuf_;                       // last typed letters (cheat codes)
+    bool cheatOpenAll_ = false;                  // OPENALL: every level unlocked this session
+    double cheatToast_ = 0;                      // seconds left on the activation banner
     sf::View uiView_;
     double fade_ = 0;
     double time_ = 0;              // seconds since start (drives the backdrop animation)              // seconds since the current screen appeared (fade-in)

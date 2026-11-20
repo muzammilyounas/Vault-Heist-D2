@@ -8,6 +8,7 @@
 #include "App.h"
 #include "Theme.h"
 #include "Cartoon.h"
+#include "Dungeon.h"
 
 namespace {
 
@@ -15,6 +16,7 @@ struct Kind { static constexpr int Binary = 0, BST = 1, AVL = 2, Heap = 3; };   
 const char* kindName(int k) { return k == Kind::Binary ? "Binary" : k == Kind::BST ? "BST" : k == Kind::AVL ? "AVL" : "MaxHeap"; }
 
 class SandboxScreen : public Screen, public DecorSource {
+    DungeonBackground dungeon_;     // cached dungeon scenery behind the tree / heap
     int kind = Kind::BST;
     BinaryTree bt;
     BST bst;
@@ -419,12 +421,15 @@ public:
         buildButtons();
     }
 
+    float backdropDim() const override { return 0.62f; }
+
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         drawInkText(w, f.bold, "SANDBOX", 14, 10, 21, Theme::Gold(), 3.f);
         drawText(w, f.regular, status, 140, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
         sf::FloatRect cr = canvasRect();
-        drawPanel(w, cr, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
+        drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
+        dungeon_.draw(w, cr, DungeonStyle::Ordinary, 7u, app.time());
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame(), prevF, curF;
         Scene sc;
@@ -450,7 +455,7 @@ public:
         cellRects.clear();
         if (isHeap) {
             sf::FloatRect ar(cr.left, cr.top + cr.height + 6, cr.width, 112);
-            drawPanel(w, ar, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
+            drawPanel(w, ar, Theme::PanelDeep(), Theme::PanelEdge());
             cellRects = app.renderer.drawHeapArray(w, sc, ar);
         }
         if (hoverId >= 0) app.renderer.drawTooltip(w, sc.cur->snap, hoverId, app.mouse, isHeap);

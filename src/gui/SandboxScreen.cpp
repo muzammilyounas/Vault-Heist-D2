@@ -429,7 +429,7 @@ public:
         drawText(w, f.regular, status, 140, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
         sf::FloatRect cr = canvasRect();
         drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
-        dungeon_.draw(w, cr, DungeonStyle::Ordinary, 7u, app.time());
+        dungeon_.draw(w, cr, DungeonStyle::Ordinary, 7u, app.time(), app.save.torch());
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame(), prevF, curF;
         Scene sc;

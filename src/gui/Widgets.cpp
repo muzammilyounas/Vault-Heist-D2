@@ -163,7 +163,7 @@ void Button::draw(sf::RenderTarget& t, const Fonts& f, sf::Vector2f mouse) const
     drawRoundRect(t, sf::FloatRect(r.left + rad * 0.6f, r.top + 4.f, r.width - rad * 1.2f, r.height * 0.22f), r.height * 0.11f,
                   sf::Color(255, 255, 255, enabled ? 60 : 15), sf::Color::Transparent);   // shine
     std::string s = key.empty() ? label : label + " [" + key + "]";
-    unsigned size = rect.height >= 40 ? 18 : 15;
+    unsigned size = rect.height >= 40 ? 18 : (rect.height < 30 ? 13 : 15);     // compact toolbar buttons use smaller labels
     float ty = r.top + (r.height - size) / 2.f - 2.f;
     sf::Color tc = !enabled ? Theme::Dim() : (hot && !highlight) ? ink : Theme::Text();
     drawText(t, f.bold, s, r.left + r.width / 2.f, ty, size, tc, true);

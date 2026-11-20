@@ -24,7 +24,8 @@ struct Dungeon {
     // --- reusable scenery components (draw into any render target) -----------------------------
     static void stoneWall(sf::RenderTarget& t, sf::FloatRect r, unsigned seed, int style);
     static void woodenBeam(sf::RenderTarget& t, sf::FloatRect r, bool vertical, unsigned seed);
-    static void torch(sf::RenderTarget& t, sf::Vector2f p, float s, double time, float phase);   // animated
+    // animated; tint = shop flame colour: 0 classic orange, 1 blue, 2 emerald, 3 violet, 4 rose
+    static void torch(sf::RenderTarget& t, sf::Vector2f p, float s, double time, float phase, int tint = 0);
     static void vines(sf::RenderTarget& t, sf::Vector2f top, float length, unsigned seed);
     static void cobweb(sf::RenderTarget& t, sf::Vector2f corner, float dx, float dy);
     static void treasureChest(sf::RenderTarget& t, sf::Vector2f base, float s);
@@ -43,7 +44,7 @@ struct Dungeon {
 // Rebuilds its cached texture only when the size, style or seed change.
 class DungeonBackground {
 public:
-    void draw(sf::RenderTarget& t, sf::FloatRect r, int style, unsigned seed, double time);
+    void draw(sf::RenderTarget& t, sf::FloatRect r, int style, unsigned seed, double time, int torchTint = 0);
 
 private:
     void build(int w, int h, int style, unsigned seed);
@@ -63,7 +64,8 @@ struct DungeonRoom {
 // cached in a texture; torches, portals, lasers, cameras, a guard and the thief animate on top.
 class DungeonCutaway {
 public:
-    void draw(sf::RenderTarget& t, sf::Vector2f size, double time);
+    // outfit / torchTint are the player's equipped shop styles (0 = classic)
+    void draw(sf::RenderTarget& t, sf::Vector2f size, double time, int outfit = 0, int torchTint = 0);
 
 private:
     static int layout(float w, float h, DungeonRoom* out);   // returns the room count (at most 12)

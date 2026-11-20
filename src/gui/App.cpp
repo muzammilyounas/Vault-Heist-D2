@@ -34,7 +34,7 @@ App::App() {
 }
 
 bool App::unlocked(const std::string& id) const {
-    if (cheatOpenAll_) return true;
+    if (cheatOpenAll_ || save.owns(ShopItem::MasterKey)) return true;    // session cheat, or the Master Key bought in the shop
     const auto& c = levels.campaign();
     for (size_t i = 0; i < c.size(); ++i) {
         if (c[i].id != id) continue;
@@ -103,7 +103,7 @@ void App::frame(double dt) {
     time_ += dt;
     window.clear(Theme::Background());
     window.setView(uiView_);
-    cutaway.draw(window, size(), time_);
+    cutaway.draw(window, size(), time_, save.outfit(), save.torch());
     if (screen_->backdropDim() > 0.f) {
         sf::RectangleShape dim(size());
         dim.setFillColor(sf::Color(10, 4, 4, (sf::Uint8)(255.f * screen_->backdropDim())));

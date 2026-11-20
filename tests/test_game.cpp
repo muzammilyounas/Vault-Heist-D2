@@ -8,6 +8,7 @@
 #include "../src/model/Serializer.h"
 #include "../src/model/Validator.h"
 #include <cstdio>
+#include <fstream>
 
 #ifndef VH_LEVEL_DIR
 #define VH_LEVEL_DIR "levels"
@@ -224,6 +225,74 @@ TEST("Save/Load", "corrupt saved endless tree is rejected by the validator", t10
     CHECK_THROWS(createEndlessFromSave(*mgrOf(vt_ctx).endless(), bad));
 }
 
+TEST("Shop", "prices, currencies, equip rules, and save/load keep stars untouched", t27) {
+    const char* path = "test_shop.tmp";
+    SaveManager s(path);
+    CHECK_EQ(SaveManager::price(ShopItem::MasterKey), 15);
+    CHECK_EQ(SaveManager::price(ShopItem::Outfit), 5);
+    CHECK_EQ(SaveManager::price(ShopItem::Torch), 10);
+    CHECK(SaveManager::paysInStars(ShopItem::MasterKey) && !SaveManager::paysInStars(ShopItem::Outfit));
+    CHECK(!s.canBuy(ShopItem::Outfit));                       // no stars yet -> no gems
+    CHECK(!s.buy(ShopItem::Outfit));
+    // 7 levels x 3 stars = 21 stars = 21 gems
+    const char* ids[7] = {"1.1", "1.2", "1.3", "1.4", "1.5", "2.1", "2.2"};
+    for (int i = 0; i < 7; ++i) s.record(ids[i], 3, 800);
+    CHECK_EQ(s.totalStars(), 21);
+    CHECK_EQ(s.gems(), 21);
+    CHECK_EQ(s.starsAvailable(), 21);
+    CHECK(s.buy(ShopItem::MasterKey));                        // 15 stars
+    CHECK(!s.buy(ShopItem::MasterKey));                       // no double buy
+    CHECK_EQ(s.starsAvailable(), 6);
+    CHECK_EQ(s.gems(), 21);                                   // paying stars does not cost gems
+    CHECK_EQ(s.totalStars(), 21);                             // ... and never touches the earned stars
+    CHECK_EQ(s.stars("1.1"), 3);
+    CHECK(s.buy(ShopItem::Outfit));                           // 5 gems
+    CHECK_EQ(s.gems(), 16);
+    CHECK_EQ(s.starsAvailable(), 6);                          // paying gems does not cost stars
+    CHECK(s.buy(ShopItem::Torch));                            // 10 gems
+    CHECK_EQ(s.gems(), 6);
+    CHECK(!s.canBuy(ShopItem::Torch));
+    s.equipOutfit(2);
+    s.equipTorch(4);
+    s.equipOutfit(99);                                        // out of range: ignored
+    CHECK_EQ(s.outfit(), 2);
+    CHECK_EQ(s.torch(), 4);
+    CHECK(s.save());
+    SaveManager t(path);
+    CHECK(t.load());
+    CHECK(t.owns(ShopItem::MasterKey) && t.owns(ShopItem::Outfit) && t.owns(ShopItem::Torch));
+    CHECK_EQ(t.outfit(), 2);
+    CHECK_EQ(t.torch(), 4);
+    CHECK_EQ(t.starsAvailable(), 6);
+    CHECK_EQ(t.gems(), 6);
+    CHECK_EQ(t.totalStars(), 21);
+    // equipping before owning does nothing
+    SaveManager fresh("does_not_exist.sav");
+    fresh.equipOutfit(1);
+    fresh.equipTorch(1);
+    CHECK_EQ(fresh.outfit(), 0);
+    CHECK_EQ(fresh.torch(), 0);
+    // an old save without a shop line loads with defaults; a corrupt shop line falls back to classic looks
+    {
+        std::ofstream old(path);
+        old << "VAULTHEIST_SAVE 1\nlevel 1.1 3 900\nsetting speed 1\n";
+    }
+    SaveManager o(path);
+    CHECK(o.load());
+    CHECK(!o.owns(ShopItem::MasterKey) && !o.owns(ShopItem::Outfit) && !o.owns(ShopItem::Torch));
+    CHECK_EQ(o.gems(), 3);
+    {
+        std::ofstream bad(path);
+        bad << "VAULTHEIST_SAVE 1\nlevel 1.1 3 900\nshop 0 0 2 77 -4\n";      // outfits owned, but styles out of range
+    }
+    SaveManager b(path);
+    CHECK(b.load());
+    CHECK(b.owns(ShopItem::Outfit) && !b.owns(ShopItem::Torch));
+    CHECK_EQ(b.outfit(), 0);
+    CHECK_EQ(b.torch(), 0);
+    std::remove(path);
+}
+
 TEST("Leaderboard", "keeps top 10 sorted by score", t11) {
     Leaderboard lb("lb_test.tmp");
     for (int i = 0; i < 15; ++i) lb.add({"p" + std::to_string(i), (i * 37) % 100, (double)i});
@@ -387,6 +456,7 @@ void registerGameTests(vt::Runner& r) {
     r.add("Levels", "endless mode: survives while repaired, collapses when ignored", t08);
     r.add("Save/Load", "progress, settings, endless tree and sandbox round trip", t09);
     r.add("Save/Load", "corrupt saved endless tree is rejected by the validator", t10);
+    r.add("Shop", "prices, currencies, equip rules, and save/load keep stars untouched", t27);
     r.add("Leaderboard", "keeps top 10 sorted by score", t11);
     r.add("Scoring", "capacity, stars and score formula", t12);
     r.add("JSON", "parser handles nesting, escapes, comments and errors", t13);

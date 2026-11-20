@@ -98,6 +98,7 @@ public:
     Box<Screen> makeSandbox();
     Box<Screen> makeLeaderboard();
     Box<Screen> makeSettings();
+    Box<Screen> makeShop();
     Box<Screen> makeFinale();
     bool campaignComplete() const;     // every campaign level won at least once
     bool unlocked(const std::string& id) const;

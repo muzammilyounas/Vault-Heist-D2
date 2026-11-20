@@ -196,12 +196,21 @@ void Dungeon::woodenBeam(sf::RenderTarget& t, sf::FloatRect r, bool vertical, un
     }
 }
 
-void Dungeon::torch(sf::RenderTarget& t, sf::Vector2f p, float s, double time, float phase) {
+void Dungeon::torch(sf::RenderTarget& t, sf::Vector2f p, float s, double time, float phase, int tint) {
     sf::Color ink = Theme::Ink();
+    // flame colours per shop style: outer flame, bright core, and the light glow (r, g, b)
+    sf::Color outer(255, 112, 28), core(255, 216, 84), glow(255, 140, 40);
+    switch (tint) {
+        case 1: outer = sf::Color(40, 140, 255); core = sf::Color(176, 228, 255); glow = sf::Color(60, 150, 255); break;
+        case 2: outer = sf::Color(36, 200, 98); core = sf::Color(196, 255, 208); glow = sf::Color(60, 220, 120); break;
+        case 3: outer = sf::Color(168, 78, 255); core = sf::Color(232, 196, 255); glow = sf::Color(176, 100, 255); break;
+        case 4: outer = sf::Color(255, 60, 140); core = sf::Color(255, 206, 226); glow = sf::Color(255, 80, 160); break;
+        default: break;
+    }
     float fl = 0.86f + 0.14f * (float)std::sin(time * 9.0 + phase) + 0.07f * (float)std::sin(time * 23.0 + phase * 2.f);
-    circle(t, sf::Vector2f(p.x, p.y - 14.f * s), 96.f * s * fl, C(255, 140, 40, 9), sf::Color::Transparent, 0, 32);
-    circle(t, sf::Vector2f(p.x, p.y - 14.f * s), 62.f * s * fl, C(255, 160, 50, 14), sf::Color::Transparent, 0, 32);
-    circle(t, sf::Vector2f(p.x, p.y - 14.f * s), 34.f * s * fl, C(255, 190, 80, 20), sf::Color::Transparent, 0, 24);
+    circle(t, sf::Vector2f(p.x, p.y - 14.f * s), 96.f * s * fl, C(glow.r, glow.g, glow.b, 9), sf::Color::Transparent, 0, 32);
+    circle(t, sf::Vector2f(p.x, p.y - 14.f * s), 62.f * s * fl, C(glow.r, glow.g, glow.b, 14), sf::Color::Transparent, 0, 32);
+    circle(t, sf::Vector2f(p.x, p.y - 14.f * s), 34.f * s * fl, C(glow.r, glow.g, glow.b, 20), sf::Color::Transparent, 0, 24);
     rect(t, p.x - 3.f * s, p.y - 4.f * s, 6.f * s, 24.f * s, C(112, 74, 44), ink, 2.f);                  // wooden handle
     rect(t, p.x - 9.f * s, p.y - 9.f * s, 18.f * s, 7.f * s, C(74, 74, 92), ink, 2.f);                    // iron cup
     rect(t, p.x - 6.f * s, p.y + 14.f * s, 12.f * s, 4.f * s, C(74, 74, 92), ink, 2.f);                   // wall bracket
@@ -211,12 +220,12 @@ void Dungeon::torch(sf::RenderTarget& t, sf::Vector2f p, float s, double time, f
     flame.setPoint(2, sf::Vector2f(p.x + 1.f * s, p.y - 35.f * s * fl));
     flame.setPoint(3, sf::Vector2f(p.x + 7.f * s, p.y - 19.f * s * fl));
     flame.setPoint(4, sf::Vector2f(p.x + 8.f * s, p.y - 9.f * s));
-    flame.setFillColor(C(255, 112, 28));
+    flame.setFillColor(outer);
     flame.setOutlineThickness(2.f);
     flame.setOutlineColor(ink);
     t.draw(flame);
     tri(t, sf::Vector2f(p.x - 4.f * s, p.y - 10.f * s), sf::Vector2f(p.x + 1.f * s, p.y - 26.f * s * fl), sf::Vector2f(p.x + 5.f * s, p.y - 10.f * s),
-        C(255, 216, 84));
+        core);
 }
 
 void Dungeon::vines(sf::RenderTarget& t, sf::Vector2f top, float length, unsigned seed) {
@@ -480,7 +489,7 @@ void DungeonBackground::build(int w, int h, int style, unsigned seed) {
     tex_.display();
 }
 
-void DungeonBackground::draw(sf::RenderTarget& t, sf::FloatRect r, int style, unsigned seed, double time) {
+void DungeonBackground::draw(sf::RenderTarget& t, sf::FloatRect r, int style, unsigned seed, double time, int torchTint) {
     int w = (int)r.width, h = (int)r.height;
     if (w < 40 || h < 40) return;
     if (w != w_ || h != h_ || style != style_ || seed != seed_) {
@@ -494,11 +503,11 @@ void DungeonBackground::draw(sf::RenderTarget& t, sf::FloatRect r, int style, un
     float fw = (float)w, fh = (float)h, floorY = fh - 58.f;
     float m = minOf(110.f, fw * 0.12f);
     float ox = r.left, oy = r.top;
-    Dungeon::torch(t, sf::Vector2f(ox + 52.f + m * 0.15f, oy + fh * 0.30f), 0.95f, time, 0.f);
-    Dungeon::torch(t, sf::Vector2f(ox + fw - 52.f - m * 0.15f, oy + fh * 0.30f), 0.95f, time, 2.f);
+    Dungeon::torch(t, sf::Vector2f(ox + 52.f + m * 0.15f, oy + fh * 0.30f), 0.95f, time, 0.f, torchTint);
+    Dungeon::torch(t, sf::Vector2f(ox + fw - 52.f - m * 0.15f, oy + fh * 0.30f), 0.95f, time, 2.f, torchTint);
     if (style == DungeonStyle::Vault || style == DungeonStyle::Treasure) {
-        Dungeon::torch(t, sf::Vector2f(ox + fw * 0.30f, oy + 58.f), 0.8f, time, 1.1f);
-        Dungeon::torch(t, sf::Vector2f(ox + fw * 0.70f, oy + 58.f), 0.8f, time, 3.3f);
+        Dungeon::torch(t, sf::Vector2f(ox + fw * 0.30f, oy + 58.f), 0.8f, time, 1.1f, torchTint);
+        Dungeon::torch(t, sf::Vector2f(ox + fw * 0.70f, oy + 58.f), 0.8f, time, 3.3f, torchTint);
     }
     if (style == DungeonStyle::Portal)
         Dungeon::portal(t, sf::Vector2f(ox + fw - m * 0.6f, oy + floorY - 44.f * 1.05f), 1.05f, time);
@@ -644,7 +653,7 @@ void DungeonCutaway::build(int w, int h) {
     tex_.display();
 }
 
-void DungeonCutaway::draw(sf::RenderTarget& t, sf::Vector2f size, double time) {
+void DungeonCutaway::draw(sf::RenderTarget& t, sf::Vector2f size, double time, int outfit, int torchTint) {
     int w = (int)size.x, h = (int)size.y;
     if (w < 200 || h < 200) return;
     if (w != w_ || h != h_) {
@@ -659,9 +668,9 @@ void DungeonCutaway::draw(sf::RenderTarget& t, sf::Vector2f size, double time) {
         const DungeonRoom& r = rooms[i];
         float fy = floorOf(r), s = scaleOf(r);
         // one or two torches per chamber, warmer and more of them in the treasure chambers
-        Dungeon::torch(t, sf::Vector2f(r.x + r.w * (i % 2 ? 0.10f : 0.90f), r.y + r.h * 0.40f), 0.85f, time, i * 1.7f);
+        Dungeon::torch(t, sf::Vector2f(r.x + r.w * (i % 2 ? 0.10f : 0.90f), r.y + r.h * 0.40f), 0.85f, time, i * 1.7f, torchTint);
         if (r.style == DungeonStyle::Treasure || r.style == DungeonStyle::Vault)
-            Dungeon::torch(t, sf::Vector2f(r.x + r.w * (i % 2 ? 0.90f : 0.10f), r.y + r.h * 0.40f), 0.85f, time, i * 1.7f + 1.f);
+            Dungeon::torch(t, sf::Vector2f(r.x + r.w * (i % 2 ? 0.90f : 0.10f), r.y + r.h * 0.40f), 0.85f, time, i * 1.7f + 1.f, torchTint);
         if (r.style == DungeonStyle::Portal)
             Dungeon::portal(t, sf::Vector2f(r.x + r.w * 0.72f, fy - 44.f * s), s, time);
         if (r.style == DungeonStyle::Trap) {
@@ -686,7 +695,7 @@ void DungeonCutaway::draw(sf::RenderTarget& t, sf::Vector2f size, double time) {
     // characters: the thief sneaks through the top-left chamber, a guard patrols a middle one
     const DungeonRoom& a = rooms[0];
     float rx = a.x + a.w * (0.5f + 0.34f * (float)std::sin(time * 0.35));
-    Cartoon::robber(t, sf::Vector2f(rx, floorOf(a) - 2.f), 0.95f, time, true, std::cos(time * 0.35) >= 0.0 ? 1 : -1);
+    Cartoon::robber(t, sf::Vector2f(rx, floorOf(a) - 2.f), 0.95f, time, true, std::cos(time * 0.35) >= 0.0 ? 1 : -1, outfit);
     const DungeonRoom& g = rooms[6];
     float gx = g.x + g.w * (0.5f + 0.36f * (float)std::sin(time * 0.3 + 1.0));
     Cartoon::patrolGuard(t, gx, floorOf(g) - 2.f, 1.3f, time, std::cos(time * 0.3 + 1.0) >= 0.0 ? 1 : -1);

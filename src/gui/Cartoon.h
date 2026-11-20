@@ -24,7 +24,8 @@ struct Cartoon {
 
     // The masked robber with a striped shirt and a loot bag. `p` is where his
     // feet touch the ground; `walk` > 0 animates the legs; facing = +1 / -1.
-    static void robber(sf::RenderTarget& t, sf::Vector2f p, float scale, double time, bool walking, int facing = 1);
+    // `outfit` is a shop style: 0 classic, 1 crimson, 2 royal, 3 golden (colours only, the shape never changes).
+    static void robber(sf::RenderTarget& t, sf::Vector2f p, float scale, double time, bool walking, int facing = 1, int outfit = 0);
 
     // A night guard's head. alert 0 = asleep (Zzz), 1 = wide awake and angry.
     static void guard(sf::RenderTarget& t, const sf::Font& font, sf::Vector2f c, float radius, float alert, double time);

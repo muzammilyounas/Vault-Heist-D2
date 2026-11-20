@@ -66,10 +66,10 @@ class LevelScreen : public Screen {
 
     // ---------------------------------------------------------------- layout
     sf::FloatRect rightPanel() const { auto s = app.size(); return {s.x - 400.f, 10.f, 390.f, s.y - 20.f}; }
-    sf::FloatRect bottomPanel() const { auto s = app.size(); return {10.f, s.y - 210.f, s.x - 420.f, 200.f}; }
+    sf::FloatRect bottomPanel() const { auto s = app.size(); return {10.f, s.y - 186.f, s.x - 420.f, 176.f}; }
     sf::FloatRect canvasRect() const {
         auto s = app.size();
-        float h = s.y - 230.f - 50.f;
+        float h = s.y - 206.f - 50.f;     // the bottom panel is shorter now (single-row toolbar), so the canvas grows
         if (level->view() == ViewKind::Heap) h -= 120.f;
         if (!level->tokens().empty()) h -= 70.f;
         return {10.f, 50.f, s.x - 420.f, h};
@@ -453,7 +453,7 @@ public:
         if (!robberPlaced) { robberPos = robberGoal; robberPlaced = true; }
         float dx = robberGoal.x - robberPos.x, dy = robberGoal.y - robberPos.y;
         bool walking = dx * dx + dy * dy > 4.f;
-        Cartoon::robber(w, robberPos, r / 36.f, app.time(), walking, dx < -1.f ? -1 : 1);
+        Cartoon::robber(w, robberPos, r / 36.f, app.time(), walking, dx < -1.f ? -1 : 1, app.save.outfit());
     }
 
     void update(double dt) override {
@@ -483,11 +483,25 @@ public:
         const Fonts& f = app.fonts;
         float x = r.left + 14, y = r.top + 10, width = r.width - 28;
         const LevelDef& d = level->def;
-        std::string head = level->isEndless() ? "ENDLESS MODE" : "ACT " + std::to_string(d.act) + " - " + d.actTitle;
+        std::string head = level->isEndless() ? "ENDLESS MODE" : "ACT " + std::to_string(d.act) + "  \xC2\xB7  " + d.actTitle;
+        // section heading: gold label followed by a thin rule, so every block of the panel is clearly separated
+        auto section = [&](const std::string& label) {
+            float lw = drawText(w, f.bold, label, x, y, 13, Theme::Gold());
+            sf::RectangleShape rule(sf::Vector2f(maxOf(0.f, width - lw - 12.f), 2.f));
+            rule.setPosition(x + lw + 10.f, y + 8.f);
+            rule.setFillColor(withAlpha(Theme::Gold(), 0.35f));
+            w.draw(rule);
+            y += 26.f;
+        };
         drawText(w, f.bold, head, x, y, 13, Theme::Gold());
-        y += 20;
-        y = drawWrapped(w, f.bold, (level->isEndless() ? "" : d.id + "  ") + d.title, x, y, 19, Theme::Text(), width);
-        y += 6;
+        y += 24.f;
+        {   // level title: big outlined lettering (shrinks only if the name is very long)
+            std::string title = (level->isEndless() ? "" : d.id + "  ") + d.title;
+            unsigned ts = 24;
+            while (ts > 15 && textWidth(f.bold, title, ts) > width) --ts;
+            drawInkText(w, f.bold, title, x, y, ts, Theme::Text(), 2.5f);
+            y += ts + 18.f;
+        }
         {   // HUD plaques: elapsed time, alarm and score (every value is repeated as text below, so icons are never the only signal)
             int secs = (int)clockT;      // time spent on this level screen
             std::string tm = std::string(secs / 60 < 10 ? "0" : "") + std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
@@ -497,15 +511,15 @@ public:
             txt[n] = tm; ico[n++] = UiIcon::Clock;
             if (!level->isEndless()) { txt[n] = std::to_string(level->score.alarm) + " / " + std::to_string(level->score.capacity); ico[n++] = UiIcon::Siren; }
             txt[n] = std::to_string(level->finalScore()); ico[n++] = UiIcon::Coin;
-            float gap = 8.f, pw = (width - gap * (n - 1)) / n;
+            // the round badge hangs out to the left of each plaque, so keep it clear of the panel edge and of its neighbour
+            float inset = 10.f, gap = 16.f, pw = (width - inset - gap * (n - 1)) / n;
             for (int k = 0; k < n; ++k)
-                Ui::plaque(w, f.bold, sf::FloatRect(x + k * (pw + gap), y + 2.f, pw, 34.f), txt[k], ico[k], clockT);
-            y += 46.f;
+                Ui::plaque(w, f.bold, sf::FloatRect(x + inset + k * (pw + gap), y + 2.f, pw, 34.f), txt[k], ico[k], clockT);
+            y += 54.f;
         }
-        // alarm meter
+        // alarm meter + stats card
         if (!level->isEndless()) {
             const ScoreState& s = level->score;
-            y += 8;
             Cartoon::guard(w, f.bold, sf::Vector2f(x + 16, y + 9), 13.f,
                            s.capacity > 0 ? (float)s.alarm / s.capacity : 0.f, clockT);
             float frac = s.capacity > 0 ? minOf(1.f, (float)s.alarm / s.capacity) : 0.f;
@@ -531,27 +545,45 @@ public:
             }
             drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2 + 1, y + 1, 13, sf::Color(0, 0, 0, 140), true);
             drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2, y, 13, Theme::Text(), true);
-            y += 26;
-            drawText(w, f.regular, "Steps taken " + std::to_string(s.steps) + " / max steps " + std::to_string(s.capacity) +
-                                       "  (optimal " + std::to_string(s.optimal) + ")", x, y, 14, Theme::Text());
-            y += 20;
-            drawText(w, f.regular, "Penalties " + std::to_string(s.penalties) +
-                                       (s.penaltyPoints ? "  (-" + std::to_string(s.penaltyPoints) + " points)" : ""),
-                     x, y, 14, Theme::Text());
-            y += 20;
+            y += 36.f;
+            // stats card: label on the left, value on the right
             int stars = s.stars(true);
             std::string st;
             for (int i = 0; i < 3; ++i) st += i < stars ? "\xE2\x98\x85" : "\xE2\x98\x86";
-            drawText(w, f.regular, "Score " + std::to_string(level->finalScore()) + "   On track for " + st +
-                                       (s.hintUsed ? " (hint used)" : ""), x, y, 14, Theme::Gold());
-            y += 24;
+            sf::FloatRect card(x, y, width, 4 * 27.f + 16.f);
+            drawRoundRect(w, card, 10.f, sf::Color(40, 24, 26, 200), Theme::PanelEdge(), 2.f);
+            float ry = card.top + 10.f;
+            auto row = [&](const std::string& label, const std::string& value, sf::Color vc) {
+                drawText(w, f.regular, label, card.left + 14.f, ry, 14, Theme::Dim());
+                drawText(w, f.bold, value, card.left + card.width - 14.f - textWidth(f.bold, value, 15), ry - 1.f, 15, vc);
+                ry += 27.f;
+            };
+            row("Steps taken", std::to_string(s.steps) + " / " + std::to_string(s.capacity) + "   (optimal " + std::to_string(s.optimal) + ")", Theme::Text());
+            row("Penalties", std::to_string(s.penalties) + (s.penaltyPoints ? "   (-" + std::to_string(s.penaltyPoints) + " pts)" : ""),
+                s.penalties > 0 ? Theme::Warning() : Theme::Ok());
+            row("Score", std::to_string(level->finalScore()), Theme::Gold());
+            row("On track for", st + (s.hintUsed ? "   (hint used)" : ""), Theme::Gold());
+            y = card.top + card.height + 18.f;
         }
-        drawText(w, f.bold, "OBJECTIVE", x, y, 13, Theme::Gold());
-        y += 18;
-        y = drawWrapped(w, f.regular, level->objective(), x, y, 15, Theme::Text(), width);
-        y += 6;
-        for (auto& line : level->info()) y = drawWrapped(w, f.regular, line, x, y, 13, Theme::Dim(), width, 2);
-        y += 8;
+        section("OBJECTIVE");
+        {   // the objective sits in its own framed box with a gold accent bar
+            List<std::string> ol = wrapText(f.bold, level->objective(), 15, width - 32.f);
+            float oh = (float)ol.size() * 21.f + 18.f;
+            sf::FloatRect ob(x, y, width, oh);
+            drawRoundRect(w, ob, 10.f, sf::Color(40, 24, 26, 200), Theme::PanelEdge(), 2.f);
+            drawRoundRect(w, sf::FloatRect(ob.left + 6.f, ob.top + 9.f, 4.f, oh - 18.f), 2.f, Theme::Gold(), sf::Color::Transparent);
+            for (size_t k = 0; k < ol.size(); ++k)
+                drawText(w, f.bold, ol[k], ob.left + 20.f, ob.top + 9.f + (float)k * 21.f, 15, Theme::Text());
+            y += oh + 18.f;
+        }
+        {
+            auto notes = level->info();
+            if (notes.size() > 0) {
+                section("FIELD NOTES");
+                for (auto& line : notes) y = drawWrapped(w, f.regular, line, x, y, 13, Theme::Dim(), width, 4) + 6.f;   // a little air between separate notes
+                y += 14.f;
+            }
+        }
         if (!level->message.empty()) {
             y = drawWrapped(w, f.regular, level->message, x, y, 14, level->messageIsError ? Theme::Error() : Theme::Ok(), width);
             y += 6;
@@ -573,9 +605,8 @@ public:
             y = layoutButtons(others, x, y, width, 34, 8, &f.regular) + 8;
             for (size_t i = 0; i < others.size(); ++i) levelButtons[i].rect = others[i].rect;
         } else {
-            drawText(w, f.bold, levelButtons.empty() ? "" : "ACTIONS", x, y, 13, Theme::Gold());
-            if (!levelButtons.empty()) y += 18;
-            y = layoutButtons(levelButtons, x, y, width, 36, 8, &f.regular) + 8;
+            if (!levelButtons.empty()) section("ACTIONS");
+            y = layoutButtons(levelButtons, x, y, width, 38, 10, &f.regular) + 8;
         }
         for (auto& b : levelButtons) b.draw(w, f, app.mouse);
     }
@@ -586,12 +617,12 @@ public:
         const Fonts& f = app.fonts;
         // title bar
         drawInkText(w, f.bold, "VAULT HEIST", 14, 10, 21, Theme::Gold(), 3.f);
-        drawText(w, f.regular, level->def.mission, 160, 16, 14, Theme::Dim());
+        drawText(w, f.regular, level->def.mission, 14.f + textWidth(f.bold, "VAULT HEIST", 21) + 26.f, 16, 14, Theme::Dim());
 
         // ----- canvas
         sf::FloatRect cr = canvasRect();
         drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
-        dungeon_.draw(w, cr, Dungeon::styleForLevel(level->def.act, level->def.id), Dungeon::seedFromId(level->def.id), app.time());
+        dungeon_.draw(w, cr, Dungeon::styleForLevel(level->def.act, level->def.id), Dungeon::seedFromId(level->def.id), app.time(), app.save.torch());
         if (shakeT > 0) drawGlow(w, cr, 8.f, Theme::Violation(), (float)minOf(1.0, shakeT / 0.4));
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame();
@@ -648,7 +679,6 @@ public:
         }
         app.useUiView();
         if (sc.cur->snap.empty()) drawText(w, f.regular, "(empty)", cr.left + cr.width / 2, cr.top + cr.height / 2, 18, Theme::Dim(), true);
-        app.renderer.drawLegend(w, {cr.left + 10, cr.top + cr.height - 22});
 
         // ----- heap array view
         cellRects.clear();
@@ -689,9 +719,24 @@ public:
         float ty = bp.top;
         // toolbar row(s); everything below is placed from where the buttons end,
         // so nothing can overlap even if the window is narrow
-        float rowEnd = layoutButtons(toolButtons, bp.left, ty, bp.width - 220, 30, 6, &f.regular, 14);
+        {   // compact toolbar: ONE row of small buttons (13 px labels); padding shrinks if the window is narrow
+            float limit = bp.width - 215.f, pad = 22.f, total = 0.f;
+            for (auto& b : toolButtons) {
+                std::string lbl = b.key.empty() ? b.label : b.label + " [" + b.key + "]";
+                total += maxOf(32.f, textWidth(f.bold, lbl, 13) + pad) + 5.f;
+            }
+            if (total > limit && toolButtons.size() > 0) pad = maxOf(8.f, pad - (total - limit) / (float)toolButtons.size());
+            float bx = bp.left;
+            for (auto& b : toolButtons) {
+                std::string lbl = b.key.empty() ? b.label : b.label + " [" + b.key + "]";
+                float bw = maxOf(32.f, textWidth(f.bold, lbl, 13) + pad);
+                b.rect = sf::FloatRect(bx, ty, bw, 26.f);
+                bx += bw + 5.f;
+            }
+        }
+        float rowEnd = ty + 26.f;
         for (auto& b : toolButtons) b.draw(w, f, app.mouse);
-        speedSlider.rect = sf::FloatRect(bp.left + bp.width - 200, ty + 14, 190, 12);
+        speedSlider.rect = sf::FloatRect(bp.left + bp.width - 200, ty + 13, 190, 12);
         char sp[16];
         snprintf(sp, sizeof sp, "x%.2f", app.save.speed);
         speedSlider.draw(w, f, sp);
@@ -703,9 +748,12 @@ public:
                                            scrubber.height), 5.f, Theme::Gold(), sf::Color::Transparent);
         std::string fr = "event " + std::to_string(anim.active() ? anim.index() : 0) + " / " +
                          std::to_string(anim.active() ? anim.count() - 1 : 0);
-        drawText(w, f.regular, fr, scrubber.left + scrubber.width - textWidth(f.regular, fr, 11) - 2,
-                 scrubber.top + 12, 11, Theme::Dim());
-        float logTop = scrubber.top + 28;
+        drawText(w, f.regular, fr, scrubber.left + scrubber.width - textWidth(f.regular, fr, 11) - 10,
+                 scrubber.top + 18, 11, Theme::Dim());
+        // colour legend: sits between the toolbar / timeline and the event log (same line as the event counter on the right)
+        drawRoundRect(w, sf::FloatRect(bp.left, scrubber.top + 12.f, bp.width, 22.f), 8.f, sf::Color(22, 11, 12, 200), Theme::PanelEdge(), 2.f);   // dark strip keeps the legend readable
+        app.renderer.drawLegend(w, sf::Vector2f(bp.left + 10.f, scrubber.top + 16.f));
+        float logTop = scrubber.top + 38;
         drawEventLog(w, f, sf::FloatRect(bp.left, logTop, bp.width, bp.top + bp.height - logTop), history, anim);
 
         drawHud(w);

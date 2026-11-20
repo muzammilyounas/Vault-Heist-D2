@@ -5,6 +5,9 @@
 bool SaveManager::load() {
     progress_.clear();
     hasEndless = false;
+    starsSpent_ = gemsSpent_ = 0;                       // shop state is reset too, so a missing file never leaves stale purchases
+    for (int i = 0; i < ShopItem::Count; ++i) owned_[i] = false;
+    outfit_ = torch_ = 0;
     std::ifstream f(path_);
     if (!f) { lastError = "no save file"; return false; }
     std::string line;
@@ -36,6 +39,16 @@ bool SaveManager::load() {
             sandboxTree = rest;
         } else if (key == "sandbox_heap") {
             sandboxHeap = rest;
+        } else if (key == "shop" && tok.size() >= 6) {
+            int ss = 0, gs = 0, mask = 0, of = 0, tc = 0;
+            if (Serializer::toInt(tok[1], ss) && Serializer::toInt(tok[2], gs) && Serializer::toInt(tok[3], mask) &&
+                Serializer::toInt(tok[4], of) && Serializer::toInt(tok[5], tc)) {
+                starsSpent_ = ss < 0 ? 0 : ss;
+                gemsSpent_ = gs < 0 ? 0 : gs;
+                for (int i = 0; i < ShopItem::Count; ++i) owned_[i] = ((mask >> i) & 1) != 0;
+                outfit_ = (owned_[ShopItem::Outfit] && of >= 0 && of < ShopItem::OutfitStyles) ? of : 0;   // a bad / unowned style falls back to classic
+                torch_ = (owned_[ShopItem::Torch] && tc >= 0 && tc < ShopItem::TorchStyles) ? tc : 0;
+            }
         }
     }
     return true;
@@ -52,6 +65,9 @@ bool SaveManager::save() const {
         f << "endless_state " << endless.ops << " " << endless.elapsed << " " << endless.interval << "\n";
         f << "endless_tree " << endless.tree << "\n";
     }
+    int mask = 0;
+    for (int i = 0; i < ShopItem::Count; ++i) if (owned_[i]) mask |= 1 << i;
+    f << "shop " << starsSpent_ << " " << gemsSpent_ << " " << mask << " " << outfit_ << " " << torch_ << "\n";
     f << "sandbox_type " << sandboxType << "\n";
     if (!sandboxTree.empty()) f << "sandbox_tree " << sandboxTree << "\n";
     if (!sandboxHeap.empty()) f << "sandbox_heap " << sandboxHeap << "\n";
@@ -82,4 +98,48 @@ int SaveManager::totalStars() const {
     int t = 0;
     for (auto& p : progress_) t += p.stars;
     return t;
+}
+
+// ---------------------------------------------------------------------------
+// Cosmetic gem shop
+// ---------------------------------------------------------------------------
+int SaveManager::price(int item) {
+    switch (item) {
+        case ShopItem::MasterKey: return 15;
+        case ShopItem::Outfit: return 5;
+        case ShopItem::Torch: return 10;
+        default: return 0;
+    }
+}
+
+int SaveManager::starsAvailable() const {
+    int v = totalStars() - starsSpent_;
+    return v < 0 ? 0 : v;
+}
+
+int SaveManager::gems() const {
+    int v = totalStars() - gemsSpent_;
+    return v < 0 ? 0 : v;
+}
+
+bool SaveManager::canBuy(int item) const {
+    if (item < 0 || item >= ShopItem::Count || owned_[item]) return false;
+    int have = paysInStars(item) ? starsAvailable() : gems();
+    return have >= price(item);
+}
+
+bool SaveManager::buy(int item) {
+    if (!canBuy(item)) return false;
+    if (paysInStars(item)) starsSpent_ += price(item);
+    else gemsSpent_ += price(item);
+    owned_[item] = true;
+    return true;
+}
+
+void SaveManager::equipOutfit(int style) {
+    if (owned_[ShopItem::Outfit] && style >= 0 && style < ShopItem::OutfitStyles) outfit_ = style;
+}
+
+void SaveManager::equipTorch(int style) {
+    if (owned_[ShopItem::Torch] && style >= 0 && style < ShopItem::TorchStyles) torch_ = style;
 }

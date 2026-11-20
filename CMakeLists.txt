@@ -46,7 +46,7 @@ if(SFML_FOUND)
   add_executable(VaultHeist
     src/main.cpp src/gui/App.cpp src/gui/Widgets.cpp src/gui/LayoutEngine.cpp
     src/gui/AnimationController.cpp src/gui/Renderer.cpp src/gui/LevelScreen.cpp
-    src/gui/Screens.cpp src/gui/SandboxScreen.cpp)
+    src/gui/Screens.cpp src/gui/SandboxScreen.cpp src/gui/Cartoon.cpp)
   target_link_libraries(VaultHeist PRIVATE vault_game sfml-graphics sfml-window sfml-system)
   # copy fonts and level files next to the executable
   add_custom_command(TARGET VaultHeist POST_BUILD

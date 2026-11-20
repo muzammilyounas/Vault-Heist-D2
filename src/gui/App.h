@@ -16,6 +16,7 @@ class App;
 // ---------------------------------------------------------------------------
 // Screen - one state of the UIManager state machine
 //   Main Menu -> Campaign Map -> (Briefing) -> Level -> Result -> Next Level
+//   Result of the last missing level -> Finale (campaign complete); Map -> Finale (replay)
 //   Main Menu -> Endless -> Result/Leaderboard,  Main Menu -> Sandbox, ...
 // ---------------------------------------------------------------------------
 class Screen {
@@ -25,6 +26,8 @@ public:
     virtual void handle(const sf::Event& e) = 0;
     virtual void update(double dt) { (void)dt; }
     virtual void draw(sf::RenderWindow& w) = 0;
+    // whether the bank in the backdrop skyline should be visible behind this screen
+    virtual bool showBank() const { return true; }
 
 protected:
     App& app;
@@ -76,6 +79,7 @@ public:
     void persist() { save.save(); }
     sf::Vector2f size() const { return sf::Vector2f((float)window.getSize().x, (float)window.getSize().y); }
     void useUiView() { window.setView(uiView_); }
+    double time() const { return time_; }
 
     // screen factories (defined in Screens.cpp / LevelScreen.cpp / SandboxScreen.cpp)
     Box<Screen> makeMenu();
@@ -85,11 +89,14 @@ public:
     Box<Screen> makeSandbox();
     Box<Screen> makeLeaderboard();
     Box<Screen> makeSettings();
+    Box<Screen> makeFinale();
+    bool campaignComplete() const;     // every campaign level won at least once
     bool unlocked(const std::string& id) const;
 
 private:
     Box<Screen> screen_, next_;
     bool quit_ = false;
     sf::View uiView_;
-    double fade_ = 0;              // seconds since the current screen appeared (fade-in)
+    double fade_ = 0;
+    double time_ = 0;              // seconds since start (drives the backdrop animation)              // seconds since the current screen appeared (fade-in)
 };

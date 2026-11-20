@@ -31,7 +31,7 @@ VaultHeist/
 │   ├── game/       Level logic for all 20 levels + Endless, ScoreSystem, LevelManager,
 │   │               SaveManager, JSON reader                                          (no SFML)
 │   ├── gui/        App (UIManager), screens, LayoutEngine, AnimationController,
-│   │               Renderer, widgets                                                     (SFML)
+│   │               Renderer, widgets, Cartoon (night-robber artwork)                     (SFML)
 │   └── main.cpp
 ├── tests/          unit tests (model + game layer, no GUI)
 ├── bench/          Section 10 benchmarks (no GUI, no event recording)
@@ -141,6 +141,22 @@ Main Menu → Campaign Map (4 acts, 20 levels, stars, locks) → Briefing → Le
 The menu also has **Endless** (with *Continue Endless* when a run was saved), **Sandbox**
 (every operation on Binary / BST / AVL / MaxHeap), **Leaderboard** and **Settings**
 (animation speed, debug validator, reset progress).
+
+### Look and feel: "Cartoon night robber" theme
+Every screen sits on an animated night city (twinkling stars, crescent moon, sweeping
+searchlights, a skyline with lit windows and the bank). Rooms are cartoon safes with thick ink
+outlines; corridors are air ducts; buttons are pill-shaped with a hard shadow. In a level a
+masked robber sneaks to each room the current event touches, a flashlight follows the mouse,
+and a guard beside the alarm meter wakes up as the alarm rises (asleep, then eyes open, then
+angry with a "!"). Wrong moves shake the vault with a "CLANG!" burst; a win gives "KA-CHING!"
+and spinning coins; getting caught gives "BUSTED!" with police lights. All artwork is drawn
+at run time from SFML shapes in `src/gui/Cartoon.cpp` - there are no image files - and the
+theme is purely visual: no game rule or score depends on it.
+
+Winning the last missing campaign level shows a **Campaign complete!** button on the result
+screen, which opens the finale: the robber makes his getaway down the street with a police
+car behind him, coins rain down, and a board shows total stars and total best score. Once
+the campaign is complete the map also has a **Watch ending** button to replay it.
 
 ---
 

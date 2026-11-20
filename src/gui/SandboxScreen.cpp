@@ -7,6 +7,7 @@
 #include "../model/Validator.h"
 #include "App.h"
 #include "Theme.h"
+#include "Cartoon.h"
 
 namespace {
 
@@ -420,10 +421,10 @@ public:
 
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
-        drawText(w, f.bold, "SANDBOX", 14, 12, 20, Theme::Gold());
+        drawInkText(w, f.bold, "SANDBOX", 14, 10, 21, Theme::Gold(), 3.f);
         drawText(w, f.regular, status, 140, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
         sf::FloatRect cr = canvasRect();
-        drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge());
+        drawPanel(w, cr, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame(), prevF, curF;
         Scene sc;
@@ -449,7 +450,7 @@ public:
         cellRects.clear();
         if (isHeap) {
             sf::FloatRect ar(cr.left, cr.top + cr.height + 6, cr.width, 112);
-            drawPanel(w, ar, sf::Color(22, 24, 36), Theme::PanelEdge());
+            drawPanel(w, ar, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
             cellRects = app.renderer.drawHeapArray(w, sc, ar);
         }
         if (hoverId >= 0) app.renderer.drawTooltip(w, sc.cur->snap, hoverId, app.mouse, isHeap);

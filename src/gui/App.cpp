@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include "Theme.h"
+#include "Cartoon.h"
 
 // Look for a folder next to the working directory or a few levels up. A folder
 // counts as found when a known file inside it can be opened.
@@ -40,6 +41,14 @@ bool App::unlocked(const std::string& id) const {
     return false;
 }
 
+bool App::campaignComplete() const {
+    const auto& c = levels.campaign();
+    if (c.empty()) return false;
+    for (size_t i = 0; i < c.size(); ++i)
+        if (save.stars(c[i].id) <= 0) return false;
+    return true;
+}
+
 int App::run() {
     screen_ = makeMenu();
     sf::Clock clock;
@@ -62,8 +71,10 @@ int App::run() {
         if (next_) { screen_ = mv(next_); fade_ = 0; continue; }
         screen_->update(dt);
         if (next_) { screen_ = mv(next_); fade_ = 0; continue; }
+        time_ += dt;
         window.clear(Theme::Background());
         window.setView(uiView_);
+        Cartoon::nightScene(window, fonts.bold, size(), time_, screen_->showBank());
         screen_->draw(window);
         window.setView(uiView_);
         if (!loadError.empty()) {

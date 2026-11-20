@@ -4,41 +4,48 @@
 #include "../game/Level.h"
 
 // ---------------------------------------------------------------------------
-// Theme: fantasy-vault colours (static functions: no global variables) + the colour code from Section 6.3.
+// Theme: cartoon night-robber colours (static functions: no global variables) + the colour code from Section 6.3.
 // Colour is never the only signal: every Mark also has a glyph and a word.
 // ---------------------------------------------------------------------------
 struct Theme {
-    static sf::Color Background() { return sf::Color(18, 20, 30); }
-    static sf::Color Panel() { return sf::Color(30, 33, 48); }
-    static sf::Color PanelEdge() { return sf::Color(70, 64, 46); }
-    static sf::Color Text() { return sf::Color(232, 226, 210); }
-    static sf::Color Dim() { return sf::Color(140, 138, 130); }
-    static sf::Color Gold() { return sf::Color(222, 180, 70); }
-    static sf::Color Room() { return sf::Color(52, 58, 82); }
-    static sf::Color Edge() { return sf::Color(120, 112, 90); }
-    static sf::Color Error() { return sf::Color(230, 90, 80); }
-    static sf::Color Ok() { return sf::Color(110, 200, 120); }
-    static sf::Color Balanced() { return sf::Color(80, 190, 110); }
-    static sf::Color Warning() { return sf::Color(230, 200, 70); }
-    static sf::Color Violation() { return sf::Color(220, 70, 70); }
-    static sf::Color Visit() { return sf::Color(80, 150, 240); }
-    static sf::Color Skipped() { return sf::Color(95, 95, 100); }
-    static sf::Color Target() { return sf::Color(222, 180, 70); }
+    // "Cartoon night robber": night-blue sky, thick black ink outlines, flat bright fills
+    static sf::Color Background() { return sf::Color(35, 37, 82); }
+    static sf::Color SkyTop() { return sf::Color(24, 25, 60); }
+    static sf::Color Ink() { return sf::Color(17, 17, 22); }             // cartoon outline
+    static sf::Color Moon() { return sf::Color(255, 243, 176); }
+    static sf::Color Panel() { return sf::Color(44, 47, 98); }
+    static sf::Color PanelEdge() { return sf::Color(17, 17, 22); }
+    static sf::Color Text() { return sf::Color(250, 246, 232); }
+    static sf::Color Dim() { return sf::Color(172, 178, 214); }
+    static sf::Color Gold() { return sf::Color(255, 200, 61); }
+    static sf::Color Red() { return sf::Color(255, 90, 78); }
+    static sf::Color Room() { return sf::Color(142, 155, 176); }         // steel safe
+    static sf::Color Edge() { return sf::Color(17, 17, 22); }
+    static sf::Color Error() { return sf::Color(255, 104, 92); }
+    static sf::Color Ok() { return sf::Color(120, 220, 130); }
+    static sf::Color Balanced() { return sf::Color(96, 204, 116); }
+    static sf::Color Warning() { return sf::Color(255, 158, 64); }
+    static sf::Color Violation() { return sf::Color(255, 70, 70); }
+    static sf::Color Visit() { return sf::Color(84, 176, 255); }
+    static sf::Color Skipped() { return sf::Color(104, 106, 122); }
+    static sf::Color Target() { return sf::Color(255, 200, 61); }
+    // text colour that reads on top of a room / cell of this mark
+    static sf::Color onMark(int m) { return (m == Mark::Hidden || m == Mark::Skipped) ? Text() : Ink(); }
 
     static sf::Color markColor(int m) {
         switch (m) {
-            case Mark::Visited: return sf::Color(70, 110, 170);
+            case Mark::Visited: return sf::Color(120, 160, 230);
             case Mark::Current: return Visit();
             case Mark::Target: return Target();
             case Mark::Skipped: return Skipped();
-            case Mark::Selected: return sf::Color(170, 110, 220);
-            case Mark::Done: return sf::Color(60, 140, 90);
+            case Mark::Selected: return sf::Color(196, 140, 255);
+            case Mark::Done: return sf::Color(96, 204, 116);
             case Mark::Wrong: return Violation();
             case Mark::Result: return Target();
             case Mark::Balanced: return Balanced();
             case Mark::Warning: return Warning();
             case Mark::Violation: return Violation();
-            case Mark::Hidden: return sf::Color(40, 42, 56);
+            case Mark::Hidden: return sf::Color(58, 60, 100);
             default: return Room();
         }
     }

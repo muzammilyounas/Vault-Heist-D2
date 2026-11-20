@@ -3,6 +3,7 @@
 #include "Renderer.h"
 #include <cmath>
 #include "Theme.h"
+#include "Cartoon.h"
 
 static sf::Vector2f lerp(sf::Vector2f a, sf::Vector2f b, float t) { return a + (b - a) * t; }
 
@@ -47,67 +48,79 @@ void Renderer::line(sf::RenderTarget& t, sf::Vector2f a, sf::Vector2f b, float w
 
 void Renderer::drawRoom(sf::RenderTarget& t, sf::Vector2f p, int value, const NodeDecor& d, bool hover, bool selected,
                         sf::Color ring, float ringWidth, float scale) {
-    // Each room is drawn as a round vault door: shadow, steel rim, coloured
-    // door plate, inner bevel ring and a circle of bolts.
+    // Each room is a cartoon safe: hard shadow, rounded steel box with a thick
+    // ink outline, two hinges on the left and a round handle on the right.
     float r = layout_.radius * scale;
     if (r < 0.5f) return;
+    sf::Color ink = Theme::Ink();
     sf::Color body = Theme::markColor(d.mark);
-    auto circle = [&](float rad, sf::Vector2f c, sf::Color fill, sf::Color edge, float th) {
-        sf::CircleShape cs(rad, 40);
-        cs.setOrigin(rad, rad);
-        cs.setPosition(c);
-        cs.setFillColor(fill);
-        cs.setOutlineThickness(th);
-        cs.setOutlineColor(edge);
-        t.draw(cs);
-    };
-    // glow for highlighted rooms
-    if (d.mark == Mark::Target || d.mark == Mark::Result || d.mark == Mark::Current)
-        circle(r + 10.f, p, withAlpha(Theme::markColor(d.mark), 0.16f), sf::Color::Transparent, 0.f);
-    circle(r + 2.f, sf::Vector2f(p.x + 3.f, p.y + 5.f), sf::Color(0, 0, 0, 110), sf::Color::Transparent, 0.f);   // shadow
-    // steel rim (carries the event / hover / selection ring colour)
-    sf::Color rimEdge = ringWidth > 0 ? ring : (selected ? sf::Color(200, 150, 255) : hover ? Theme::Gold() : Theme::Edge());
-    circle(r, p, sf::Color(78, 80, 98), rimEdge, ringWidth > 0 ? ringWidth : (hover ? 3.f : 2.f));
-    // door plate
-    float plate = r * 0.80f;
-    circle(plate, p, body, darken(body, 0.45f), 2.f);
-    circle(plate * 0.92f, sf::Vector2f(p.x, p.y - plate * 0.08f), withAlpha(sf::Color(255, 255, 255), 0.07f),
-           sf::Color::Transparent, 0.f);                                       // sheen
-    // bolts around the rim
-    if (r > 14.f) {
-        for (int k = 0; k < 8; ++k) {
-            float a = (22.5f + k * 45.f) * 3.14159265f / 180.f;
-            sf::Vector2f b(p.x + r * 0.905f * std::cos(a), p.y + r * 0.905f * std::sin(a));
-            circle(1.8f * scale, b, sf::Color(196, 186, 150), sf::Color::Transparent, 0.f);
-        }
+    float side = 2.f * r, rad = r * 0.32f;
+    sf::FloatRect box(p.x - r, p.y - r, side, side);
+    // treasure glow behind gold safes
+    if (d.mark == Mark::Target || d.mark == Mark::Result) {
+        sf::CircleShape g(r * 1.55f, 32);
+        g.setOrigin(r * 1.55f, r * 1.55f);
+        g.setPosition(p);
+        g.setFillColor(withAlpha(Theme::Gold(), 0.18f));
+        t.draw(g);
     }
-    if (d.mark == Mark::Target || d.mark == Mark::Result) {      // double gold ring for treasure rooms
-        circle(r + 5.f, p, sf::Color::Transparent, Theme::Gold(), 1.5f);
+    drawRoundRect(t, sf::FloatRect(box.left + 4.f, box.top + 5.f, side, side), rad, sf::Color(0, 0, 0, 120), sf::Color::Transparent);
+    // event / hint / hover / selection ring around the safe
+    sf::Color ringC = ringWidth > 0 ? ring : selected ? sf::Color(196, 140, 255) : hover ? Theme::Gold() : sf::Color::Transparent;
+    float ringW = ringWidth > 0 ? ringWidth : (selected || hover) ? 3.5f : 0.f;
+    if (ringW > 0.f) {
+        float g = 3.f + ringW / 2.f;
+        drawRoundRect(t, sf::FloatRect(box.left - g, box.top - g, side + 2 * g, side + 2 * g), rad + g,
+                      sf::Color::Transparent, ringC, ringW);
+    }
+    drawRoundRect(t, box, rad, body, ink, maxOf(2.f, 3.5f * scale));
+    drawRoundRect(t, sf::FloatRect(box.left + 4.f, box.top + 3.5f, side - 8.f, side * 0.16f), rad * 0.5f,
+                  sf::Color(255, 255, 255, 60), sf::Color::Transparent);          // shine
+    if (r > 14.f) {
+        sf::RectangleShape hinge(sf::Vector2f(4.f * scale, 7.f * scale));
+        hinge.setFillColor(ink);
+        hinge.setPosition(box.left - 2.f * scale, box.top + side * 0.22f);
+        t.draw(hinge);
+        hinge.setPosition(box.left - 2.f * scale, box.top + side * 0.66f);
+        t.draw(hinge);
+        sf::CircleShape handle(3.2f * scale, 12);
+        handle.setOrigin(3.2f * scale, 3.2f * scale);
+        handle.setPosition(box.left + side - 6.5f * scale, p.y);
+        handle.setFillColor(darken(body, 0.35f));
+        handle.setOutlineThickness(1.5f);
+        handle.setOutlineColor(ink);
+        t.draw(handle);
     }
     if (d.mark == Mark::Violation) {                             // warning triangle outline
-        sf::CircleShape tri(r + 9.f, 3);
-        tri.setOrigin(r + 9.f, r + 9.f);
+        sf::CircleShape tri(r * 1.45f + 6.f, 3);
+        tri.setOrigin(r * 1.45f + 6.f, r * 1.45f + 6.f);
         tri.setPosition(p);
         tri.setFillColor(sf::Color::Transparent);
-        tri.setOutlineThickness(1.5f);
+        tri.setOutlineThickness(2.5f);
         tri.setOutlineColor(Theme::Violation());
         t.draw(tri);
     }
     std::string label = d.hideValue ? "?" : std::to_string(value);
     unsigned size = label.size() > 3 ? 13 : 17;
-    // treasure-coloured value on plain rooms, cream on coloured rooms; dark drop shadow for contrast
-    sf::Color vc = (d.mark == Mark::None) ? sf::Color(255, 222, 140) : Theme::Text();
-    drawText(t, fonts_.bold, label, p.x + 1.f, p.y - size * 0.62f + 1.5f, size, sf::Color(0, 0, 0, 150), true);
-    drawText(t, fonts_.bold, label, p.x, p.y - size * 0.62f, size, vc, true);
+    drawText(t, fonts_.bold, label, p.x - 1.f, p.y - size * 0.66f, size, Theme::onMark(d.mark), true);
+    // glyph sticker on the top-right corner (non-colour signal)
     std::string g = Theme::markGlyph(d.mark);
-    if (!g.empty() && d.mark != Mark::Hidden)
-        drawText(t, fonts_.bold, g, p.x + r * 0.85f, p.y - r * 1.25f, 14, Theme::markColor(d.mark), true);
+    if (!g.empty() && d.mark != Mark::Hidden) {
+        sf::Vector2f sp(box.left + side, box.top);
+        sf::CircleShape st(9.f, 20);
+        st.setOrigin(9.f, 9.f);
+        st.setPosition(sp);
+        st.setFillColor(Theme::Text());
+        st.setOutlineThickness(2.f);
+        st.setOutlineColor(ink);
+        t.draw(st);
+        drawText(t, fonts_.bold, g, sp.x, sp.y - 9.f, 12, darken(Theme::markColor(d.mark), 0.25f), true);
+    }
     if (!d.badge.empty()) {
-        float w = textWidth(fonts_.regular, d.badge, 12) + 10.f;
-        sf::Color bc = d.badgeMark == Mark::None ? sf::Color(60, 60, 75) : Theme::markColor(d.badgeMark);
-        drawRoundRect(t, sf::FloatRect(p.x - w / 2.f, p.y + r + 3.f, w, 17.f), 8.f,
-                      sf::Color(bc.r / 2, bc.g / 2, bc.b / 2, 230), bc, 1.f);
-        drawText(t, fonts_.regular, d.badge, p.x, p.y + r + 3.f, 12, Theme::Text(), true);
+        float w = textWidth(fonts_.bold, d.badge, 12) + 12.f;
+        sf::Color bc = d.badgeMark == Mark::None ? Theme::Text() : Theme::markColor(d.badgeMark);
+        drawRoundRect(t, sf::FloatRect(p.x - w / 2.f, box.top + side + 5.f, w, 18.f), 9.f, bc, ink, 2.f);
+        drawText(t, fonts_.bold, d.badge, p.x, box.top + side + 6.f, 12, ink, true);
     }
 }
 
@@ -159,11 +172,11 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
         if (par < 0) continue;
         sf::Vector2f a, b;
         if (!posOf(par, a) || !posOf((int)i, b)) continue;
-        // a corridor: dark bed, stone-coloured floor, faint centre line
-        sf::Color floor = tinted[i] ? sf::Color(70, 70, 75) : Theme::Edge();
-        line(t, a, b, 8.f, sf::Color(12, 12, 18, 200));
-        line(t, a, b, 4.f, floor);
-        line(t, a, b, 1.f, lighten(floor, 0.35f));
+        // a corridor is an air duct: thick ink outline, steel inside, a faint seam
+        sf::Color duct = tinted[i] ? sf::Color(84, 86, 104) : sf::Color(160, 170, 192);
+        line(t, a, b, 11.f, Theme::Ink());
+        line(t, a, b, 5.f, duct);
+        line(t, a, b, 1.f, darken(duct, 0.3f));
     }
 
     // rooms
@@ -192,8 +205,8 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
             const Event& ev = s.cur->ev;
             std::string cmp = std::to_string(ev.c) + (ev.d < 0 ? " < " : ev.d > 0 ? " > " : " = ") + std::to_string(n.value);
             std::string arrow = ev.d < 0 ? "\xE2\x86\x99 left" : ev.d > 0 ? "right \xE2\x86\x98" : "found!";
-            drawText(t, fonts_.bold, cmp, p.x, p.y - 58.f, 15, Theme::Visit(), true);
-            drawText(t, fonts_.regular, arrow, p.x, p.y - 40.f, 13, Theme::Visit(), true);
+            drawInkText(t, fonts_.bold, cmp, p.x, p.y - 60.f, 15, Theme::Visit(), 3.f, true);
+            drawInkText(t, fonts_.bold, arrow, p.x, p.y - 42.f, 13, Theme::Text(), 2.5f, true);
         }
     }
     // rooms that disappeared in this frame (UNLINK) shrink away at their old position
@@ -211,7 +224,7 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
     if (s.cur->hasEvent && s.cur->ev.type == EventType::ROTATE) {
         sf::Vector2f p;
         if (LayoutEngine::find(out, s.cur->ev.b, p))
-            drawText(t, fonts_.bold, s.cur->ev.text + " rotation", p.x, p.y - 62.f, 18, Theme::Gold(), true);
+            drawInkText(t, fonts_.bold, s.cur->ev.text + " rotation", p.x, p.y - 64.f, 18, Theme::Gold(), 3.f, true);
     }
     return out;
 }
@@ -270,9 +283,9 @@ List<sf::FloatRect> Renderer::drawHeapArray(sf::RenderTarget& t, const Scene& s,
         if (i == swapB) drawX = lerp({x0 + swapA * (cell + gap), 0}, {r.left, 0}, e).x;
         NodeDecor d = s.decor ? s.decor->decorate(i) : NodeDecor();
         bool sorted = i >= hs;
-        sf::Color fill = sorted ? sf::Color(40, 90, 60) : Theme::markColor(d.mark == Mark::None ? Mark::None : d.mark);
-        sf::Color edge = sorted ? Theme::Balanced() : Theme::Edge();
-        float ew = 1.5f;
+        sf::Color fill = sorted ? Theme::Balanced() : Theme::markColor(d.mark == Mark::None ? Mark::None : d.mark);
+        sf::Color edge = Theme::Ink();
+        float ew = 2.5f;
         if (s.cur->hasEvent && eventTouches(s.cur->ev, i)) { edge = eventColor(s.cur->ev); ew = 4.f; }
         // HEAP_BUILD / HEAPIFY_START: highlight the whole active heap region (spec 4.3)
         if (s.cur->hasEvent && !sorted &&
@@ -289,7 +302,8 @@ List<sf::FloatRect> Renderer::drawHeapArray(sf::RenderTarget& t, const Scene& s,
         drawRoundRect(t, sf::FloatRect(drawX + 3.f, r.top + 3.f, cell - 6.f, cell * 0.4f), 4.f,
                       sf::Color(255, 255, 255, 16), sf::Color::Transparent);   // bevel sheen
         unsigned size = cell > 36 ? 17 : 12;
-        drawText(t, fonts_.bold, std::to_string(arr[i]), drawX + cell / 2.f, r.top + cell / 2.f - size * 0.65f, size, Theme::Text(), true);
+        drawText(t, fonts_.bold, std::to_string(arr[i]), drawX + cell / 2.f, r.top + cell / 2.f - size * 0.65f, size,
+                 sorted ? Theme::Ink() : Theme::onMark(d.mark), true);
         drawText(t, fonts_.regular, "[" + std::to_string(i) + "]", r.left + cell / 2.f, r.top + cell + 3.f, 11, Theme::Dim(), true);
         if (sorted) drawText(t, fonts_.regular, "\xE2\x9C\x93", r.left + cell - 8.f, r.top - 1.f, 11, Theme::Balanced(), true);
     }
@@ -320,6 +334,8 @@ void Renderer::drawLegend(sf::RenderTarget& t, sf::Vector2f at) {
     for (int m : marks) {
         sf::CircleShape c(7.f);
         c.setFillColor(Theme::markColor(m));
+        c.setOutlineThickness(2.f);
+        c.setOutlineColor(Theme::Ink());
         c.setPosition(x, at.y + 2.f);
         t.draw(c);
         std::string s = Theme::markGlyph(m) + " " + Theme::markWord(m);

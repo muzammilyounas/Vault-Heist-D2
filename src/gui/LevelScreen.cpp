@@ -7,6 +7,7 @@
 #include "../model/Validator.h"
 #include "App.h"
 #include "Theme.h"
+#include "Cartoon.h"
 
 namespace {
 
@@ -32,6 +33,12 @@ class LevelScreen : public Screen {
     struct Spark { sf::Vector2f p, v; float life, max, size, spin; bool gold; };
     List<Spark> sparks;
     bool celebrated = false;
+    double clangT = 0;                     // comic burst after a wrong move
+    std::string clangWord;
+    // the little robber who sneaks from room to room (world coordinates)
+    sf::Vector2f robberPos, robberGoal;
+    bool robberPlaced = false;
+    int robberRoom = -1;
 
     void burst(sf::Vector2f c, int n, bool gold) {
         for (int i = 0; i < n; ++i) {
@@ -333,7 +340,12 @@ public:
 
     void updateEffects(double dt) {
         const ScoreState& sc = level->score;
-        if (lastPenalties >= 0 && sc.penalties > lastPenalties) shakeT = 0.4;   // wrong move: the vault shudders
+        if (lastPenalties >= 0 && sc.penalties > lastPenalties) {   // wrong move: the vault shudders
+            shakeT = 0.4;
+            clangT = 0.9;
+            const char* words[] = {"CLANG!", "BONK!", "OOPS!", "CRASH!"};
+            clangWord = words[sc.penalties % 4];
+        }
         if (lastAlarm >= 0 && sc.alarm > lastAlarm) alarmBumpT = 0.3;
         lastPenalties = sc.penalties;
         lastAlarm = sc.alarm;
@@ -350,6 +362,13 @@ public:
             }
         }
         if (shakeT > 0) shakeT -= dt;
+        if (clangT > 0) clangT -= dt;
+        // robber walks towards his goal
+        if (robberPlaced) {
+            float k = (float)minOf(1.0, dt * 5.0);
+            robberPos.x += (robberGoal.x - robberPos.x) * k;
+            robberPos.y += (robberGoal.y - robberPos.y) * k;
+        }
         if (alarmBumpT > 0) alarmBumpT -= dt;
         for (auto& sp : sparks) {
             sp.p += sp.v * (float)dt;
@@ -366,25 +385,73 @@ public:
     }
 
     void drawEffects(sf::RenderWindow& w) {
-        for (auto& sp : sparks) {
+        const Fonts& f = app.fonts;
+        sf::FloatRect cr = canvasRect();
+        for (auto& sp : sparks) {                 // gold coins and white twinkles
             float a = clamp01(sp.life / sp.max);
-            sf::Color c = sp.gold ? sf::Color(255, 214, 90) : sf::Color(255, 250, 230);
-            drawStar(w, sp.p, sp.size * (0.4f + 0.6f * a), withAlpha(c, a), sp.spin);
+            if (sp.gold) Cartoon::coin(w, f.bold, sp.p, sp.size * 1.3f, sp.spin * 0.05f, a);
+            else drawStar(w, sp.p, sp.size * (0.4f + 0.6f * a), withAlpha(sf::Color(255, 250, 230), a), sp.spin);
         }
-        if (level->status == LevelStatus::Won && endTimer >= 0) {
-            float a = clamp01((float)endTimer / 0.4f) * (1.f - clamp01(((float)endTimer - 0.8f) / 0.6f));
-            sf::FloatRect cr = canvasRect();
-            drawText(w, app.fonts.bold, "VAULT CRACKED!", cr.left + cr.width / 2.f + 2.f, cr.top + 22.f, 40,
-                     withAlpha(sf::Color(0, 0, 0), a * 0.6f), true);
-            drawText(w, app.fonts.bold, "VAULT CRACKED!", cr.left + cr.width / 2.f, cr.top + 20.f, 40,
-                     withAlpha(Theme::Gold(), a), true);
+        if (clangT > 0 && level->status == LevelStatus::Playing) {
+            float k = easeOutBack(clamp01((float)(0.9 - clangT) / 0.25f));
+            float a = clamp01((float)clangT / 0.3f);
+            Cartoon::burst(w, f.bold, sf::Vector2f(cr.left + cr.width * 0.5f, cr.top + 64.f), 58.f * k, Theme::Red(),
+                           clangWord, 24, -8.f, a);
         }
-        if (level->status == LevelStatus::Lost && endTimer >= 0) {   // red alarm wash
-            float a = 0.25f * (0.5f + 0.5f * (float)std::sin(clockT * 10.0));
+        if (endTimer >= 0 && level->status != LevelStatus::Playing) {
+            bool won = level->status == LevelStatus::Won;
+            float k = easeOutBack(clamp01((float)endTimer / 0.35f));
+            Cartoon::burst(w, f.bold, sf::Vector2f(cr.left + cr.width / 2.f, cr.top + 80.f), 92.f * k,
+                           won ? Theme::Gold() : Theme::Red(), won ? "KA-CHING!" : "BUSTED!", 32,
+                           (float)std::sin(clockT * 3.0) * 4.f);
+        }
+        if (level->status == LevelStatus::Lost && endTimer >= 0) {   // police lights: red / blue wash
+            bool red = std::sin(clockT * 12.0) > 0;
             sf::RectangleShape wash(app.size());
-            wash.setFillColor(withAlpha(Theme::Violation(), a));
+            wash.setFillColor(red ? sf::Color(255, 40, 40, 50) : sf::Color(40, 90, 255, 50));
             w.draw(wash);
         }
+    }
+
+    // flashlight beam from the top of the canvas to the mouse (drawn in the canvas view, so it is clipped)
+    void drawFlashlight(sf::RenderWindow& w, sf::FloatRect cr) {
+        if (!cr.contains(app.mouse)) return;
+        sf::Vector2f top = w.mapPixelToCoords(sf::Vector2i((int)(cr.left + cr.width / 2.f), (int)cr.top), canvas.view);
+        sf::Vector2f m = w.mapPixelToCoords(sf::Vector2i((int)app.mouse.x, (int)app.mouse.y), canvas.view);
+        float rr = 80.f * canvas.zoom;
+        sf::Vector2f d(m.x - top.x, m.y - top.y);
+        float len = std::sqrt(d.x * d.x + d.y * d.y);
+        if (len < 1.f) return;
+        sf::Vector2f n(-d.y / len * rr, d.x / len * rr);
+        sf::Color c = withAlpha(Theme::Moon(), 0.09f);
+        sf::Vertex beam[3] = {sf::Vertex(top, c), sf::Vertex(sf::Vector2f(m.x + n.x, m.y + n.y), c),
+                              sf::Vertex(sf::Vector2f(m.x - n.x, m.y - n.y), c)};
+        w.draw(beam, 3, sf::Triangles);
+        sf::CircleShape spot(rr, 40);
+        spot.setOrigin(rr, rr);
+        spot.setPosition(m);
+        spot.setFillColor(withAlpha(Theme::Moon(), 0.10f));
+        w.draw(spot);
+    }
+
+    // decide which room the robber should stand next to, then draw him there
+    void drawRobber(sf::RenderWindow& w, const Scene& sc) {
+        if (lastPositions.empty()) return;
+        if (sc.cur && sc.cur->hasEvent) {
+            sf::Vector2f tmp;
+            if (LayoutEngine::find(lastPositions, sc.cur->ev.a, tmp)) robberRoom = sc.cur->ev.a;
+        }
+        sf::Vector2f p;
+        if (!LayoutEngine::find(lastPositions, robberRoom, p)) {
+            p = lastPositions[0].pos;                     // otherwise: wait by the top room
+            for (auto& np : lastPositions) if (np.pos.y < p.y) p = np.pos;
+        }
+        float r = app.layout.radius;
+        robberGoal = sf::Vector2f(p.x - r * 2.0f, p.y + r * 1.15f);
+        if (!robberPlaced) { robberPos = robberGoal; robberPlaced = true; }
+        float dx = robberGoal.x - robberPos.x, dy = robberGoal.y - robberPos.y;
+        bool walking = dx * dx + dy * dy > 4.f;
+        Cartoon::robber(w, robberPos, r / 36.f, app.time(), walking, dx < -1.f ? -1 : 1);
     }
 
     void update(double dt) override {
@@ -422,7 +489,9 @@ public:
         // alarm meter
         if (!level->isEndless()) {
             const ScoreState& s = level->score;
-            drawText(w, f.bold, "ALARM", x, y, 13, Theme::Dim());
+            y += 8;
+            Cartoon::guard(w, f.bold, sf::Vector2f(x + 16, y + 9), 13.f,
+                           s.capacity > 0 ? (float)s.alarm / s.capacity : 0.f, clockT);
             float frac = s.capacity > 0 ? minOf(1.f, (float)s.alarm / s.capacity) : 0.f;
             sf::FloatRect bar(x + 60, y, width - 60, 18);
             if (frac >= 0.85f) {                       // nearly caught: the meter throbs red
@@ -498,12 +567,12 @@ public:
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         // title bar
-        drawText(w, f.bold, "VAULT HEIST", 14, 12, 20, Theme::Gold());
+        drawInkText(w, f.bold, "VAULT HEIST", 14, 10, 21, Theme::Gold(), 3.f);
         drawText(w, f.regular, level->def.mission, 160, 16, 14, Theme::Dim());
 
         // ----- canvas
         sf::FloatRect cr = canvasRect();
-        drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge());
+        drawPanel(w, cr, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
         drawVaultFloor(w, cr);
         if (shakeT > 0) drawGlow(w, cr, 8.f, Theme::Violation(), (float)minOf(1.0, shakeT / 0.4));
         canvas.setArea(cr, w.getSize());
@@ -542,7 +611,9 @@ public:
         } else {
             w.setView(canvas.view);
         }
+        drawFlashlight(w, cr);
         lastPositions = app.renderer.drawTree(w, sc);
+        drawRobber(w, sc);
         lastGhosts = app.renderer.ghostPositions(sc, lastPositions);
         app.renderer.drawGhosts(w, lastGhosts, canvas.toWorld(w, sf::Mouse::getPosition(w)));
         if (draggingNode && pressId >= 0) {      // rubber band from the dragged room to the pointer
@@ -565,7 +636,7 @@ public:
         cellRects.clear();
         if (isHeap()) {
             sf::FloatRect ar = arrayRect();
-            drawPanel(w, ar, sf::Color(22, 24, 36), Theme::PanelEdge());
+            drawPanel(w, ar, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
             cellRects = app.renderer.drawHeapArray(w, sc, ar);
         }
         // ----- token tray (reconstruction)
@@ -573,19 +644,19 @@ public:
         auto toks = level->tokens();
         if (!toks.empty()) {
             sf::FloatRect tr(cr.left, cr.top + cr.height + 6, cr.width, 62);
-            drawPanel(w, tr, sf::Color(22, 24, 36), Theme::PanelEdge());
+            drawPanel(w, tr, sf::Color(30, 32, 72, 235), Theme::PanelEdge());
             drawText(w, f.bold, "TOKENS - drag onto a room", tr.left + 10, tr.top + 4, 12, Theme::Gold());
             for (size_t i = 0; i < toks.size(); ++i) {
                 sf::FloatRect r(tr.left + 10 + i * 58.f, tr.top + 22, 50, 34);
                 tokenRects.push_back(r);
                 if ((int)i == tokenDrag) continue;
-                drawPanel(w, r, sf::Color(90, 70, 30), Theme::Gold());
-                drawText(w, f.bold, std::to_string(toks[i]), r.left + 25, r.top + 7, 16, Theme::Text(), true);
+                drawPanel(w, r, Theme::Gold(), Theme::Ink());
+                drawText(w, f.bold, std::to_string(toks[i]), r.left + 25, r.top + 7, 16, Theme::Ink(), true);
             }
             if (tokenDrag >= 0 && tokenDrag < (int)toks.size()) {
                 sf::FloatRect r(tokenPos.x - 25, tokenPos.y - 17, 50, 34);
-                drawPanel(w, r, sf::Color(130, 100, 40), Theme::Gold());
-                drawText(w, f.bold, std::to_string(toks[tokenDrag]), r.left + 25, r.top + 7, 16, Theme::Text(), true);
+                drawPanel(w, r, sf::Color(255, 224, 120), Theme::Ink());
+                drawText(w, f.bold, std::to_string(toks[tokenDrag]), r.left + 25, r.top + 7, 16, Theme::Ink(), true);
             }
         }
         // tooltip

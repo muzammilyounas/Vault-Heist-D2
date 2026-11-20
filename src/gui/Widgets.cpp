@@ -136,39 +136,37 @@ void drawStar(sf::RenderTarget& t, sf::Vector2f c, float outer, sf::Color fill, 
 }
 
 void drawPanel(sf::RenderTarget& t, sf::FloatRect r, sf::Color fill, sf::Color edge) {
-    float rad = 8.f;
-    if (r.height > 14.f) {                              // soft drop shadow
-        sf::FloatRect sh(r.left + 2.f, r.top + 4.f, r.width, r.height);
-        drawRoundRect(t, sh, rad, sf::Color(0, 0, 0, (sf::Uint8)(fill.a * 0.35f)), sf::Color::Transparent);
-    }
-    drawRoundRect(t, r, rad, fill, edge, 1.5f);
-    if (r.height > 24.f) {                              // faint top sheen
-        sf::FloatRect top(r.left + 3.f, r.top + 2.f, r.width - 6.f, minOf(18.f, r.height * 0.3f));
-        drawRoundRect(t, top, rad - 2.f, sf::Color(255, 255, 255, 10), sf::Color::Transparent);
-    }
+    // cartoon panel: hard offset shadow, flat fill, thick ink outline
+    float rad = 10.f;
+    bool thin = r.height <= 14.f;
+    if (!thin)
+        drawRoundRect(t, sf::FloatRect(r.left + 4.f, r.top + 5.f, r.width, r.height), rad, sf::Color(0, 0, 0, (sf::Uint8)(fill.a * 0.55f)),
+                      sf::Color::Transparent);
+    drawRoundRect(t, r, rad, fill, edge, thin ? 2.f : 3.f);
+    if (r.height > 24.f)                                // light rim along the top edge
+        drawRoundRect(t, sf::FloatRect(r.left + 5.f, r.top + 4.f, r.width - 10.f, 4.f), 2.f, sf::Color(255, 255, 255, 22),
+                      sf::Color::Transparent);
 }
 
 void Button::draw(sf::RenderTarget& t, const Fonts& f, sf::Vector2f mouse) const {
     bool hot = enabled && contains(mouse);
     bool down = hot && sf::Mouse::isButtonPressed(sf::Mouse::Left);
-    sf::Color fill = !enabled ? sf::Color(38, 38, 46) : highlight ? (hot ? sf::Color(140, 108, 40) : sf::Color(112, 86, 34))
-                                                    : hot ? sf::Color(70, 70, 98) : sf::Color(50, 53, 74);
-    sf::FloatRect r = rect;
-    if (down) { r.top += 1.5f; }                        // tiny press-in
-    if (hot || highlight) drawGlow(t, r, 7.f, Theme::Gold(), hot ? 0.9f : 0.45f);
-    // shadow, body, lighter top half (bevel), rim
-    if (!down) drawRoundRect(t, sf::FloatRect(r.left + 1.f, r.top + 3.f, r.width, r.height), 7.f, sf::Color(0, 0, 0, 90),
-                             sf::Color::Transparent);
-    drawRoundRect(t, r, 7.f, fill, sf::Color::Transparent);
-    drawRoundRect(t, sf::FloatRect(r.left + 2.f, r.top + 2.f, r.width - 4.f, r.height * 0.45f), 5.f,
-                  sf::Color(255, 255, 255, enabled ? 18 : 6), sf::Color::Transparent);
-    drawRoundRect(t, r, 7.f, sf::Color::Transparent, hot || highlight ? Theme::Gold() : Theme::PanelEdge(), 1.5f);
+    // pill buttons: blue by default, sunny yellow on hover, robber-red for the main action
+    sf::Color fill = !enabled ? sf::Color(62, 64, 96) : highlight ? (hot ? sf::Color(255, 120, 104) : Theme::Red())
+                                                    : hot ? Theme::Gold() : sf::Color(84, 96, 178);
+    sf::Color ink = Theme::Ink();
+    float rad = minOf(rect.height / 2.f, 16.f);
+    float lift = down ? 3.f : 0.f;
+    sf::FloatRect r(rect.left, rect.top + lift, rect.width, rect.height);
+    drawRoundRect(t, sf::FloatRect(rect.left, rect.top + 4.f, rect.width, rect.height), rad, ink, sf::Color::Transparent);  // hard shadow
+    drawRoundRect(t, r, rad, fill, ink, 3.f);
+    drawRoundRect(t, sf::FloatRect(r.left + rad * 0.6f, r.top + 4.f, r.width - rad * 1.2f, r.height * 0.22f), r.height * 0.11f,
+                  sf::Color(255, 255, 255, enabled ? 60 : 15), sf::Color::Transparent);   // shine
     std::string s = key.empty() ? label : label + " [" + key + "]";
-    unsigned size = r.height >= 40 ? 18 : 15;
+    unsigned size = rect.height >= 40 ? 18 : 15;
     float ty = r.top + (r.height - size) / 2.f - 2.f;
-    if (enabled) drawText(t, f.regular, s, r.left + r.width / 2.f + 1.f, ty + 1.f, size, sf::Color(0, 0, 0, 120), true);
-    drawText(t, f.regular, s, r.left + r.width / 2.f, ty, size,
-             !enabled ? Theme::Dim() : highlight ? sf::Color(255, 240, 200) : Theme::Text(), true);
+    sf::Color tc = !enabled ? Theme::Dim() : (hot && !highlight) ? ink : Theme::Text();
+    drawText(t, f.bold, s, r.left + r.width / 2.f, ty, size, tc, true);
 }
 
 float layoutButtons(List<Button>& b, float x, float y, float width, float h, float gap, const sf::Font* font,
@@ -176,7 +174,7 @@ float layoutButtons(List<Button>& b, float x, float y, float width, float h, flo
     float cx = x, cy = y;
     for (auto& btn : b) {
         std::string s = btn.key.empty() ? btn.label : btn.label + " [" + btn.key + "]";
-        float w = font ? textWidth(*font, s, size) + 24.f : 120.f;
+        float w = font ? textWidth(*font, s, size) * 1.12f + 30.f : 120.f;   // labels are drawn bold
         if (w < 44.f) w = 44.f;          // narrow buttons such as "<" and ">"
         if (cx > x && cx + w > x + width) { cx = x; cy += h + gap; }
         btn.rect = sf::FloatRect(cx, cy, w, h);
@@ -188,15 +186,16 @@ float layoutButtons(List<Button>& b, float x, float y, float width, float h, flo
 void Slider::draw(sf::RenderTarget& t, const Fonts& f, const std::string& valueText) const {
     drawText(t, f.regular, label + " " + valueText, rect.left, rect.top - 18.f, 13, Theme::Dim());
     drawRoundRect(t, sf::FloatRect(rect.left, rect.top + rect.height / 2.f - 3.f, rect.width, 6.f), 3.f,
-                  sf::Color(60, 60, 82), sf::Color::Transparent);
+                  sf::Color(26, 27, 62), Theme::Ink(), 2.f);
     drawRoundRect(t, sf::FloatRect(rect.left, rect.top + rect.height / 2.f - 3.f, rect.width * value, 6.f), 3.f,
                   Theme::Gold(), sf::Color::Transparent);
     sf::CircleShape knob(8.f);
     knob.setOrigin(8.f, 8.f);
     knob.setPosition(rect.left + rect.width * value, rect.top + rect.height / 2.f);
     knob.setFillColor(Theme::Text());
-    knob.setOutlineThickness(2.f);
-    knob.setOutlineColor(Theme::Gold());
+    knob.setFillColor(Theme::Gold());
+    knob.setOutlineThickness(3.f);
+    knob.setOutlineColor(Theme::Ink());
     t.draw(knob);
 }
 
@@ -215,12 +214,12 @@ void Slider::drag(sf::Vector2f p) {
 }
 
 void TextBox::draw(sf::RenderTarget& t, const Fonts& f) const {
-    drawPanel(t, rect, sf::Color(24, 26, 38), focused ? Theme::Gold() : Theme::PanelEdge());
+    drawPanel(t, rect, sf::Color(250, 246, 232), focused ? Theme::Gold() : Theme::PanelEdge());
     bool empty = text.empty();
     std::string s = empty ? placeholder : text;
     if (focused) s = text + "|";
     drawText(t, f.regular, s, rect.left + 8.f, rect.top + (rect.height - 16.f) / 2.f - 2.f, 16,
-             empty && !focused ? Theme::Dim() : Theme::Text());
+             empty && !focused ? sf::Color(120, 120, 140) : Theme::Ink());
 }
 
 void TextBox::typeChar(unsigned u) {

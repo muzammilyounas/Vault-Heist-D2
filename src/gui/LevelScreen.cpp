@@ -26,6 +26,23 @@ class LevelScreen : public Screen {
     unsigned seenVersion = 0;
     bool fitted = false;
 
+    // cosmetic effects (visual only)
+    double shakeT = 0, alarmBumpT = 0;      // seconds left of the shake / alarm bump
+    int lastPenalties = -1, lastAlarm = -1;
+    struct Spark { sf::Vector2f p, v; float life, max, size, spin; bool gold; };
+    List<Spark> sparks;
+    bool celebrated = false;
+
+    void burst(sf::Vector2f c, int n, bool gold) {
+        for (int i = 0; i < n; ++i) {
+            int k = (int)sparks.size() * 7 + i;
+            float a = hash01(k) * 6.2831853f, sp = 120.f + 360.f * hash01(k + 101);
+            float life = 0.9f + 0.8f * hash01(k + 202);
+            sparks.push_back({c, sf::Vector2f(std::cos(a) * sp, std::sin(a) * sp - 140.f), life, life,
+                              5.f + 7.f * hash01(k + 303), 360.f * hash01(k + 404), gold});
+        }
+    }
+
     // pointer interaction
     int hoverId = -1;
     int pressId = -1;
@@ -314,9 +331,66 @@ public:
         }
     }
 
+    void updateEffects(double dt) {
+        const ScoreState& sc = level->score;
+        if (lastPenalties >= 0 && sc.penalties > lastPenalties) shakeT = 0.4;   // wrong move: the vault shudders
+        if (lastAlarm >= 0 && sc.alarm > lastAlarm) alarmBumpT = 0.3;
+        lastPenalties = sc.penalties;
+        lastAlarm = sc.alarm;
+        if (!celebrated && level->status != LevelStatus::Playing && anim.finished()) {
+            celebrated = true;
+            sf::FloatRect cr = canvasRect();
+            sf::Vector2f c(cr.left + cr.width / 2.f, cr.top + cr.height * 0.45f);
+            if (level->status == LevelStatus::Won) {
+                burst(c, 70, true);
+                burst(sf::Vector2f(cr.left + cr.width * 0.2f, cr.top + cr.height * 0.6f), 30, true);
+                burst(sf::Vector2f(cr.left + cr.width * 0.8f, cr.top + cr.height * 0.6f), 30, true);
+            } else {
+                shakeT = 0.6;
+            }
+        }
+        if (shakeT > 0) shakeT -= dt;
+        if (alarmBumpT > 0) alarmBumpT -= dt;
+        for (auto& sp : sparks) {
+            sp.p += sp.v * (float)dt;
+            sp.v.y += 380.f * (float)dt;          // gravity
+            float drag = (float)(1.0 - 0.8 * dt);  // air drag
+            sp.v.x *= drag;
+            sp.v.y *= drag;
+            sp.life -= (float)dt;
+            sp.spin += 240.f * (float)dt;
+        }
+        List<Spark> alive;
+        for (auto& sp : sparks) if (sp.life > 0) alive.push_back(sp);
+        sparks = alive;
+    }
+
+    void drawEffects(sf::RenderWindow& w) {
+        for (auto& sp : sparks) {
+            float a = clamp01(sp.life / sp.max);
+            sf::Color c = sp.gold ? sf::Color(255, 214, 90) : sf::Color(255, 250, 230);
+            drawStar(w, sp.p, sp.size * (0.4f + 0.6f * a), withAlpha(c, a), sp.spin);
+        }
+        if (level->status == LevelStatus::Won && endTimer >= 0) {
+            float a = clamp01((float)endTimer / 0.4f) * (1.f - clamp01(((float)endTimer - 0.8f) / 0.6f));
+            sf::FloatRect cr = canvasRect();
+            drawText(w, app.fonts.bold, "VAULT CRACKED!", cr.left + cr.width / 2.f + 2.f, cr.top + 22.f, 40,
+                     withAlpha(sf::Color(0, 0, 0), a * 0.6f), true);
+            drawText(w, app.fonts.bold, "VAULT CRACKED!", cr.left + cr.width / 2.f, cr.top + 20.f, 40,
+                     withAlpha(Theme::Gold(), a), true);
+        }
+        if (level->status == LevelStatus::Lost && endTimer >= 0) {   // red alarm wash
+            float a = 0.25f * (0.5f + 0.5f * (float)std::sin(clockT * 10.0));
+            sf::RectangleShape wash(app.size());
+            wash.setFillColor(withAlpha(Theme::Violation(), a));
+            w.draw(wash);
+        }
+    }
+
     void update(double dt) override {
         clockT += dt;
         anim.update(dt);
+        updateEffects(dt);
         if (hintTimer > 0) hintTimer -= dt;
         if (level->status == LevelStatus::Playing && level->timed) {
             std::string bt = preTree();
@@ -326,7 +400,7 @@ public:
         }
         if (endTimer >= 0 && anim.finished()) {
             endTimer += dt;
-            if (endTimer > 0.9) {
+            if (endTimer > (level->status == LevelStatus::Won ? 1.5 : 1.1)) {
                 app.switchTo(app.makeResult(mv(level)));
                 return;
             }
@@ -350,17 +424,28 @@ public:
             const ScoreState& s = level->score;
             drawText(w, f.bold, "ALARM", x, y, 13, Theme::Dim());
             float frac = s.capacity > 0 ? minOf(1.f, (float)s.alarm / s.capacity) : 0.f;
-            sf::RectangleShape bg(sf::Vector2f(width - 60, 18));
-            bg.setPosition(x + 60, y);
-            bg.setFillColor(sf::Color(40, 40, 52));
-            bg.setOutlineThickness(1);
-            bg.setOutlineColor(Theme::PanelEdge());
-            w.draw(bg);
-            sf::RectangleShape fg(sf::Vector2f((width - 60) * frac, 18));
-            fg.setPosition(x + 60, y);
-            fg.setFillColor(frac < 0.6f ? Theme::Balanced() : frac < 0.85f ? Theme::Warning() : Theme::Violation());
-            w.draw(fg);
-            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), x + 60 + (width - 60) / 2, y, 13, Theme::Text(), true);
+            sf::FloatRect bar(x + 60, y, width - 60, 18);
+            if (frac >= 0.85f) {                       // nearly caught: the meter throbs red
+                float pulse = 0.5f + 0.5f * (float)std::sin(clockT * 9.0);
+                drawGlow(w, bar, 9.f, Theme::Violation(), 0.5f + 0.5f * pulse);
+            }
+            if (alarmBumpT > 0) drawGlow(w, bar, 9.f, Theme::Warning(), (float)(alarmBumpT / 0.3));
+            drawRoundRect(w, bar, 9.f, sf::Color(34, 34, 46), Theme::PanelEdge(), 1.f);
+            sf::Color fc = frac < 0.6f ? Theme::Balanced() : frac < 0.85f ? Theme::Warning() : Theme::Violation();
+            if (frac > 0.f) {
+                sf::FloatRect fill(bar.left, bar.top, maxOf(bar.height, bar.width * frac), bar.height);
+                drawRoundRect(w, fill, 9.f, fc, sf::Color::Transparent);
+                drawRoundRect(w, sf::FloatRect(fill.left + 3, fill.top + 2, fill.width - 6, 6), 3.f,
+                              sf::Color(255, 255, 255, 50), sf::Color::Transparent);
+            }
+            for (int k = 1; k < 10; ++k) {            // tick marks every 10 %
+                sf::RectangleShape tick(sf::Vector2f(1.f, 5.f));
+                tick.setPosition(bar.left + bar.width * k / 10.f, bar.top + bar.height - 5.f);
+                tick.setFillColor(sf::Color(0, 0, 0, 90));
+                w.draw(tick);
+            }
+            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2 + 1, y + 1, 13, sf::Color(0, 0, 0, 140), true);
+            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2, y, 13, Theme::Text(), true);
             y += 26;
             drawText(w, f.regular, "Steps taken " + std::to_string(s.steps) + " / max steps " + std::to_string(s.capacity) +
                                        "  (optimal " + std::to_string(s.optimal) + ")", x, y, 14, Theme::Text());
@@ -419,6 +504,8 @@ public:
         // ----- canvas
         sf::FloatRect cr = canvasRect();
         drawPanel(w, cr, sf::Color(22, 24, 36), Theme::PanelEdge());
+        drawVaultFloor(w, cr);
+        if (shakeT > 0) drawGlow(w, cr, 8.f, Theme::Violation(), (float)minOf(1.0, shakeT / 0.4));
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame();
         bool animating = anim.active() && !anim.finished();
@@ -447,7 +534,14 @@ public:
             auto pos = app.layout.layoutTree(sc.cur->snap);
             if (!pos.empty()) { canvas.fit(pos); fitted = true; }
         }
-        w.setView(canvas.view);
+        if (shakeT > 0) {                          // shake the vault (view only; hit tests use the real view)
+            float amp = 9.f * (float)(shakeT / 0.4) * canvas.zoom;
+            sf::View v = canvas.view;
+            v.move(amp * (float)std::sin(clockT * 70.0), amp * 0.4f * (float)std::cos(clockT * 53.0));
+            w.setView(v);
+        } else {
+            w.setView(canvas.view);
+        }
         lastPositions = app.renderer.drawTree(w, sc);
         lastGhosts = app.renderer.ghostPositions(sc, lastPositions);
         app.renderer.drawGhosts(w, lastGhosts, canvas.toWorld(w, sf::Mouse::getPosition(w)));
@@ -504,23 +598,46 @@ public:
         // ----- bottom: toolbar + scrubber + event log
         sf::FloatRect bp = bottomPanel();
         float ty = bp.top;
-        layoutButtons(toolButtons, bp.left, ty, bp.width - 220, 30, 6, &f.regular, 14);
+        // toolbar row(s); everything below is placed from where the buttons end,
+        // so nothing can overlap even if the window is narrow
+        float rowEnd = layoutButtons(toolButtons, bp.left, ty, bp.width - 220, 30, 6, &f.regular, 14);
         for (auto& b : toolButtons) b.draw(w, f, app.mouse);
         speedSlider.rect = sf::FloatRect(bp.left + bp.width - 200, ty + 14, 190, 12);
         char sp[16];
         snprintf(sp, sizeof sp, "x%.2f", app.save.speed);
         speedSlider.draw(w, f, sp);
-        scrubber = sf::FloatRect(bp.left, ty + 38, bp.width, 10);
+        scrubber = sf::FloatRect(bp.left, rowEnd + 8, bp.width, 10);
         drawPanel(w, scrubber, sf::Color(40, 40, 52), Theme::PanelEdge());
-        sf::RectangleShape prog(sf::Vector2f(scrubber.width * anim.progress(), scrubber.height));
-        prog.setPosition(scrubber.left, scrubber.top);
-        prog.setFillColor(Theme::Gold());
-        w.draw(prog);
-        drawText(w, f.regular, "frame " + std::to_string(anim.active() ? anim.index() : 0) + "/" +
-                                   std::to_string(anim.active() ? anim.count() - 1 : 0), scrubber.left + scrubber.width - 4, ty + 50, 11, Theme::Dim());
-        drawEventLog(w, f, sf::FloatRect(bp.left, ty + 66, bp.width, bp.height - 66), history, anim);
+        float shown = anim.active() ? anim.progress() : 0.f;
+        if (shown > 0.f)
+            drawRoundRect(w, sf::FloatRect(scrubber.left, scrubber.top, maxOf(scrubber.height, scrubber.width * shown),
+                                           scrubber.height), 5.f, Theme::Gold(), sf::Color::Transparent);
+        std::string fr = "event " + std::to_string(anim.active() ? anim.index() : 0) + " / " +
+                         std::to_string(anim.active() ? anim.count() - 1 : 0);
+        drawText(w, f.regular, fr, scrubber.left + scrubber.width - textWidth(f.regular, fr, 11) - 2,
+                 scrubber.top + 12, 11, Theme::Dim());
+        float logTop = scrubber.top + 28;
+        drawEventLog(w, f, sf::FloatRect(bp.left, logTop, bp.width, bp.top + bp.height - logTop), history, anim);
 
         drawHud(w);
+        drawEffects(w);
+    }
+
+    // faint stone-tile grid on the canvas floor
+    void drawVaultFloor(sf::RenderWindow& w, sf::FloatRect cr) {
+        sf::Color c(255, 255, 255, 7);
+        for (float gx = cr.left + 40.f; gx < cr.left + cr.width - 4.f; gx += 40.f) {
+            sf::RectangleShape l(sf::Vector2f(1.f, cr.height - 8.f));
+            l.setPosition(gx, cr.top + 4.f);
+            l.setFillColor(c);
+            w.draw(l);
+        }
+        for (float gy = cr.top + 40.f; gy < cr.top + cr.height - 4.f; gy += 40.f) {
+            sf::RectangleShape l(sf::Vector2f(cr.width - 8.f, 1.f));
+            l.setPosition(cr.left + 4.f, gy);
+            l.setFillColor(c);
+            w.draw(l);
+        }
     }
 };
 

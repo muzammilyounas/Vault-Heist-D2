@@ -59,9 +59,9 @@ int App::run() {
         }
         double dt = clock.restart().asSeconds();
         if (dt > 0.1) dt = 0.1;
-        if (next_) { screen_ = mv(next_); continue; }
+        if (next_) { screen_ = mv(next_); fade_ = 0; continue; }
         screen_->update(dt);
-        if (next_) { screen_ = mv(next_); continue; }
+        if (next_) { screen_ = mv(next_); fade_ = 0; continue; }
         window.clear(Theme::Background());
         window.setView(uiView_);
         screen_->draw(window);
@@ -69,6 +69,12 @@ int App::run() {
         if (!loadError.empty()) {
             drawPanel(window, sf::FloatRect(20, size().y - 90, size().x - 40, 70), sf::Color(80, 20, 20), Theme::Error());
             drawWrapped(window, fonts.regular, "Setup problem: " + loadError, 30, size().y - 82, 14, Theme::Text(), size().x - 60);
+        }
+        fade_ += dt;
+        if (fade_ < 0.3) {                         // smooth fade-in after every screen change
+            sf::RectangleShape veil(size());
+            veil.setFillColor(sf::Color(8, 8, 14, (sf::Uint8)(255.0 * (1.0 - fade_ / 0.3))));
+            window.draw(veil);
         }
         window.display();
     }

@@ -23,7 +23,25 @@ List<std::string> wrapText(const sf::Font& f, const std::string& s, unsigned siz
 // Draws wrapped text, returns the y after the last line.
 float drawWrapped(sf::RenderTarget& t, const sf::Font& f, const std::string& s, float x, float y, unsigned size,
                   sf::Color c, float maxWidth, float lineGap = 4.f);
+// Rounded, shadowed panel (the radius shrinks automatically for thin bars).
 void drawPanel(sf::RenderTarget& t, sf::FloatRect r, sf::Color fill, sf::Color edge);
+// Rounded rectangle without shadow.
+void drawRoundRect(sf::RenderTarget& t, sf::FloatRect r, float radius, sf::Color fill, sf::Color edge,
+                   float thickness = 1.5f);
+// Soft halo around a rectangle (a few widening translucent outlines); strength 0..1.
+void drawGlow(sf::RenderTarget& t, sf::FloatRect r, float radius, sf::Color c, float strength);
+// Five-pointed star centred at c; rotation in degrees.
+void drawStar(sf::RenderTarget& t, sf::Vector2f c, float outer, sf::Color fill, float rotation = 0.f,
+              sf::Color edge = sf::Color::Transparent, float thickness = 0.f);
+// Colour helpers
+sf::Color withAlpha(sf::Color c, float a01);
+sf::Color lighten(sf::Color c, float amount01);   // mix towards white
+sf::Color darken(sf::Color c, float amount01);    // mix towards black
+// Easing used by the cosmetic animations (t in 0..1)
+float easeOutBack(float t);
+float clamp01(float t);
+// Deterministic pseudo-random value in 0..1 for index i (sparkle positions etc.)
+float hash01(int i);
 
 struct Button {
     sf::FloatRect rect;

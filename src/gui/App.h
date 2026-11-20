@@ -91,4 +91,5 @@ private:
     Box<Screen> screen_, next_;
     bool quit_ = false;
     sf::View uiView_;
+    double fade_ = 0;              // seconds since the current screen appeared (fade-in)
 };

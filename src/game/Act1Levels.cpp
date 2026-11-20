@@ -62,8 +62,10 @@ public:
     }
     List<std::string> info() const override {
         return {"Patrol rule: " + orders[minOf(round, orders.size() - 1)],
-                "preorder = room, left, right   inorder = left, room, right",
-                "postorder = left, right, room  levelorder = top to bottom, left to right",
+                "preorder = room, left, right",
+                "inorder = left, room, right",
+                "postorder = left, right, room",
+                "levelorder = top to bottom, left to right",
                 "Your route so far: " + joinInts(t.valuesOf(clicked))};
     }
     NodeDecor decorate(int id) const override {

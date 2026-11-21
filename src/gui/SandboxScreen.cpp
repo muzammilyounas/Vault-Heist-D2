@@ -17,7 +17,14 @@ struct Kind { static constexpr int Binary = 0, BST = 1, AVL = 2, Heap = 3; };   
 const char* kindName(int k) { return k == Kind::Binary ? "Binary" : k == Kind::BST ? "BST" : k == Kind::AVL ? "AVL" : "MaxHeap"; }
 
 class SandboxScreen : public Screen, public DecorSource {
+public:
+    const char* pageName() const override { return "Sandbox"; }
+    bool graphInsideView() const override { return canvas.graphInside(lastPositions); }
+    float canvasZoom() const override { return canvas.zoom; }
+    bool ownsClickSound() const override { return canvasRect().contains(app.mouse); }
+private:
     size_t lastAnimIdx = (size_t)-1;
+    double frameDt = 1.0 / 60.0;
     BuildingBackground building_;   // animated building with patrollers behind the tree / heap
     int kind = Kind::BST;
     BinaryTree bt;
@@ -337,6 +344,7 @@ public:
         relink();
         input.placeholder = "numbers, e.g. 42  or  10 30";
         input.maxLen = 60;
+        input.numbersOnly = true;
         speedSlider.label = "Animation speed";
         speedSlider.value = (float)((app.save.speed - 0.25) / 2.75);
         // restore the saved sandbox structure (validator runs before use)
@@ -367,16 +375,18 @@ public:
             else if (e.key.code == sf::Keyboard::Space) anim.togglePlay();
             else if (e.key.code == sf::Keyboard::Left) anim.stepBack();
             else if (e.key.code == sf::Keyboard::Right) anim.stepForward();
+            else if (e.key.code == sf::Keyboard::F) fitted = false;                  // Fit [F]
             else if (e.key.code == sf::Keyboard::Enter) op(kind == Kind::Binary ? "Add Left" : "Insert");
             return;
         }
-        if (e.type == sf::Event::MouseWheelScrolled && canvas.contains(m)) {
-            canvas.zoomAt(w, sf::Vector2i(e.mouseWheelScroll.x, e.mouseWheelScroll.y), e.mouseWheelScroll.delta > 0 ? 0.9f : 1.1f);
+        if (e.type == sf::Event::MouseWheelScrolled && e.mouseWheelScroll.wheel == sf::Mouse::VerticalWheel && canvas.contains(m)) {
+            canvas.wheel(w, sf::Vector2i(e.mouseWheelScroll.x, e.mouseWheelScroll.y), e.mouseWheelScroll.delta);
             return;
         }
         if (e.type == sf::Event::MouseButtonPressed) {
             sf::Vector2i px(e.mouseButton.x, e.mouseButton.y);
             if (e.mouseButton.button != sf::Mouse::Left) { if (canvas.contains(m)) canvas.startPan(px); return; }
+            if (input.clearHit(m)) { input.text.clear(); return; }
             for (auto& b : typeButtons)
                 if (b.contains(m)) {
                     std::string k = b.id.substr(5);
@@ -419,6 +429,7 @@ public:
 
     void update(double dt) override {
         clockT += dt;
+        frameDt = dt;
         anim.update(dt);
         app.animSound(anim, lastAnimIdx);
         buildButtons();
@@ -429,7 +440,8 @@ public:
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         drawRole(w, f, TypeRole::Heading, "SANDBOX", 14, 6, 26, false);
-        drawText(w, f.regular, status, 14.f + roleWidth(f, TypeRole::Heading, "SANDBOX", 26) + 18.f, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
+        float sx0 = 14.f + roleWidth(f, TypeRole::Heading, "SANDBOX", 26) + 18.f;
+        drawText(w, f.regular, ellipsize(f.regular, status, 14, canvasRect().left + canvasRect().width - sx0), sx0, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
         sf::FloatRect cr = canvasRect();
         drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
         building_.draw(w, cr, 1, 2, 7u, app.time());
@@ -451,6 +463,11 @@ public:
         sc.showHeightBadge = kind == Kind::BST || kind == Kind::Binary;
         sc.pulse = 0.5f + 0.5f * (float)std::sin(clockT * 6);
         if (!fitted) { auto pos = app.layout.layoutTree(sc.cur->snap); if (!pos.empty()) { canvas.fit(pos); fitted = true; } }
+        {   // follow BEFORE drawing, using the layouts of both ends of the animation step, so no frame ever shows the graph outside the picture
+            List<NodePos> hull = app.layout.layoutTree(sc.cur->snap);
+            if (sc.prev && sc.prev != sc.cur) for (auto& np : app.layout.layoutTree(sc.prev->snap)) hull.push_back(np);
+            canvas.follow(hull, frameDt);
+        }
         w.setView(canvas.view);
         lastPositions = app.renderer.drawTree(w, sc);
         app.useUiView();
@@ -468,9 +485,7 @@ public:
         layoutButtons(toolButtons, bp.left, bp.top, bp.width - 220, 30, 6, &f.regular, 14);
         for (auto& b : toolButtons) b.draw(w, f, app.mouse);
         speedSlider.rect = sf::FloatRect(bp.left + bp.width - 200, bp.top + 14, 190, 12);
-        char sp[16];
-        snprintf(sp, sizeof sp, "x%.2f", app.save.speed);
-        speedSlider.draw(w, f, sp);
+        speedSlider.draw(w, f, speedLabel(app.save.speed));
         drawEventLog(w, f, sf::FloatRect(bp.left, bp.top + 40, bp.width, bp.height - 40), history, anim);
 
         // right panel: type switch, input, operations, info
@@ -483,7 +498,7 @@ public:
         drawText(w, f.ui(), "INPUT", x, y, 13, Theme::Gold());
         input.rect = sf::FloatRect(x, y + 18, width, 34);
         input.focused = true;
-        input.draw(w, f);
+        input.draw(w, f, app.time());
         y += 62;
         drawText(w, f.ui(), "OPERATIONS", x, y, 13, Theme::Gold());
         y = layoutButtons(opButtons, x, y + 18, width, 32, 6, &f.regular, 14) + 14;

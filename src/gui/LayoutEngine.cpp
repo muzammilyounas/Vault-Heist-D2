@@ -101,10 +101,71 @@ void TreeSnap::finish() {
 }
 
 // ---------------------------------------------------------------------------
+namespace {
+// Reingold-Tilford style tidy layout. For every subtree we keep its horizontal extent on each level (relative to its root), so two sibling
+// subtrees are pushed apart only as far as their contours really need. A tree is then about as wide as its widest level instead of as wide
+// as its node count, which keeps big graphs much larger on screen.
+struct Contour {
+    List<float> lo, hi;       // index 0 = the subtree root's own level
+};
+
+Contour buildContour(const TreeSnap& s, int v, float sep, List<float>& rel) {
+    Contour c;
+    if (v < 0) return c;
+    const SnapNode& nd = s.nodes[(size_t)v];
+    Contour cl = buildContour(s, nd.left, sep, rel);
+    Contour cr = buildContour(s, nd.right, sep, rel);
+    c.lo.push_back(0.f);
+    c.hi.push_back(0.f);
+    size_t hl = cl.lo.size(), hr = cr.lo.size();
+    if (hl == 0 && hr == 0) return c;
+    float offL = 0.f, offR = 0.f;
+    if (hl > 0 && hr > 0) {
+        float d = sep;                                           // minimum distance between the two child roots
+        size_t m = hl < hr ? hl : hr;
+        for (size_t k = 0; k < m; ++k) {
+            float need = cl.hi[k] - cr.lo[k] + sep;
+            if (need > d) d = need;
+        }
+        offL = -d / 2.f;
+        offR = d / 2.f;
+    } else if (hl > 0) offL = -sep / 2.f;
+    else offR = sep / 2.f;
+    if (hl > 0) rel[(size_t)nd.left] = offL;
+    if (hr > 0) rel[(size_t)nd.right] = offR;
+    size_t h = hl > hr ? hl : hr;
+    for (size_t k = 0; k < h; ++k) {
+        float lo, hi;
+        if (k < hl && k < hr) {
+            lo = cl.lo[k] + offL < cr.lo[k] + offR ? cl.lo[k] + offL : cr.lo[k] + offR;
+            hi = cl.hi[k] + offL > cr.hi[k] + offR ? cl.hi[k] + offL : cr.hi[k] + offR;
+        } else if (k < hl) { lo = cl.lo[k] + offL; hi = cl.hi[k] + offL; }
+        else { lo = cr.lo[k] + offR; hi = cr.hi[k] + offR; }
+        c.lo.push_back(lo);
+        c.hi.push_back(hi);
+    }
+    return c;
+}
+} // namespace
+
 List<NodePos> LayoutEngine::layoutTree(const TreeSnap& s) const {
     List<NodePos> out;
-    out.reserve(s.nodes.size());
-    for (auto& n : s.nodes) out.push_back({n.id, {n.inorder * spacing, n.depth * levelGap}});
+    size_t n = s.nodes.size();
+    out.reserve(n);
+    if (n == 0) return out;
+    if (s.root < 0 || s.nodes[(size_t)s.root].height > 2500) {          // absurdly deep chain: the simple inorder layout (no recursion)
+        for (auto& nd : s.nodes) out.push_back({nd.id, {nd.inorder * spacing, nd.depth * levelGap}});
+        return out;
+    }
+    List<float> rel, x;
+    rel.assign(n, 0.f);
+    x.assign(n, 0.f);
+    buildContour(s, s.root, spacing * 1.35f, rel);                       // neighbours on one level are at least 1.35 * spacing apart (room for badges and markers)
+    for (size_t i = 0; i < n; ++i) {                                      // parents always come before their children in storage order
+        int p = s.nodes[i].parent;
+        x[i] = p >= 0 ? x[(size_t)p] + rel[i] : 0.f;
+    }
+    for (size_t i = 0; i < n; ++i) out.push_back({s.nodes[i].id, {x[i], s.nodes[i].depth * levelGap}});
     return out;
 }
 

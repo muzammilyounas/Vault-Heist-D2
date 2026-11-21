@@ -19,6 +19,9 @@ unsigned fitSize(const Typography& ty, const sf::Font& f, const std::string& tex
 }
 
 class TypographyScreen : public Screen {
+public:
+    const char* pageName() const override { return "Typography"; }
+private:
     int page = 0;                 // 0 proposed system, 1 logo fonts, 2 buttons and HUD fonts, 3 effect strength
     int bg = 1;                   // backdrop: 0 full dungeon, 1 dimmed (as in the menus), 2 dark
     double t = 0;

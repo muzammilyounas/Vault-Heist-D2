@@ -114,11 +114,46 @@ bool MaxHeap::shrink() {
 }
 
 void MaxHeap::insert(int value) {
-    if (heapSize_ < (int)a_.size()) a_.resize(heapSize_);   // a new PQ phase drops the sorted region
+    std::string dropped;                                     // the sorted region that is dropped, remembered for undo
+    if (heapSize_ < (int)a_.size()) {
+        for (size_t i = (size_t)heapSize_; i < a_.size(); ++i) dropped += (i > (size_t)heapSize_ ? " " : "") + std::to_string(a_[i]);
+        a_.resize(heapSize_);                                // a new PQ phase drops the sorted region
+    }
     a_.push_back(value);
     ++heapSize_;
-    if (logging()) emit({EventType::HEAP_SIZE_CHANGE, -1, -1, heapSize_ - 1, heapSize_});
+    if (logging()) emit({EventType::HEAP_SIZE_CHANGE, -1, -1, heapSize_ - 1, heapSize_, dropped});
     siftUp(heapSize_ - 1);
+}
+
+bool MaxHeap::undoEvents(const List<Event>& events) {
+    for (size_t k = events.size(); k-- > 0;) {
+        const Event& e = events[k];
+        if (e.type == EventType::HEAP_SWAP) {
+            if (e.a < 0 || e.b < 0 || e.a >= (int)a_.size() || e.b >= (int)a_.size()) return false;
+            if (a_[(size_t)e.a] != e.d || a_[(size_t)e.b] != e.c) return false;      // the swap must be exactly what is in the array
+            a_[(size_t)e.a] = e.c;
+            a_[(size_t)e.b] = e.d;
+        } else if (e.type == EventType::HEAP_SIZE_CHANGE) {
+            int oldSize = e.c, newSize = e.d;
+            if (heapSize_ != newSize) return false;
+            if (newSize > oldSize) {                                                   // an insert: remove the appended element
+                if ((int)a_.size() != newSize) return false;
+                a_.pop_back();
+                size_t i = 0;                                                          // restore the sorted region insert had dropped
+                while (i < e.text.size()) {
+                    while (i < e.text.size() && e.text[i] == ' ') ++i;
+                    bool neg = i < e.text.size() && e.text[i] == '-';
+                    if (neg) ++i;
+                    int v = 0;
+                    bool any = false;
+                    while (i < e.text.size() && e.text[i] >= '0' && e.text[i] <= '9') { v = v * 10 + (e.text[i] - '0'); ++i; any = true; }
+                    if (any) a_.push_back(neg ? -v : v);
+                }
+            }
+            heapSize_ = oldSize;
+        }
+    }
+    return true;
 }
 
 void MaxHeap::heapSortInPlace() {

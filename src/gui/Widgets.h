@@ -49,6 +49,8 @@ void drawGlow(sf::RenderTarget& t, sf::FloatRect r, float radius, sf::Color c, f
 void drawStar(sf::RenderTarget& t, sf::Vector2f c, float outer, sf::Color fill, float rotation = 0.f,
               sf::Color edge = sf::Color::Transparent, float thickness = 0.f);
 // Colour helpers
+// text shortened with "..." so that it is never wider than maxW pixels
+std::string ellipsize(const sf::Font& f, const std::string& s, unsigned size, float maxW);
 sf::Color withAlpha(sf::Color c, float a01);
 sf::Color lighten(sf::Color c, float amount01);   // mix towards white
 sf::Color darken(sf::Color c, float amount01);    // mix towards black
@@ -74,6 +76,9 @@ struct Button {
 float layoutButtons(List<Button>& b, float x, float y, float width, float h = 34.f, float gap = 8.f,
                     const sf::Font* font = nullptr, unsigned size = 15);
 
+// "x1.25"-style label for the animation speed (integer arithmetic: no printf family needed)
+std::string speedLabel(double speed);
+
 struct Slider {
     sf::FloatRect rect;
     float value = 0.5f;      // 0..1
@@ -92,7 +97,10 @@ struct TextBox {
     bool focused = false;
     std::string placeholder;
     size_t maxLen = 40;
-    void draw(sf::RenderTarget& t, const Fonts& f) const;
+    bool numbersOnly = false;      // accept only digits, '-', ',' and spaces (letters stay free for hotkeys such as F = Fit)
+    // `time` drives the blinking caret and the glow of a focused box. A small round "x" appears on the right while there is text.
+    void draw(sf::RenderTarget& t, const Fonts& f, double time = 0.0) const;
+    bool clearHit(sf::Vector2f p) const;           // the little "x" was clicked (empties the box)
     void typeChar(unsigned unicode);   // handles backspace (8)
     List<int> ints() const;     // all integers in the text
 };

@@ -1,7 +1,6 @@
 #include "../core/Algo.h"
 #include "../core/Box.h"
 #include "Validator.h"
-#include <climits>
 
 std::string ValidationResult::summary() const {
     if (ok) return "valid";
@@ -64,7 +63,8 @@ ValidationResult checkBST(const BST& t) {
     // each node must lie strictly inside (lo, hi) inherited from its ancestors
     struct Item { const TreeNode* n; long long lo, hi; };
     List<Item> st;
-    if (t.root()) st.push_back({t.root(), LLONG_MIN, LLONG_MAX});
+    const long long kNoBound = 1LL << 62;     // far outside the int range of any key (keeps <climits> out of the project)
+    if (t.root()) st.push_back({t.root(), -kNoBound, kNoBound});
     while (!st.empty()) {
         Item it = st.back();
         st.pop_back();

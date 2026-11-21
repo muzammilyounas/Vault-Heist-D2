@@ -13,6 +13,9 @@ namespace {
 
 class BackgroundGalleryScreen : public Screen {
 public:
+    const char* pageName() const override { return "BackgroundGallery"; }
+private:
+public:
     explicit BackgroundGalleryScreen(App& a) : Screen(a) {}
     void handle(const sf::Event& e) override {
         if (e.type == sf::Event::KeyPressed) {

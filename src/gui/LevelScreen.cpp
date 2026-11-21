@@ -15,6 +15,9 @@
 namespace {
 
 class LevelScreen : public Screen {
+public:
+    const char* pageName() const override { return "Level"; }
+private:
     Box<Level> level;
     List<Box<Level>> undoStack;
     AnimationController anim;
@@ -28,6 +31,8 @@ class LevelScreen : public Screen {
     Hint hint;
     double hintTimer = 0, clockT = 0, endTimer = -1;
     size_t lastAnimIdx = (size_t)-1;
+    double frameDt = 1.0 / 60.0;
+    Rng wrongRng{20261121};          // picks which wrong move the dev autoplay makes (deterministic)
     bool wasFrozen = false, wasGhost = false;
     double playClock = 0;                    // seconds played on this level; the TIMEFREEZE cheat stops it
     // TREASURE EYE: hidden values are shown and the correct next target is highlighted for the whole level
@@ -188,6 +193,108 @@ class LevelScreen : public Screen {
         startLevel();
         app.sfx(Sfx::Sting);
     }
+    // ---- dev autoplay hooks (see Screen). All moves go through act(), exactly like a real click, so sounds, animations, the alarm and the
+    // background react as in real play.
+    bool autoIdle() const override { return anim.finished() && !draggingNode; }
+    int autoStatus() const override { return level->status; }
+    void autoHint() override { if (level->status == LevelStatus::Playing) showHint(); }
+    bool autoCorrect() override {
+        if (level->status != LevelStatus::Playing) return false;
+        bool did = false;
+        act([&] { did = level->autoStep(); });
+        return did;
+    }
+    int plannedId_ = -1;             // the room / cell the cursor is travelling to (demo mode)
+    bool autoPrepare(bool mistake, sf::Vector2f& ui) override {
+        plannedId_ = -1;
+        if (level->status != LevelStatus::Playing) return false;
+        List<int> right = level->hint().nodes;
+        auto isRight = [&](int id) { for (size_t i = 0; i < right.size(); ++i) if (right[i] == id) return true; return false; };
+        int id = -1;
+        if (!mistake) { if (!right.empty()) id = right[0]; }
+        else {
+            List<int> cand;
+            if (isHeap()) { for (int i = 0; i < level->heap()->arraySize(); ++i) if (!isRight(i)) cand.push_back(i); }
+            else if (level->tree()) { for (int r : level->tree()->preorder()) if (!isRight(r)) cand.push_back(r); }
+            if (!cand.empty()) id = cand[(size_t)wrongRng.range(0, (int)cand.size() - 1)];
+        }
+        if (id < 0) return false;
+        if (isHeap()) {
+            if (id >= (int)cellRects.size()) return false;
+            ui = sf::Vector2f(cellRects[(size_t)id].left + cellRects[(size_t)id].width / 2.f, cellRects[(size_t)id].top + cellRects[(size_t)id].height / 2.f);
+        } else {
+            sf::Vector2f wp;
+            if (!LayoutEngine::find(lastPositions, id, wp)) return false;
+            sf::Vector2i px = app.window.mapCoordsToPixel(wp, canvas.view);
+            ui = sf::Vector2f((float)px.x, (float)px.y);
+            if (!canvas.area.contains(ui)) return false;
+        }
+        plannedId_ = id;
+        return true;
+    }
+    bool autoMistake() override {
+        if (level->status != LevelStatus::Playing) return false;
+        int pen0 = level->score.penalties;
+        auto cost = [&] { return level->score.penalties > pen0; };
+        List<int> right = level->hint().nodes;
+        auto isRight = [&](int id) { for (size_t i = 0; i < right.size(); ++i) if (right[i] == id) return true; return false; };
+        if (level->wantsNumber()) {                                          // heights / diameter: type a wrong number
+            act([&] { level->enterNumber(97 + wrongRng.range(0, 9)); });
+            if (cost()) return true;
+        }
+        List<GhostSlot> gs = level->ghosts();                                 // insert level: click a slot that is probably wrong
+        for (size_t k = 0; k < gs.size() && !cost(); ++k) {
+            GhostSlot g = gs[(size_t)wrongRng.range(0, (int)gs.size() - 1)];
+            act([&] { level->clickGhost(g.parentId, g.side); });
+            if (cost()) return true;
+            break;
+        }
+        List<int> cand;                                                       // rooms / array cells that are not the right answer
+        if (isHeap()) { for (int i = 0; i < level->heap()->arraySize(); ++i) if (!isRight(i)) cand.push_back(i); }
+        else if (level->tree()) { for (int id : level->tree()->preorder()) if (!isRight(id)) cand.push_back(id); }
+        shuffleList(cand, wrongRng);
+        for (size_t k = 1; plannedId_ >= 0 && k < cand.size(); ++k)                       // the room the cursor went to goes first
+            if (cand[k] == plannedId_) { int t = cand[0]; cand[0] = cand[k]; cand[k] = t; break; }
+        plannedId_ = -1;
+        for (size_t k = 0; k < cand.size() && k < 8; ++k) {
+            int c = cand[k];
+            if (isHeap()) {                                                   // two clicks: an invalid swap
+                act([&] { level->clickCell(c); });
+                int d = cand[(k + 1) % cand.size()];
+                act([&] { level->clickCell(d); });
+            } else if (level->allowsDrag() && cand.size() > 1) {
+                int d = cand[(k + 1) % cand.size()];
+                act([&] { level->dragNode(c, d); });
+            } else {
+                act([&] { level->clickNode(c); });
+                if (!cost() && level->wantsNumber()) act([&] { level->enterNumber(97 + wrongRng.range(0, 9)); });   // select a room, give a wrong height
+            }
+            if (cost()) return true;
+        }
+        List<int> tk = level->tokens();                                       // reconstruction: drop a value token into a wrong room
+        if (!tk.empty() && level->tree()) {
+            List<int> ids = level->tree()->preorder();
+            for (int tries = 0; tries < 8 && !ids.empty(); ++tries) {
+                int ti = wrongRng.range(0, (int)tk.size() - 1), slot = ids[(size_t)wrongRng.range(0, (int)ids.size() - 1)];
+                act([&] { level->dropToken(ti, slot); });
+                if (cost()) return true;
+            }
+        }
+        List<std::string> bs = level->buttons();                              // last resort: a level-specific button (never the Auto ones)
+        for (size_t k = 0; k < bs.size(); ++k) {
+            if (bs[k].find("Auto") != std::string::npos || bs[k].find("Heap Sort") != std::string::npos) continue;
+            act([&] { level->pressButton(bs[k]); });
+            if (cost()) return true;
+        }
+        return cost();
+    }
+    std::string autoInfo() const override {
+        return "id=" + level->def.id + " status=" + std::to_string(level->status) + " alarm=" + std::to_string(level->score.alarm) + "/" +
+               std::to_string(level->score.capacity) + " penalties=" + std::to_string(level->score.penalties) + " steps=" + std::to_string(level->score.steps) +
+               " stars=" + std::to_string(level->stars()) + " score=" + std::to_string(level->finalScore());
+    }
+    bool graphInsideView() const override { return canvas.graphInside(lastPositions); }
+    float canvasZoom() const override { return canvas.zoom; }
     bool ownsClickSound() const override { return canvasRect().contains(app.mouse); }
 
     void startLevel() {
@@ -262,6 +369,7 @@ public:
         speedSlider.label = "Animation speed";
         speedSlider.value = (float)((app.save.speed - 0.25) / 2.75);
         numberBox.placeholder = "type a number";
+        numberBox.numbersOnly = true;
         startLevel();
     }
 
@@ -302,8 +410,8 @@ public:
             }
             return;
         }
-        if (e.type == sf::Event::MouseWheelScrolled && canvas.contains(m)) {
-            canvas.zoomAt(w, sf::Vector2i(e.mouseWheelScroll.x, e.mouseWheelScroll.y), e.mouseWheelScroll.delta > 0 ? 0.9f : 1.1f);
+        if (e.type == sf::Event::MouseWheelScrolled && e.mouseWheelScroll.wheel == sf::Mouse::VerticalWheel && canvas.contains(m)) {
+            canvas.wheel(w, sf::Vector2i(e.mouseWheelScroll.x, e.mouseWheelScroll.y), e.mouseWheelScroll.delta);
             return;
         }
         if (e.type == sf::Event::MouseButtonPressed) {
@@ -316,6 +424,7 @@ public:
             for (auto& b : toolButtons) if (b.enabled && b.contains(m)) { press(b.id); return; }
             if (speedSlider.press(m)) return;
             if (scrubber.contains(m)) { scrubbing = true; anim.seek((m.x - scrubber.left) / scrubber.width); return; }
+            if (numberBox.clearHit(m)) { numberBox.text.clear(); return; }
             numberBox.focused = numberBox.rect.contains(m);
             for (size_t i = 0; i < tokenRects.size(); ++i)
                 if (tokenRects[i].contains(m)) { tokenDrag = (int)i; tokenPos = m; return; }
@@ -503,6 +612,7 @@ public:
 
     void update(double dt) override {
         clockT += dt;
+        frameDt = dt;
         anim.update(dt);
         app.animSound(anim, lastAnimIdx);
         {   // quiet siren while the alarm is nearly full; a "thaw" when TIMEFREEZE / GHOSTMODE end
@@ -710,7 +820,7 @@ public:
             y += 20;
             numberBox.rect = sf::FloatRect(x, y, 140, 34);
             numberBox.focused = true;
-            numberBox.draw(w, f);
+            numberBox.draw(w, f, app.time());
             levelButtons.back().rect = sf::FloatRect(x + 150, y, 120, 34);
             y += 44;
             List<Button> others;
@@ -730,7 +840,8 @@ public:
         const Fonts& f = app.fonts;
         // title bar
         drawRole(w, f, TypeRole::Heading, "VAULT HEIST", 14, 6, 26, false);
-        drawText(w, f.regular, level->def.mission, 14.f + roleWidth(f, TypeRole::Heading, "VAULT HEIST", 26) + 18.f, 16, 14, Theme::Dim());
+        {   float mx0 = 14.f + roleWidth(f, TypeRole::Heading, "VAULT HEIST", 26) + 18.f;
+            drawText(w, f.regular, ellipsize(f.regular, level->def.mission, 14, canvasRect().left + canvasRect().width - mx0), mx0, 16, 14, Theme::Dim()); }
 
         // ----- canvas
         sf::FloatRect cr = canvasRect();
@@ -777,6 +888,11 @@ public:
         if (!fitted) {
             auto pos = app.layout.layoutTree(sc.cur->snap);
             if (!pos.empty()) { canvas.fit(pos); fitted = true; }
+        }
+        {   // follow BEFORE drawing, using the layouts of both ends of the animation step, so no frame ever shows the graph outside the picture
+            List<NodePos> hull = app.layout.layoutTree(sc.cur->snap);
+            if (sc.prev && sc.prev != sc.cur) for (auto& np : app.layout.layoutTree(sc.prev->snap)) hull.push_back(np);
+            canvas.follow(hull, frameDt);
         }
         if (shakeT > 0) {                          // shake the vault (view only; hit tests use the real view)
             float amp = 9.f * (float)(shakeT / 0.4) * canvas.zoom;
@@ -863,9 +979,7 @@ public:
         float rowEnd = ty + 26.f;
         for (auto& b : toolButtons) b.draw(w, f, app.mouse);
         speedSlider.rect = sf::FloatRect(bp.left + bp.width - 200, ty + 13, 190, 12);
-        char sp[16];
-        snprintf(sp, sizeof sp, "x%.2f", app.save.speed);
-        speedSlider.draw(w, f, sp);
+        speedSlider.draw(w, f, speedLabel(app.save.speed));
         scrubber = sf::FloatRect(bp.left, rowEnd + 8, bp.width, 10);
         drawPanel(w, scrubber, sf::Color(40, 40, 52), Theme::PanelEdge());
         float shown = anim.active() ? anim.progress() : 0.f;

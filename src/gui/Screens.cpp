@@ -37,6 +37,9 @@ void drawStarRow(sf::RenderTarget& t, float x, float y, int n, float size) {
 
 // ============================================================================
 class MenuScreen : public Screen {
+public:
+    const char* pageName() const override { return "Menu"; }
+private:
     List<Button> buttons;
     double t = 0;
     LogoArt logo_;             // the logo artwork (robber, arched VAULT / HEIST, vault door)
@@ -64,6 +67,7 @@ public:
     }
     void handle(const sf::Event& e) override {
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::Escape) { app.quit(); return; }
+        if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F3) { app.switchTo(app.makeReport()); return; }   // report view
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F10) { app.switchTo(app.makePatrolPreview()); return; }   // draft patrollers
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F11) { app.switchTo(app.makeLogoPreview()); return; }   // draft logo preview
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F9) { app.switchTo(app.makeTypography()); return; }   // temporary typography preview
@@ -126,6 +130,9 @@ public:
 
 // ============================================================================
 class MapScreen : public Screen {
+public:
+    const char* pageName() const override { return "Map"; }
+private:
     struct Card { sf::FloatRect r; const LevelDef* d; bool open; };
     List<Card> cards;
     const LevelDef* briefing = nullptr;
@@ -395,6 +402,9 @@ public:
 
 // ============================================================================
 class ResultScreen : public Screen {
+public:
+    const char* pageName() const override { return "Result"; }
+private:
     Box<Level> level;
     List<Button> buttons;
     TextBox name;
@@ -674,6 +684,9 @@ public:
 
 // ============================================================================
 class LeaderboardScreen : public Screen {
+public:
+    const char* pageName() const override { return "Leaderboard"; }
+private:
     Button back{{}, "Back", "back"};
 
 public:
@@ -706,8 +719,11 @@ public:
 
 // ============================================================================
 class SettingsScreen : public Screen {
+public:
+    const char* pageName() const override { return "Settings"; }
+private:
     Slider speed;
-    Button debug{{}, "", "debug"}, sound{{}, "", "sound"}, reset{{}, "Reset campaign progress", "reset"}, back{{}, "Back", "back"};
+    Button debug{{}, "", "debug"}, sound{{}, "", "sound"}, report{{}, "Benchmark report (charts)", "report"}, reset{{}, "Reset campaign progress", "reset"}, back{{}, "Back", "back"};
     bool confirm = false;
 
 public:
@@ -723,7 +739,8 @@ public:
         reset.label = confirm ? "Click again to really reset" : "Reset campaign progress";
         sound.label = std::string("Music and sound effects: ") + (app.sound.muted() ? "OFF" : "ON") + "   (F2)";
         sound.rect = sf::FloatRect(cx - 220, 330, 440, 44);
-        reset.rect = sf::FloatRect(cx - 220, 390, 440, 44);
+        report.rect = sf::FloatRect(cx - 220, 390, 440, 44);
+        reset.rect = sf::FloatRect(cx - 220, 450, 440, 44);
         back.rect = sf::FloatRect(cx - 80, app.size().y - 100, 160, 44);
     }
     void handle(const sf::Event& e) override {
@@ -733,6 +750,7 @@ public:
             if (speed.press(app.mouse)) app.save.speed = 0.25 + 2.75 * speed.value;
             else if (debug.contains(app.mouse)) app.debugValidate = !app.debugValidate;
             else if (sound.contains(app.mouse)) app.sound.toggleMute();
+            else if (report.contains(app.mouse)) { app.persist(); app.switchTo(app.makeReport()); }
             else if (reset.contains(app.mouse)) {
                 if (confirm) {
                     SaveManager fresh("savegame.txt");
@@ -751,18 +769,17 @@ public:
         layout();
         const Fonts& f = app.fonts;
         drawRole(w, f, TypeRole::Heading, "SETTINGS", app.size().x / 2, 62, 42, true);
-        drawPanel(w, sf::FloatRect(app.size().x / 2 - 350, 130, 700, 440), Theme::Panel(), Theme::Ink());
-        char s[16];
-        snprintf(s, sizeof s, "x%.2f", app.save.speed);
-        speed.draw(w, f, s);
+        drawPanel(w, sf::FloatRect(app.size().x / 2 - 350, 130, 700, 500), Theme::Panel(), Theme::Ink());
+        speed.draw(w, f, speedLabel(app.save.speed));
         debug.draw(w, f, app.mouse);
         sound.draw(w, f, app.mouse);
+        report.draw(w, f, app.mouse);
         reset.draw(w, f, app.mouse);
         drawWrapped(w, f.regular,
                     "Controls: click rooms to select or answer, drag a room onto its parent to rotate it, drag tokens "
                     "onto rooms, mouse wheel to zoom, right-drag or drag the background to pan. Keys: Space play/pause, "
                     "Left/Right step through events, Z undo, H hint, F fit, Esc menu.",
-                    app.size().x / 2 - 320, 456, 15, Theme::Dim(), 640);
+                    app.size().x / 2 - 320, 516, 15, Theme::Dim(), 640);
         back.draw(w, f, app.mouse);
     }
 };
@@ -775,6 +792,9 @@ public:
 // Gem shop: three items (Master Key, thief outfits, torch colours). The prices and every rule live in
 // SaveManager (game layer, unit-tested); this screen only draws the cards and forwards clicks.
 class ShopScreen : public Screen {
+public:
+    const char* pageName() const override { return "Shop"; }
+private:
     double t = 0;
     float hov_[ShopItem::Count] = {0.f, 0.f, 0.f};     // smoothed 0..1 hover amount of each card (drives the animations)
     double toastT = 0, coinT = 0;
@@ -1082,6 +1102,9 @@ public:
 };
 
 class FinaleScreen : public Screen {
+public:
+    const char* pageName() const override { return "Finale"; }
+private:
     double t = 0;
     Button mapBtn{{}, "Campaign map", "map"}, menuBtn{{}, "Main menu", "menu"};
 

@@ -47,7 +47,7 @@ if(SFML_FOUND)
   add_executable(VaultHeist
     src/main.cpp src/gui/App.cpp src/gui/Widgets.cpp src/gui/LayoutEngine.cpp
     src/gui/AnimationController.cpp src/gui/Renderer.cpp src/gui/LevelScreen.cpp
-    src/gui/Screens.cpp src/gui/SandboxScreen.cpp src/gui/Cartoon.cpp src/gui/Dungeon.cpp src/gui/UiKit.cpp src/gui/Characters.cpp src/gui/MapTiles.cpp src/gui/Scenes.cpp src/gui/TitleLogo.cpp src/gui/Typography.cpp src/gui/TypographyScreen.cpp src/gui/IntroScreen.cpp src/gui/LogoPreviewScreen.cpp src/gui/LogoArt.cpp src/gui/Patrol.cpp src/gui/Building.cpp src/gui/PatrolPreviewScreen.cpp src/gui/Sound.cpp)
+    src/gui/Screens.cpp src/gui/SandboxScreen.cpp src/gui/Cartoon.cpp src/gui/Dungeon.cpp src/gui/UiKit.cpp src/gui/Characters.cpp src/gui/MapTiles.cpp src/gui/Scenes.cpp src/gui/TitleLogo.cpp src/gui/Typography.cpp src/gui/TypographyScreen.cpp src/gui/IntroScreen.cpp src/gui/LogoPreviewScreen.cpp src/gui/LogoArt.cpp src/gui/AutoPlayer.cpp src/gui/ReportScreen.cpp src/gui/Patrol.cpp src/gui/Building.cpp src/gui/PatrolPreviewScreen.cpp src/gui/Sound.cpp)
   target_link_libraries(VaultHeist PRIVATE vault_game sfml-graphics sfml-window sfml-system)
   if(SFML_AUDIO_FOUND OR TARGET sfml-audio)
     target_link_libraries(VaultHeist PRIVATE sfml-audio)

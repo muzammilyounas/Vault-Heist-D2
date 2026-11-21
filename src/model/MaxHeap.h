@@ -56,6 +56,13 @@ public:
     bool isFullySorted() const;                        // heapSize <= 1 and ascending
     List<int> violations() const;               // child indices with child > parent
 
+    // --- inverse-event undo (Section 4.4) ---------------------------------------------------------------------
+    // Undoes the effect of the events one (or several) heap operations recorded, last event first: HEAP_SWAP is swapped back,
+    // HEAP_SIZE_CHANGE restores the old size (and removes an inserted element, restoring a sorted region that insert dropped).
+    // Needs the events of an EventLog that was enabled while the operations ran. Returns false (state possibly partly undone)
+    // if the events do not match the current state. Loading a raw array (load / buildMaxHeap(arr)) is not an event.
+    bool undoEvents(const List<Event>& events);
+
     // --- primitive player moves (Act 4) ------------------------------------
     // swap two indices with a HEAP_SWAP event; no validity checks here
     void swapIndices(int i, int j, const std::string& reason);

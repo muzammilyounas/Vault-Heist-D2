@@ -542,6 +542,51 @@ TEST("Validator", "detects broken invariants", t35) {
     CHECK(!Validator::checkHeap(h).ok);
 }
 
+TEST("Undo", "inverse events undo heap operations exactly (single operations and a whole sequence)", t36) {
+    Rng rng(2024);
+    for (int round = 0; round < 60; ++round) {
+        int n = rng.range(0, 24);
+        List<int> raw;
+        for (int i = 0; i < n; ++i) raw.push_back(rng.range(-20, 60));
+        EventLog log;
+        log.enabled = true;
+        MaxHeap h;
+        h.setLog(&log);
+        h.load(raw);
+        List<int> start = h.data();
+        int startSize = h.heapSize();
+        for (int step = 0; step < 14; ++step) {
+            List<int> before = h.data();
+            int sizeBefore = h.heapSize();
+            size_t mark = log.size();
+            int op = rng.range(0, 3);
+            if (op == 0) h.buildMaxHeap();
+            else if (op == 1 && !h.empty()) h.extractMax();
+            else if (op == 2) h.insert(rng.range(-20, 60));
+            else if (!h.empty()) h.shrink();
+            // undo just this operation's events on a copy and compare with the state before it
+            List<Event> mine;
+            for (size_t i = mark; i < log.size(); ++i) mine.push_back(log.events()[i]);
+            MaxHeap copy = h;
+            copy.setLog(nullptr);
+            CHECK(copy.undoEvents(mine));
+            CHECK_EQ((long long)copy.heapSize(), (long long)sizeBefore);
+            CHECK(copy.data().size() == before.size());
+            for (size_t i = 0; i < before.size() && i < copy.data().size(); ++i) CHECK_EQ((long long)copy.data()[i], (long long)before[i]);
+        }
+        // undo the whole recorded sequence on the live heap: back to the loaded array
+        CHECK(h.undoEvents(log.events()));
+        CHECK_EQ((long long)h.heapSize(), (long long)startSize);
+        CHECK(h.data().size() == start.size());
+        for (size_t i = 0; i < start.size() && i < h.data().size(); ++i) CHECK_EQ((long long)h.data()[i], (long long)start[i]);
+    }
+    MaxHeap wrong;                                                     // events that do not match the state are rejected
+    wrong.load({1, 2, 3});
+    List<Event> bad;
+    bad.push_back(Event{EventType::HEAP_SWAP, 0, 1, 7, 8, "x"});
+    CHECK(!wrong.undoEvents(bad));
+}
+
 // ---- registration (called from test_main.cpp) ----
 void registerModelTests(vt::Runner& r) {
     r.add("Traversals", "empty tree gives empty lists", t01);
@@ -579,4 +624,5 @@ void registerModelTests(vt::Runner& r) {
     r.add("Serialisation", "tree preorder with null markers round trip", t33);
     r.add("Serialisation", "heap array plus active size", t34);
     r.add("Validator", "detects broken invariants", t35);
+    r.add("Undo", "inverse events undo heap operations exactly (single operations and a whole sequence)", t36);
 }

@@ -2,7 +2,6 @@
 #include "../core/Box.h"
 #include "App.h"
 #include <fstream>
-#include <iostream>
 #include "Theme.h"
 #include "Cartoon.h"
 #include "UiKit.h"
@@ -103,6 +102,15 @@ void App::animSound(const AnimationController& a, size_t& lastIdx) {
     if (a.current().hasEvent) sfxEvent(a.current().ev.type);
 }
 
+void App::lockWindowForDemo() {
+    sf::ContextSettings cs;
+    cs.antialiasingLevel = 4;
+    window.create(sf::VideoMode(1360, 805), "Vault Heist: The Living Vault (auto-play)", sf::Style::Titlebar | sf::Style::Close, cs);
+    window.setPosition(sf::Vector2i(55, 40));       // always the same place, so a screen recorder can be set up for exactly this rectangle
+    window.setFramerateLimit(60);
+    uiView_ = window.getDefaultView();
+}
+
 void App::toggleCheatList() {
     cheatList_ = !cheatList_;
     sound.play(Sfx::Whoosh);
@@ -122,11 +130,14 @@ int App::run() {
             if (e.type == sf::Event::Resized) {
                 uiView_ = sf::View(sf::FloatRect(0.f, 0.f, (float)e.size.width, (float)e.size.height));
             }
+            if (autoplaying_) continue;           // demo mode: the real mouse and keyboard are ignored so they cannot disturb the script
             dispatch(e);
             if (next_) break;
         }
+        if (autoplaying_) { autoplayer_.tick(*this); if (autoplayer_.done()) quit_ = true; }
         double dt = clock.restart().asSeconds();
         if (dt > 0.1) dt = 0.1;
+        if (fixedStep_) dt = 1.0 / 60.0;
         frame(dt);
     }
     persist();
@@ -279,6 +290,7 @@ void App::frame(double dt) {
         float k = clamp01((float)(fade_ / 0.5));
         Ui::iris(window, size(), 1.f - (1.f - k) * (1.f - k));
     }
+    if (autoplaying_) { window.setView(uiView_); autoplayer_.drawOverlay(window, mouse); }     // demo mode: a visible mouse cursor and click ripples
     window.display();
     sound.endFrame();
 }
@@ -349,7 +361,9 @@ void Canvas::fit(const List<NodePos>& pos, float margin) {
     float w = (x1 - x0) + 2 * margin, h = (y1 - y0) + 2 * margin;
     float z = maxOf(w / area.width, h / area.height);
     if (z < 0.6f) z = 0.6f;
+    if (z > kMaxZoom) z = kMaxZoom;
     zoom = z;
+    manual = false;
     view.setSize(area.width * zoom, area.height * zoom);
     view.setCenter((x0 + x1) / 2.f, (y0 + y1) / 2.f + 10.f);
 }
@@ -357,14 +371,78 @@ void Canvas::fit(const List<NodePos>& pos, float margin) {
 void Canvas::zoomAt(sf::RenderWindow& w, sf::Vector2i pixel, float factor) {
     sf::Vector2f before = w.mapPixelToCoords(pixel, view);
     float nz = zoom * factor;
-    // Block only moves that go FURTHER outside the allowed range. (A big tree can be fitted at a zoom above the limit; a plain
-    // range check then refused every zoom-in as well, so the player could never zoom back in.)
-    if (factor > 1.f && nz > 12.f) return;
-    if (factor < 1.f && nz < 0.25f) return;
+    // Block only moves that go FURTHER outside the allowed range (a graph can be fitted outside it; a plain range check would then refuse
+    // zooming back in as well).
+    if (factor > 1.f && nz > kMaxZoom) return;
+    if (factor < 1.f && nz < kMinZoom) return;
     zoom = nz;
     view.zoom(factor);
     sf::Vector2f after = w.mapPixelToCoords(pixel, view);
     view.move(before - after);
+}
+
+void Canvas::wheel(sf::RenderWindow& w, sf::Vector2i pixel, float delta) {
+    if (delta > -0.01f && delta < 0.01f) return;      // trackpads send zero / tiny deltas while scrolling coasts: never zoom on those
+    if (delta > 3.f) delta = 3.f;
+    if (delta < -3.f) delta = -3.f;
+    manual = true;
+    zoomAt(w, pixel, std::pow(0.9f, delta));
+}
+
+void Canvas::follow(const List<NodePos>& pos, double dt) {
+    if (pos.empty() || area.width < 20.f || area.height < 20.f) return;
+    float x0, y0, x1, y1;
+    LayoutEngine::bounds(pos, x0, y0, x1, y1);
+    float gw = x1 - x0, gh = y1 - y0;
+    int n = (int)pos.size();
+    if (n != sigN || std::fabs(gw - sigW) > 1.5f || std::fabs(gh - sigH) > 1.5f) {      // the graph changed: fit again
+        sigN = n; sigW = gw; sigH = gh;
+        manual = false;
+    }
+    const float margin = 70.f;
+    sf::Vector2f c = view.getCenter();
+    if (!manual) {
+        float tz = maxOf((gw + 2 * margin) / area.width, (gh + 2 * margin) / area.height);
+        if (tz < 0.55f) tz = 0.55f;                    // small graphs are shown big, but never more than ~1.8x
+        if (tz > kMaxZoom) tz = kMaxZoom;
+        sf::Vector2f tc((x0 + x1) / 2.f, (y0 + y1) / 2.f + 10.f);
+        if (zoom < tz - 0.001f) { zoom = tz; c = tc; }                 // graph too big for the picture: zoom out immediately
+        else {
+            float k = (float)(1.0 - std::exp(-dt * 9.0));              // otherwise ease towards the best fit
+            if (k > 1.f) k = 1.f;
+            zoom += (tz - zoom) * k;
+            c += (tc - c) * k;
+        }
+    } else {
+        // Manual mode. When the view is big enough to hold the whole graph (zoomed out) the graph is kept fully inside it, whatever the
+        // pointer position of the last zoom was. When zoomed in, the player may pan around, but never so far that the graph is lost.
+        const float pad = 46.f;
+        float vw = zoom * area.width, vh = zoom * area.height;
+        auto clampAxis = [&](float& cc, float g0, float g1, float v) {
+            if (v >= (g1 - g0) + 2.f * pad) {
+                float lo = g1 + pad - v / 2.f, hi = g0 - pad + v / 2.f;      // graph fully inside the view
+                if (cc < lo) cc = lo;
+                if (cc > hi) cc = hi;
+            } else {
+                float lo = g0 - v * 0.42f, hi = g1 + v * 0.42f;              // zoomed in: keep some of the graph in view
+                if (cc < lo) cc = lo;
+                if (cc > hi) cc = hi;
+            }
+        };
+        clampAxis(c.x, x0, x1, vw);
+        clampAxis(c.y, y0, y1, vh);
+    }
+    view.setSize(area.width * zoom, area.height * zoom);
+    view.setCenter(c);
+}
+
+bool Canvas::graphInside(const List<NodePos>& pos, float labelPad) const {
+    if (pos.empty()) return true;
+    float x0, y0, x1, y1;
+    LayoutEngine::bounds(pos, x0, y0, x1, y1);
+    sf::Vector2f c = view.getCenter(), s = view.getSize();
+    float pad = labelPad;
+    return x0 - pad >= c.x - s.x / 2.f - 1.f && x1 + pad <= c.x + s.x / 2.f + 1.f && y0 - pad >= c.y - s.y / 2.f - 1.f && y1 + pad <= c.y + s.y / 2.f + 1.f;
 }
 
 void Canvas::panTo(sf::RenderWindow& w, sf::Vector2i p) {

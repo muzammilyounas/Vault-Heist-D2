@@ -51,6 +51,9 @@ struct Tiles {
 
 class IntroScreen : public Screen {
 public:
+    const char* pageName() const override { return "Intro"; }
+private:
+public:
     IntroScreen(App& a, Box<Screen> target) : Screen(a), target_(mv(target)) { tiles_.load(app.assetDir); }
 
     void handle(const sf::Event& e) override {

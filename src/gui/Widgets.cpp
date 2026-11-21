@@ -232,13 +232,67 @@ void Slider::drag(sf::Vector2f p) {
     value = v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-void TextBox::draw(sf::RenderTarget& t, const Fonts& f) const {
-    drawPanel(t, rect, sf::Color(250, 246, 232), focused ? Theme::Gold() : Theme::PanelEdge());
-    bool empty = text.empty();
-    std::string s = empty ? placeholder : text;
-    if (focused) s = text + "|";
-    drawText(t, f.regular, s, rect.left + 8.f, rect.top + (rect.height - 16.f) / 2.f - 2.f, 16,
-             empty && !focused ? sf::Color(120, 120, 140) : Theme::Ink());
+std::string ellipsize(const sf::Font& f, const std::string& s, unsigned size, float maxW) {
+    if (textWidth(f, s, size) <= maxW) return s;
+    std::string cut = s;
+    while (!cut.empty() && textWidth(f, cut + "...", size) > maxW) cut.pop_back();
+    return cut + "...";
+}
+
+static sf::Vector2f clearCentre(const sf::FloatRect& r) { return sf::Vector2f(r.left + r.width - 18.f, r.top + r.height / 2.f); }
+
+bool TextBox::clearHit(sf::Vector2f p) const {
+    if (text.empty()) return false;
+    sf::Vector2f c = clearCentre(rect), d(p.x - c.x, p.y - c.y);
+    return d.x * d.x + d.y * d.y <= 13.f * 13.f;
+}
+
+void TextBox::draw(sf::RenderTarget& t, const Fonts& f, double time) const {
+    // dark inset field with a gold frame (and a soft pulsing glow) while it is the active input
+    if (focused) drawGlow(t, rect, 10.f, Theme::Gold(), 0.30f + 0.12f * (float)std::sin(time * 4.0));
+    drawRoundRect(t, rect, 10.f, sf::Color(30, 19, 21, 250), focused ? Theme::Gold() : Theme::PanelEdge(), 3.f);
+    sf::RectangleShape shade(sf::Vector2f(rect.width - 10.f, 2.f));              // light edge along the top of the inset
+    shade.setPosition(rect.left + 5.f, rect.top + 4.f);
+    shade.setFillColor(sf::Color(0, 0, 0, 90));
+    t.draw(shade);
+    const unsigned size = 22;
+    float pad = 12.f, avail = rect.width - 2.f * pad - (text.empty() ? 0.f : 26.f);
+    float ty = rect.top + (rect.height - (float)size) / 2.f - 4.f;
+    if (text.empty()) {
+        drawText(t, f.regular, ellipsize(f.regular, placeholder, 15, rect.width - 2.f * pad - 14.f), rect.left + pad + 12.f, rect.top + (rect.height - 15.f) / 2.f - 2.f, 15, sf::Color(160, 138, 124));
+    } else {
+        std::string shown = text;                                                // long input scrolls: the end stays visible
+        while (shown.size() > 1 && textWidth(f.hud(), shown, size) > avail) shown.erase(0, 1);
+        drawText(t, f.hud(), shown, rect.left + pad, ty, size, Theme::Text());
+        if (focused && (int)(time * 2.0) % 2 == 0) {
+            sf::RectangleShape caret(sf::Vector2f(2.f, (float)size));
+            caret.setPosition(rect.left + pad + textWidth(f.hud(), shown, size) + 2.f, ty + 3.f);
+            caret.setFillColor(Theme::Gold());
+            t.draw(caret);
+        }
+        sf::Vector2f c = clearCentre(rect);                                      // round "x" button that empties the box
+        sf::CircleShape bt(10.f, 20);
+        bt.setOrigin(10.f, 10.f);
+        bt.setPosition(c);
+        bt.setFillColor(sf::Color(96, 66, 60));
+        bt.setOutlineThickness(2.f);
+        bt.setOutlineColor(Theme::Ink());
+        t.draw(bt);
+        for (int k = -1; k <= 1; k += 2) {
+            sf::RectangleShape bar(sf::Vector2f(11.f, 2.4f));
+            bar.setOrigin(5.5f, 1.2f);
+            bar.setPosition(c);
+            bar.setRotation(45.f * (float)k);
+            bar.setFillColor(Theme::Text());
+            t.draw(bar);
+        }
+    }
+    if (text.empty() && focused && (int)(time * 2.0) % 2 == 0) {                 // caret in front of the placeholder
+        sf::RectangleShape caret(sf::Vector2f(2.f, (float)size - 4.f));
+        caret.setPosition(rect.left + pad, ty + 5.f);
+        caret.setFillColor(Theme::Gold());
+        t.draw(caret);
+    }
 }
 
 void TextBox::typeChar(unsigned u) {
@@ -247,8 +301,8 @@ void TextBox::typeChar(unsigned u) {
         return;
     }
     if (text.size() >= maxLen) return;
-    if ((u >= '0' && u <= '9') || u == '-' || u == ' ' || u == ',' || (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') ||
-        u == '_')
+    bool letter = (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || u == '_';
+    if ((u >= '0' && u <= '9') || u == '-' || u == ' ' || u == ',' || (letter && !numbersOnly))
         text += (char)u;
 }
 
@@ -272,4 +326,10 @@ List<int> TextBox::ints() const {
     }
     flush();
     return v;
+}
+
+std::string speedLabel(double speed) {
+    int hundredths = (int)(speed * 100.0 + 0.5);
+    int frac = hundredths % 100;
+    return "x" + std::to_string(hundredths / 100) + "." + (frac < 10 ? "0" : "") + std::to_string(frac);
 }

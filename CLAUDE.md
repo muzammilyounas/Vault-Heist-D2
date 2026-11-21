@@ -37,7 +37,7 @@ Never invent requirements. Separate documented facts from assumptions, and ask w
 
 ## Build, test, run (macOS; cmake is not installed on this machine)
 - Game: `./run.sh` (clang++, SFML 2.6 in `~/SFML`).
-- Tests (expect `55 passed, 0 failed, 12223 assertions`):
+- Tests (expect `61 passed, 0 failed, 25533 assertions`):
   `clang++ -std=c++17 -O1 -Isrc tests/*.cpp src/model/*.cpp src/game/*.cpp -o /tmp/vault_tests && /tmp/vault_tests`
   (add `-fsanitize=address,undefined` for the sanitizer run). Build outputs go outside the repo or in
   gitignored paths.
@@ -46,23 +46,19 @@ Never invent requirements. Separate documented facts from assumptions, and ask w
 - CMake targets (other machines): `vault_tests`, `vault_bench`, `VaultHeist`.
 - Own code compiles clean under `-Wall -Wextra`. Any remaining deprecation warnings come from SFML's headers.
 
-## GUI test driver (dev-only, `tools/gui_driver/driver.cpp`)
-Plays the real GUI without OS permissions: feeds synthetic SFML events into `App`/`Screen`, mirrors
-`App::run()`'s frame loop, saves PNG screenshots (read them with the Read tool) and measures frame time.
-- Build (from repo root): `clang++ -std=c++17 -O1 -Wno-deprecated-declarations -Isrc -I ~/SFML/include tools/gui_driver/driver.cpp src/model/*.cpp src/game/*.cpp src/gui/*.cpp -L ~/SFML/lib -lsfml-graphics -lsfml-window -lsfml-system -Wl,-rpath,$HOME/SFML/lib -o <scratch>/driver`
-- Run it from a SCRATCH folder containing symlinks `assets` and `levels` (so `savegame.txt` stays out of the
-  repo and the user's real save is untouched): `cd <scratch>/run && <scratch>/driver script.txt`
-- Script commands (UI pixel coords, window 1360x805): `wait N`, `click x y`, `rclick`, `drag x1 y1 x2 y2`,
-  `rdrag`, `move x y`, `key Space|Left|Right|Escape|Enter|A..Z|0..9`, `text 200`, `typekeys WORD` (KeyPressed+TextEntered per letter, like a real keyboard: use it for cheat codes), `wheel x y delta`,
-  `shot file.png`, `screen` (prints current screen class), `fps N` (ms/frame), `size`, `quit`.
-- To unlock every level, put `level 1.1 1 500` ... `level 4.5 1 500` (one per level) under a
-  `VAULTHEIST_SAVE 1` header in the scratch `savegame.txt`.
-- Known coordinates (UI pixels): menu Campaign (680,416), Endless 470, Sandbox 524, Leaderboard 578, Settings 632, Quit 686
-  (x=680), PLAY (1090,462), gem shop (1090,660); map cards x=190/515/840/1165 (acts 1-4), y=175/300/427/553/679
-  (levels 1-5); briefing "Start heist" (885,538); Act 4 level: "Build Max Heap" (1055,650), buttons shift ~25 px down after a
-  message appears; result-page round buttons: win map (505,721) / next (680,721) / retry (855,721); busted retry (680,689).
-- Limits: the drag ghost and button-press highlight read the real OS mouse, so they are not reproduced.
-  Generate scripts with python3 (this machine's shell indexes arrays from 1).
+## Auto-player (dev-only, `src/gui/AutoPlayer.*`, scripts in `tools/autoplay/`)
+Replaces the old separate GUI driver. `VaultHeist --autoplay script.txt` plays a script of synthetic input INSIDE the real game window (it feeds
+`App::dispatch`, like the OS does), so you can watch it. Run from a scratch folder with symlinks `assets` and `levels` (so `savegame.txt` stays out of
+the repo): `cd ~/VaultHeistAutoplay && ./VaultHeistAuto --autoplay scripts/stage1.txt`.
+- One-liner for people: `bash tools/autoplay/autoplay.sh [fast] [reset] [stages...]` (builds, writes the stage scripts with `gen_stage.py`, runs them with a pause
+  between stages; stages 0 intro+menu, 1-4 acts, 5 extras). `SLOW=2` slows it down.
+- Script commands (UI pixels of the 1360x805 window, N = frames): `wait N`, `click x y`, `rclick`, `drag x1 y1 x2 y2`, `rdrag`, `move x y`, `key Space|Left|Right|Escape|Enter|Tab|F1|F2|F3|A..Z|0..9`,
+  `text WORD`, `typekeys WORD` (KeyPressed+TextEntered per letter), `wheel x y delta` (move the mouse over the canvas first), `shot file.png`, `screen`, `info`, `inside`
+  (is the whole graph inside the canvas?), `zoom`, `intro` (show the intro again), `live` (60 fps) / `fast` (as fast as possible, fixed 1/60 s steps), `autoshots PREFIX|-`,
+  `autolevel MISTAKES HINT FAIL PACE [MAXMOVES]` (plays the open level with the game's own perfect-play logic plus deliberate wrong moves via the `Screen::auto*` hooks; FAIL=1 loses on purpose), `quit`.
+- A window started from a background tool is not shown by macOS; start it from your own terminal.
+- Known coordinates (UI pixels): menu Campaign (680,416), Endless 470, Sandbox 524, Leaderboard 578, Settings 632, Quit 686 (x=680), PLAY (1090,440), gem shop (1090,620); map cards x=190/515/840/1165 (acts 1-4), y=175/300/427/553/679 (levels 1-5); briefing "Start heist" (885,538); result page: win map (505,721) / next (680,721) / retry (855,721); busted retry (680,689).
+- Generate scripts with python3 (this machine's shell indexes arrays from 1).
 
 ## Cheat codes (dev/testing aid)
 Typed on the keyboard (case-insensitive, no text box). Definitions: `src/game/Cheats.h`; effects live in the game layer
@@ -87,6 +83,10 @@ shop's "Master Key" item (that one unlocks the map permanently via `save.owns(Sh
 - **Kenney** "Retro Textures Fantasy" (CC0) selection in `assets/kenney/` (+License.txt): tiled textures in the intro panels.
 - Logo letters follow a convex arch (`TitleLogo.cpp` archY/archRot); big trees fitted at zoom > 12 can be zoomed back in (`Canvas::zoomAt`).
 - Driver: keys `F1`, `F10`, `Tab`; `intro` (re-enable the intro; scripts start with it off).
+
+- **Report view** (`ReportScreen.cpp`, optional spec feature): Settings button or F3 on the menu; measures live with `sf::Clock`, one data point per frame. `MaxHeap::undoEvents` = inverse-event undo for heaps (tree undo stays snapshot based).
+
+- **Canvas** (`Canvas::follow`, called every frame BEFORE drawing with the layouts of both ends of the animation step): the view zooms out at once when the graph would leave the picture and eases back in when it shrinks; wheel / pan switch to manual mode until the graph changes (a fully visible graph stays fully inside while zoomed out). `Canvas::wheel` ignores zero / tiny deltas (trackpad coasting used to zoom out by itself). Test with `inside` in auto-player scripts (a negative control with `follow` disabled gives hundreds of OUTSIDE). `TextBox` = dark inset field with caret, scrolling text and an x clear button; Sandbox / level boxes are `numbersOnly` so letter hotkeys (F = Fit) work.
 
 ## Typography (integrated)
 Bundled fonts live in `assets/fonts/` (OFL licenses in `assets/fonts/README.md`) and are loaded ONCE by `Fonts::load` (which owns a
@@ -115,7 +115,7 @@ Logo = `LogoArt` (robber peeking over gold VAULT / red HEIST, vault door, diamon
   editing `src/gui/*` (Widgets, Screens, Renderer, LevelScreen). Pull before editing and keep commits small.
   Tell the user before touching `src/gui/*`, `README.md`, `docs/TEST_REPORT.md` or `CMakeLists.txt`.
 - Do not commit or push unless the user asks.
-- Run the tests before every commit; all 55 must pass.
+- Run the tests before every commit; all 61 must pass.
 - Both members must understand every part of the code for the viva; explain changes in plain terms.
 - Never claim the GUI works without running it, and say what was not verified.
 

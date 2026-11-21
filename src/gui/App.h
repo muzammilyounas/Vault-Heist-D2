@@ -8,6 +8,7 @@
 #include "../game/SaveManager.h"
 #include "../game/ScoreSystem.h"
 #include "AnimationController.h"
+#include "AutoPlayer.h"
 #include "Dungeon.h"
 #include "LayoutEngine.h"
 #include "Renderer.h"
@@ -35,6 +36,20 @@ public:
     // 0..1: how much the dungeon backdrop is darkened behind this page (gameplay pages dim it so small text stays readable)
     virtual float backdropDim() const { return 0.f; }
     // true on pages where typing a cheat code is accepted (menu, campaign map and a level that is still being played)
+    // short page name (used by the GUI test driver and for debugging; avoids RTTI)
+    virtual const char* pageName() const { return "Screen"; }
+    // test hook: true when the whole graph is inside the visible canvas (pages without a graph return true)
+    virtual bool graphInsideView() const { return true; }
+    virtual float canvasZoom() const { return -1.f; }
+    // ---- dev autoplay hooks (used only by tools/gui_driver to play the real GUI; they do nothing in normal play) --------------------
+    virtual bool autoIdle() const { return true; }              // no animation running: the next action may start
+    virtual int autoStatus() const { return -1; }               // LevelStatus of the level page (0 playing, 1 won, 2 lost), -1 elsewhere
+    virtual bool autoCorrect() { return false; }                // one correct move (the same logic as the Auto button / unit tests)
+    virtual bool autoMistake() { return false; }                // one deliberately wrong move; true if it cost the player something
+    virtual void autoHint() {}
+    // where the NEXT correct (or deliberately wrong) move will click, in UI pixels, so the demo cursor can travel there first; false = no visible target
+    virtual bool autoPrepare(bool mistake, sf::Vector2f& ui) { (void)mistake; (void)ui; return false; }                                  // press the hint button
+    virtual std::string autoInfo() const { return ""; }         // one-line state for the driver's log          // test hook: current canvas zoom factor (view size / canvas size)
     virtual bool allowsCheatTyping() const { return false; }
     // true when this page plays its own sound for a click at the mouse position (so the generic button click stays silent)
     virtual bool ownsClickSound() const { return false; }
@@ -57,13 +72,25 @@ public:
     float zoom = 1.f;
     bool panning = false;
     sf::Vector2i panLast;
+    bool manual = false;                       // the player zoomed / panned by hand (auto-fit pauses until the graph changes)
+    int sigN = -1;                             // signature of the last graph seen by follow(): node count and extent
+    float sigW = 0.f, sigH = 0.f;
+    static constexpr float kMinZoom = 0.12f, kMaxZoom = 400.f;     // 0.12 = 8x magnified, 400 = 400x zoomed out
 
     void setArea(sf::FloatRect a, sf::Vector2u windowSize);
     void fit(const List<NodePos>& pos, float margin = 70.f);
     sf::Vector2f toWorld(sf::RenderWindow& w, sf::Vector2i pixel) const { return w.mapPixelToCoords(pixel, view); }
     bool contains(sf::Vector2f screen) const { return area.contains(screen); }
     void zoomAt(sf::RenderWindow& w, sf::Vector2i pixel, float factor);
-    void startPan(sf::Vector2i p) { panning = true; panLast = p; }
+    // mouse wheel / trackpad: delta > 0 zooms in, < 0 zooms out, proportional to |delta| (tiny or zero deltas are ignored)
+    void wheel(sf::RenderWindow& w, sf::Vector2i pixel, float delta);
+    // Called every frame with the node positions that were just drawn. Unless the player is in manual mode the view follows the graph:
+    // it zooms out at once if the graph would leave the picture, and eases back in when the graph shrinks, so the whole graph is always
+    // visible. In manual mode the view may only drift so far that the graph stays reachable. A change of the graph ends manual mode.
+    void follow(const List<NodePos>& pos, double dt);
+    // true when every node (plus its labels) lies inside the visible area
+    bool graphInside(const List<NodePos>& pos, float labelPad = 46.f) const;
+    void startPan(sf::Vector2i p) { panning = true; manual = true; panLast = p; }
     void panTo(sf::RenderWindow& w, sf::Vector2i p);
     void endPan() { panning = false; }
 };
@@ -76,6 +103,12 @@ class App {
 public:
     App();
     int run();
+    // DEV-ONLY demo player: plays a script of synthetic events in the real window (see AutoPlayer.h)
+    bool startAutoplay(const std::string& scriptPath) { introSeen = true; return autoplayer_.load(scriptPath) && (autoplaying_ = true); }
+    // demo mode: a fixed-size window (no maximise / full screen), because the script's click coordinates belong to the 1360x805 layout
+    void lockWindowForDemo();
+    void useFixedStep(bool on) { fixedStep_ = on; }   // fixed 1/60 s per frame (used by the `fast` command so timers behave as in real time)
+    Screen* screen() const { return screen_.get(); }
 
     sf::RenderWindow window;
     Fonts fonts;
@@ -124,6 +157,7 @@ public:
     Box<Screen> makeSettings();
     Box<Screen> makeShop();
     Box<Screen> makeFinale();
+    Box<Screen> makeReport();         // optional Report view: live benchmark charts (Settings button, F3 on the menu)
     Box<Screen> makePatrolPreview();  // draft patroller preview (F10 on the main menu)
     Box<Screen> makeLogoPreview();   // draft logo preview (F10 on the main menu)
     Box<Screen> makeTypography();    // temporary typography showcase (F9 on the main menu)
@@ -132,6 +166,8 @@ public:
 
 private:
     Box<Screen> screen_, next_;
+    AutoPlayer autoplayer_;
+    bool autoplaying_ = false, fixedStep_ = false;
     bool quit_ = false;
     std::string cheatBuf_;                       // last typed letters (cheat codes)
     bool cheatOpenAll_ = false;                  // OPENALL: every level unlocked this session

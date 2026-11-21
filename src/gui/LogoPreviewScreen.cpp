@@ -13,6 +13,9 @@ namespace {
 
 class LogoPreviewScreen : public Screen {
 public:
+    const char* pageName() const override { return "LogoPreview"; }
+private:
+public:
     explicit LogoPreviewScreen(App& a) : Screen(a) {}
     void handle(const sf::Event& e) override {
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::Escape) app.switchTo(app.makeMenu());

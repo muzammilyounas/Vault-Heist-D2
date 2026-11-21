@@ -35,7 +35,8 @@ private:
 
 // ---------------------------------------------------------------------------
 // LayoutEngine: (x, y) for every node, and rectangles for array cells.
-//   x = inorder rank * spacing  (never overlaps, keeps BST order left-to-right)
+//   x = tidy (Reingold-Tilford) layout: sibling subtrees are only pushed apart as far as their outlines need, so a graph is about as
+//       wide as its widest level (the old inorder layout was as wide as the node count)
 //   y = depth * levelGap
 // Heap trees use the same rule on the implicit tree (index arithmetic).
 // ---------------------------------------------------------------------------

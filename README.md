@@ -10,9 +10,12 @@ Heap Sort.
 * **Course constraints (Nov 2026 clarifications) are followed:** no STL containers or algorithms (no `std::vector`,
   `std::list`, `std::map`, `std::stack`, `std::queue`, `<algorithm>`, smart pointers, `std::function`,
   `std::initializer_list`, `<chrono>`, string streams), **no enums**, **no global variables**.
-  Used from the standard library: `std::string` (allowed), `<cmath>`, `<cstdlib>`, `<ctime>`,
-  `<cstdio>`, file/console streams (`<fstream>`, `<iostream>`) and exceptions (`<stdexcept>`).
-  SFML types are used only for the GUI. Leaf height = 1 everywhere.
+  Used from the standard library: `std::string` (allowed), `<cmath>`, `<cstdlib>`, `<cstddef>`
+  (`size_t`), file/console streams (`<fstream>`, `<iostream>`, for the save file, level files and error
+  messages) and exceptions (`<stdexcept>`, for invalid input). `<ctime>` and `<cstdio>` appear only in the
+  unit tests and benchmarks (the dev-only auto-player needs only `<fstream>` and `<iostream>`). SFML types are used only for the GUI (the SFML
+  audio module is optional: without it the game is simply silent). Leaf height = 1 everywhere.
+  The model and game layers contain no SFML code at all.
 * `src/core/` holds our own replacements: `List<T>` (growable array), `Pair`, `Box<T>` (single-owner
   pointer), `IntMap` (hash table), `Rng` (random generator) and sorting / min / max helpers.
   Former enums are named `static constexpr int` constants inside structs (e.g. `EventType::ROTATE`).
@@ -30,13 +33,13 @@ VaultHeist/
 │   ├── model/      BinaryTree, BST, AVLTree, MaxHeap, Validator, EventLog, Serializer   (no SFML)
 │   ├── game/       Level logic for all 20 levels + Endless, ScoreSystem, LevelManager,
 │   │               SaveManager, JSON reader                                          (no SFML)
-│   ├── gui/        App (UIManager), screens, LayoutEngine, AnimationController,
-│   │               Renderer, widgets, Cartoon (night-robber artwork)                     (SFML)
+│   ├── gui/        App (UIManager), screens, LayoutEngine, AnimationController, Renderer, widgets,
+│   │               artwork drawn in code (Cartoon, Characters, Dungeon, Building, Patrol, LogoArt), Sound (SFML)
 │   └── main.cpp
 ├── tests/          unit tests (model + game layer, no GUI)
 ├── bench/          Section 10 benchmarks (no GUI, no event recording)
 ├── levels/         act1.json ... act4.json  - level data (see docs/ADDING_LEVELS.md)
-├── assets/         DejaVu fonts (+ licence)
+├── assets/         fonts (DejaVu + display fonts, OFL licences), kenney/ (CC0 textures), audio/ (music)
 ├── docs/           TEST_REPORT.md, ADDING_LEVELS.md, benchmarks/
 └── CMakeLists.txt
 ```
@@ -67,7 +70,9 @@ build/Release/VaultHeist.exe      # Windows (Visual Studio generator)
 ```
 
    On Windows, also copy the SFML DLLs (`C:\SFML-2.6.1\bin\sfml-graphics-2.dll`,
-   `sfml-window-2.dll`, `sfml-system-2.dll`) next to `VaultHeist.exe`.
+   `sfml-window-2.dll`, `sfml-system-2.dll`) next to `VaultHeist.exe`. Sound is optional: if CMake finds
+   the SFML *audio* module it is linked automatically (then also copy `sfml-audio-2.dll` and `openal32.dll`);
+   if not, the game builds and runs silently.
 
 If CMake cannot find SFML, it still builds `vault_tests` and `vault_bench`, so the data
 structures can be tested on any machine.
@@ -95,7 +100,7 @@ structures can be tested on any machine.
 ### Running the tests and benchmarks
 
 ```bash
-build/vault_tests docs/TEST_REPORT_generated.md   # 55 tests, 12,223 assertions
+build/vault_tests docs/TEST_REPORT_generated.md   # 61 tests, 25,533 assertions
 build/vault_bench docs/benchmarks                 # writes benchmark_results.md + CSV files
 ```
 
@@ -113,15 +118,17 @@ Build in **Release** before benchmarking.
 | Drag a value token onto a room | reconstruction level 1.2 |
 | Click a dashed `+` slot | place the new key (BST insert, level 2.2) |
 | Hover a room | tooltip: key, height, balance factor, size, depth |
-| Mouse wheel | zoom |
+| Mouse wheel / trackpad scroll | zoom in and out (works in both directions at any zoom level) |
 | Right-drag, or drag the empty background | pan |
 | **Space** | play / pause the animation |
 | **Left / Right** | step backwards / forwards through events |
 | **Z** | undo (the alarm is *not* refunded) |
 | **H** | hint (caps that level at 2 stars) |
-| **F** | fit the vault to the screen |
+| **F** | fit the whole graph to the screen (Levels and Sandbox). The graph also re-fits by itself whenever it changes, so it never leaves the picture |
 | **Enter** | submit a typed number (heights / diameter) |
-| **Esc** | back to the map / menu |
+| **Esc** | back to the map / menu (skips the intro) |
+| **F1** / **Tab** / **~** | cheat-code list |
+| **F2** | sound on / off |
 
 Toolbar buttons: Undo, Replay (re-runs the last event log), Reset, Hint, Fit, Play/Pause,
 step `<` `>`, an animation-speed slider, and a **scrubber bar** that seeks through the
@@ -142,16 +149,31 @@ The menu also has **Endless** (with *Continue Endless* when a run was saved), **
 (every operation on Binary / BST / AVL / MaxHeap), **Leaderboard** and **Settings**
 (animation speed, debug validator, reset progress).
 
-### Look and feel: "Cartoon night robber" theme
-Every screen sits on an animated night city (twinkling stars, crescent moon, sweeping
-searchlights, a skyline with lit windows and the bank). Rooms are cartoon safes with thick ink
-outlines; corridors are air ducts; buttons are pill-shaped with a hard shadow. In a level a
-masked robber sneaks to each room the current event touches, a flashlight follows the mouse,
-and a guard beside the alarm meter wakes up as the alarm rises (asleep, then eyes open, then
-angry with a "!"). Wrong moves shake the vault with a "CLANG!" burst; a win gives "KA-CHING!"
-and spinning coins; getting caught gives "BUSTED!" with police lights. All artwork is drawn
-at run time from SFML shapes in `src/gui/Cartoon.cpp` - there are no image files - and the
-theme is purely visual: no game rule or score depends on it.
+### Look and feel: "underground vault" cartoon theme
+All artwork is drawn at run time from SFML shapes (the only image files are a few CC0 Kenney textures used in
+the story intro). Menu, map and result pages sit on an animated cut-away of the vault (torches, portals,
+lasers, cameras). Every level page shows an animated building behind the tree: several floors with doors,
+stairs and lifts, and a different patroller on each floor (policeman, guard, soldier, robot, scientist,
+mummy, gangster). Act 1 is an office, Act 2 a night mansion, Act 3 a lab and Act 4 a fortress; level 5 of
+each act is a finale. The background mirrors the game: patrollers hurry and flash "!" as the alarm rises,
+everything stops and turns icy on TIMEFREEZE, cameras and lasers switch off on GHOSTMODE. In a level a
+masked robber sneaks to each room the current event touches. Wrong moves shake the vault with a "CLANG!"
+burst; a win gives coins and stars; getting caught shows a jail cell. The theme is purely visual: no game
+rule or score depends on it.
+
+### Extras (not required by the assignment)
+* **Report view** (optional feature of the spec): Settings -> *Benchmark report*, or **F3** on the menu. Live charts of tree height versus n (BST and AVL, sorted and random input) and Heap Sort time versus n (four input kinds, with comparison and swap counts).
+* **Inverse-event undo for the Max Heap** (model layer, `MaxHeap::undoEvents`): every heap operation can be undone exactly from its recorded events. The game's own Undo button still uses level snapshots, which the spec allows.
+* **Story intro** (5 comic panels, typed captions, SKIP / Esc) shown once per launch before the first mode.
+* **Cheat codes** (testing aid) typed on the keyboard: `OPENALL`, `GHOSTMODE`, `TIMEFREEZE`, `MASTERKEY`,
+  `TREASUREEYE`. **F1**, **Tab** or **~** opens an animated list that explains each code. Any in-level cheat
+  limits that level to 1 star and no best score.
+* **Gem shop** (menu): spend stars / gems on a Master Key, thief outfits and torch colours.
+* **Sound**: short synthesised effects plus background music (`assets/audio`). **F2** or the Settings button mutes.
+* Dev pages on the main menu: **F9** typography, **F10** background gallery of all 20 levels, **F11** logo.
+
+Credits: fonts under the SIL Open Font License (`assets/fonts/licenses`), textures from Kenney "Retro Textures
+Fantasy" (CC0, `assets/kenney/License.txt`).
 
 Winning the last missing campaign level shows a **Campaign complete!** button on the result
 screen, which opens the finale: the robber makes his getaway down the street with a police

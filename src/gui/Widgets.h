@@ -3,16 +3,31 @@
 #include "../core/Box.h"
 #include <SFML/Graphics.hpp>
 #include <string>
+#include "Typography.h"
 
 // ---------------------------------------------------------------------------
 // Small immediate-style widgets shared by all screens.
 // ---------------------------------------------------------------------------
 struct Fonts {
-    sf::Font regular, bold;
+    sf::Font regular;          // DejaVu Sans: body text, tooltips, paragraphs
+    sf::Font symbols;          // DejaVu Sans Bold: bold text that needs symbols (check marks, stars, arrows)
+    Typography type;           // the bundled display fonts (loaded once) and the layered text renderer
+    // the type system: one font per role (see assets/fonts/README.md)
+    const sf::Font& ui() const { return type.font(TypeRole::Button); }         // Lilita One: buttons, labels, plaques
+    const sf::Font& heading() const { return type.font(TypeRole::Heading); }   // Changa One: screen, act and level titles
+    const sf::Font& hud() const { return type.font(TypeRole::Hud); }           // Barlow Condensed ExtraBold: numbers, counters
+    const sf::Font& victory() const { return type.font(TypeRole::Victory); }   // Titan One: celebrations, achievements
+    const sf::Font& logo() const { return type.font(TypeRole::Logo); }         // Bowlby One SC: the game logo
     bool load(const std::string& assetDir);
 };
 
 sf::String utf8(const std::string& s);
+
+// Display text in a typography role (TypeRole::Heading / Button / Hud / Victory): layered with a subtle extrusion, outline and top
+// rim. (x, y) is the left or centre and the top of the line, like drawText. Use `fill` to recolour (keeps the outline).
+void drawRole(sf::RenderTarget& t, const Fonts& f, int role, const std::string& s, float x, float y, unsigned size, bool centered = true,
+              sf::Color fill = sf::Color(0, 0, 0, 0), int strength = 1);
+float roleWidth(const Fonts& f, int role, const std::string& s, unsigned size);
 
 // Draw text; returns its width.
 float drawText(sf::RenderTarget& t, const sf::Font& f, const std::string& s, float x, float y, unsigned size,

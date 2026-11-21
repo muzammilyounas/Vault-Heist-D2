@@ -7,6 +7,7 @@
 #include "../model/BinaryTree.h"
 #include "../model/EventLog.h"
 #include "../model/MaxHeap.h"
+#include "Cheats.h"
 #include "Json.h"
 #include "ScoreSystem.h"
 
@@ -122,7 +123,19 @@ public:
     void useHint() { if (hintsAllowed) score.hintUsed = true; }
     // call at the start of every input handler
     void beginAction() { ++logVersion; log.clear(); message.clear(); messageIsError = false; }
-    int stars() const { return score.stars(status == LevelStatus::Won); }
+    // a level played with an in-level cheat earns at most one star
+    int stars() const { int s = score.stars(status == LevelStatus::Won); return cheat.used && s > 1 ? 1 : s; }
+
+    // ---- cheat codes (see Cheats.h) ------------------------------------------------------------
+    CheatEffects cheat;
+    bool ghost() const { return cheat.ghostLeft > 0; }                       // no alarm increases while true
+    double timeScale() const { return cheat.freezeLeft > 0 ? 0.0 : 1.0; }    // multiply dt before update(): 0 = time frozen
+    void tickCheats(double dt) {                                              // real-time countdown of the temporary cheats
+        cheat.ghostLeft = cheat.ghostLeft > dt ? cheat.ghostLeft - dt : 0;
+        cheat.freezeLeft = cheat.freezeLeft > dt ? cheat.freezeLeft - dt : 0;
+    }
+    void activateCheat(int code);                                             // Ghost / Master / Eye / Freeze (OpenAll belongs to the app)
+    void restoreCheat(const CheatEffects& c) { cheat = c; if (cheat.master) hintsAllowed = true; }   // after an undo snapshot is restored
     virtual int finalScore() const { return score.score(status == LevelStatus::Won); }
     virtual bool isEndless() const { return false; }
 

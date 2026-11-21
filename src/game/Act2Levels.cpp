@@ -164,6 +164,7 @@ public:
         acc += dt;
         while (acc >= shrinkEvery) {
             acc -= shrinkEvery;
+            if (ghost()) continue;                       // ghost mode: the alarm capacity does not shrink
             score.capacity--;
             if (score.alarmFull()) lose("The alarm capacity ran out - the corridor was too long!");
         }

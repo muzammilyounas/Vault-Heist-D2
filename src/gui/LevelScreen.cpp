@@ -7,6 +7,7 @@
 #include "../model/Validator.h"
 #include "App.h"
 #include "Theme.h"
+#include "Building.h"
 #include "Cartoon.h"
 #include "Dungeon.h"
 #include "UiKit.h"
@@ -26,6 +27,20 @@ class LevelScreen : public Screen {
     TextBox numberBox;
     Hint hint;
     double hintTimer = 0, clockT = 0, endTimer = -1;
+    size_t lastAnimIdx = (size_t)-1;
+    bool wasFrozen = false, wasGhost = false;
+    double playClock = 0;                    // seconds played on this level; the TIMEFREEZE cheat stops it
+    // TREASURE EYE: hidden values are shown and the correct next target is highlighted for the whole level
+    struct EyeDecor : DecorSource {
+        const Level* lv = nullptr;
+        NodeDecor decorate(int id) const override {
+            NodeDecor d = lv->decorate(id);
+            if (d.hideValue || d.mark == Mark::Hidden) { d.hideValue = false; d.mark = Mark::Target; }
+            return d;
+        }
+    } eyeDecor;
+    List<int> eyeIds;
+    double eyeT = 0;
     unsigned seenVersion = 0;
     bool fitted = false;
 
@@ -136,9 +151,11 @@ class LevelScreen : public Screen {
         int bh = 0;
         if (isHeap()) { ba = level->heap()->data(); bh = level->heap()->heapSize(); }
         auto snap = level->clone();
-        int alarm0 = level->score.alarm;
+        int alarm0 = level->score.alarm, pen0 = level->score.penalties;
         f();
         bool changed = !level->log.empty() || level->score.alarm != alarm0 || level->status != LevelStatus::Playing;
+        if (level->score.penalties > pen0) { app.sfx(Sfx::Bad); app.sfx(Sfx::Beep); }       // wrong move: dull bonk + alarm beep
+        else if (changed) app.sfx(Sfx::Good);                                                 // correct move: small rising chime
         if (changed) undoStack.push_back(mv(snap));
         if (undoStack.size() > 200) undoStack.erase(undoStack.begin());
         if (!level->message.empty()) history.push_back((level->messageIsError ? "! " : "> ") + level->message);
@@ -151,10 +168,12 @@ class LevelScreen : public Screen {
     void undo() {
         if (undoStack.empty()) return;
         ScoreState s = level->score;
+        CheatEffects ce = level->cheat;             // an undo must not switch the cheats off
         level = mv(undoStack.back());
         undoStack.pop_back();
         s.undos++;
         level->score = s;                // alarm and penalties are NOT refunded
+        level->restoreCheat(ce);
         anim.clear();                    // never leave stale positions after undo
         history.push_back("< undo (the alarm does not forget)");
         seenVersion = level->logVersion;
@@ -167,7 +186,9 @@ class LevelScreen : public Screen {
         anim.clear();
         history.push_back("--- level reset ---");
         startLevel();
+        app.sfx(Sfx::Sting);
     }
+    bool ownsClickSound() const override { return canvasRect().contains(app.mouse); }
 
     void startLevel() {
         endTimer = -1;
@@ -188,6 +209,7 @@ class LevelScreen : public Screen {
 
     void showHint() {
         if (!level->hintsAllowed) { history.push_back("! No hints in the final vault."); return; }
+        app.sfx(Sfx::Hint);
         hint = level->hint();
         level->useHint();
         hintTimer = 4.0;
@@ -243,11 +265,27 @@ public:
         startLevel();
     }
 
+    // cheat codes may be typed while this level is being played; they never run on the result page
+    bool allowsCheatTyping() const override { return level && level->status == LevelStatus::Playing; }
+    sf::FloatRect cheatBadgeRect(sf::Vector2f) const override {       // top-right of the canvas: never over a button
+        sf::FloatRect cr = canvasRect();
+        return sf::FloatRect(cr.left + cr.width - 214.f, cr.top + 12.f, 200.f, 34.f);
+    }
+    bool applyCheat(int code) override {
+        if (!level || level->status != LevelStatus::Playing) return false;
+        level->activateCheat(code);
+        history.push_back(std::string("* CHEAT ") + CheatInfo::code(code) + ": " + CheatInfo::subtitle(code) + " (max 1 star)");
+        if (code == CheatCode::Eye) eyeT = 0;
+        buildButtons();                                         // MASTERKEY re-enables the Hint button
+        return true;
+    }
+
     void handle(const sf::Event& e) override {
         sf::Vector2f m = app.mouse;
         sf::RenderWindow& w = app.window;
         if (e.type == sf::Event::TextEntered && level->wantsNumber()) {
-            if (e.text.unicode != 13) numberBox.typeChar(e.text.unicode);
+            bool letter = (e.text.unicode >= 'a' && e.text.unicode <= 'z') || (e.text.unicode >= 'A' && e.text.unicode <= 'Z');
+            if (e.text.unicode != 13 && !letter) numberBox.typeChar(e.text.unicode);    // letters belong to cheat codes, not to numbers
             return;
         }
         if (e.type == sf::Event::KeyPressed) {
@@ -255,9 +293,9 @@ public:
                 case sf::Keyboard::Space: anim.togglePlay(); break;
                 case sf::Keyboard::Left: anim.stepBack(); break;
                 case sf::Keyboard::Right: anim.stepForward(); break;
-                case sf::Keyboard::Z: undo(); break;
-                case sf::Keyboard::H: showHint(); break;
-                case sf::Keyboard::F: fitted = false; break;
+                case sf::Keyboard::Z: if (!app.cheatSwallowsKey(e.key.code)) undo(); break;          // not while typing a cheat code
+                case sf::Keyboard::H: if (!app.cheatSwallowsKey(e.key.code)) showHint(); break;
+                case sf::Keyboard::F: if (!app.cheatSwallowsKey(e.key.code)) fitted = false; break;
                 case sf::Keyboard::Enter: submitNumber(); break;
                 case sf::Keyboard::Escape: press("menu"); break;
                 default: break;
@@ -391,19 +429,19 @@ public:
         sf::FloatRect cr = canvasRect();
         for (auto& sp : sparks) {                 // gold coins and white twinkles
             float a = clamp01(sp.life / sp.max);
-            if (sp.gold) Cartoon::coin(w, f.bold, sp.p, sp.size * 1.3f, sp.spin * 0.05f, a);
+            if (sp.gold) Cartoon::coin(w, f.ui(), sp.p, sp.size * 1.3f, sp.spin * 0.05f, a);
             else drawStar(w, sp.p, sp.size * (0.4f + 0.6f * a), withAlpha(sf::Color(255, 250, 230), a), sp.spin);
         }
         if (clangT > 0 && level->status == LevelStatus::Playing) {
             float k = easeOutBack(clamp01((float)(0.9 - clangT) / 0.25f));
             float a = clamp01((float)clangT / 0.3f);
-            Cartoon::burst(w, f.bold, sf::Vector2f(cr.left + cr.width * 0.5f, cr.top + 64.f), 58.f * k, Theme::Red(),
+            Cartoon::burst(w, f.ui(), sf::Vector2f(cr.left + cr.width * 0.5f, cr.top + 64.f), 58.f * k, Theme::Red(),
                            clangWord, 24, -8.f, a);
         }
         if (endTimer >= 0 && level->status != LevelStatus::Playing) {
             bool won = level->status == LevelStatus::Won;
             float k = easeOutBack(clamp01((float)endTimer / 0.35f));
-            Cartoon::burst(w, f.bold, sf::Vector2f(cr.left + cr.width / 2.f, cr.top + 80.f), 92.f * k,
+            Cartoon::burst(w, f.ui(), sf::Vector2f(cr.left + cr.width / 2.f, cr.top + 80.f), 92.f * k,
                            won ? Theme::Gold() : Theme::Red(), won ? "KA-CHING!" : "BUSTED!", 32,
                            (float)std::sin(clockT * 3.0) * 4.f);
         }
@@ -449,21 +487,49 @@ public:
             for (auto& np : lastPositions) if (np.pos.y < p.y) p = np.pos;
         }
         float r = app.layout.radius;
-        robberGoal = sf::Vector2f(p.x - r * 2.0f, p.y + r * 1.15f);
+        robberGoal = sf::Vector2f(p.x - r * 2.6f, p.y + r * 1.5f);      // stands beside the room (a bigger Bob needs more space)
+        {   // keep the whole of Bob inside the picture (his head used to be cut off next to a top room)
+            float bs = 1.3f * canvas.zoom;                      // same on-screen size on every level (the canvas zoom differs per level)
+            float topEdge = canvas.view.getCenter().y - canvas.view.getSize().y / 2.f, leftEdge = canvas.view.getCenter().x - canvas.view.getSize().x / 2.f;
+            if (robberGoal.y < topEdge + 96.f * bs) robberGoal.y = topEdge + 96.f * bs;
+            if (robberGoal.x < leftEdge + 34.f * bs) robberGoal.x = leftEdge + 34.f * bs;
+        }
         if (!robberPlaced) { robberPos = robberGoal; robberPlaced = true; }
         float dx = robberGoal.x - robberPos.x, dy = robberGoal.y - robberPos.y;
         bool walking = dx * dx + dy * dy > 4.f;
-        Cartoon::robber(w, robberPos, r / 36.f, app.time(), walking, dx < -1.f ? -1 : 1, app.save.outfit());
+        float bobScale = 1.3f * canvas.zoom;                   // world scale chosen so Bob is ~105 px tall on screen on EVERY level
+        Cartoon::robber(w, robberPos, bobScale, app.time(), walking, dx < -1.f ? -1 : 1, app.save.outfit());
     }
 
     void update(double dt) override {
         clockT += dt;
         anim.update(dt);
+        app.animSound(anim, lastAnimIdx);
+        {   // quiet siren while the alarm is nearly full; a "thaw" when TIMEFREEZE / GHOSTMODE end
+            float alert = level->score.capacity > 0 ? clamp01((float)level->score.alarm / (float)level->score.capacity) : 0.f;
+            bool frozenNow = level->timeScale() == 0.0, ghostNow = level->ghost();
+            app.sound.setSiren(level->status == LevelStatus::Playing && alert > 0.75f && !frozenNow);
+            if ((wasFrozen && !frozenNow) || (wasGhost && !ghostNow)) app.sfx(Sfx::Thaw);
+            wasFrozen = frozenNow;
+            wasGhost = ghostNow;
+        }
         updateEffects(dt);
         if (hintTimer > 0) hintTimer -= dt;
+        if (level->status == LevelStatus::Playing) {
+            level->tickCheats(dt);                              // GHOSTMODE / TIMEFREEZE count down in real time
+            if (level->timeScale() > 0.0) playClock += dt;
+            if (level->cheat.eye) {                             // TREASURE EYE: refresh the highlighted targets a few times a second
+                eyeT -= dt;
+                if (eyeT <= 0) {
+                    eyeT = 0.25;
+                    eyeIds.clear();
+                    for (int id : level->hint().nodes) if (id >= 0) eyeIds.push_back(id);
+                }
+            }
+        }
         if (level->status == LevelStatus::Playing && level->timed) {
             std::string bt = preTree();
-            level->update(dt);
+            level->update(dt * level->timeScale());               // TIMEFREEZE: timers get no time
             if (level->logVersion != seenVersion && !level->log.empty()) loadAnimation(bt, {}, 0);
             if (level->status != LevelStatus::Playing && endTimer < 0) endTimer = 0;
         }
@@ -477,6 +543,49 @@ public:
         buildButtons();
     }
 
+    // visual feedback of the active cheats: icy / ghostly tint over the canvas and a plaque with the seconds left
+    void drawCheatOverlays(sf::RenderWindow& w) {
+        sf::FloatRect cr = canvasRect();
+        const CheatEffects& c = level->cheat;
+        auto tint = [&](sf::Color col) {
+            sf::RectangleShape r(sf::Vector2f(cr.width, cr.height));
+            r.setPosition(cr.left, cr.top);
+            r.setFillColor(col);
+            w.draw(r);
+        };
+        if (c.freezeLeft > 0) {                                 // frozen: icy tint, frost glow and drifting snow
+            tint(sf::Color(110, 200, 255, 36));
+            drawGlow(w, cr, 8.f, sf::Color(120, 215, 255), 0.5f + 0.2f * (float)std::sin(clockT * 3.0));
+            for (int k = 0; k < 30; ++k) {
+                float ph = (float)std::fmod(clockT * 0.12 + hash01(k), 1.0);
+                sf::CircleShape flake(1.5f + 1.8f * hash01(k + 7), 8);
+                flake.setPosition(cr.left + hash01(k + 50) * cr.width, cr.top + ph * cr.height);
+                flake.setFillColor(sf::Color(240, 250, 255, 170));
+                w.draw(flake);
+            }
+        }
+        if (c.ghostLeft > 0) {                                  // ghost mode: pale blue tint and rising wisps
+            tint(sf::Color(190, 215, 255, 26));
+            drawGlow(w, cr, 8.f, sf::Color(170, 200, 255), 0.45f + 0.2f * (float)std::sin(clockT * 2.4));
+            for (int k = 0; k < 10; ++k) {
+                float ph = (float)std::fmod(clockT * 0.1 + hash01(k + 20), 1.0);
+                sf::CircleShape wisp(3.f + 4.f * hash01(k + 3), 12);
+                wisp.setPosition(cr.left + hash01(k + 60) * cr.width, cr.top + cr.height - ph * cr.height);
+                wisp.setFillColor(sf::Color(215, 230, 255, (sf::Uint8)(110 * (1.f - ph))));
+                w.draw(wisp);
+            }
+        }
+        float x = cr.left + 14.f, y = cr.top + 12.f;
+        auto tag = [&](int icon, const std::string& text) {
+            Ui::plaque(w, app.fonts, sf::FloatRect(x, y, 210.f, 34.f), text, icon, clockT);
+            y += 40.f;
+        };
+        if (c.ghostLeft > 0) tag(UiIcon::Ghost, "GHOST " + std::to_string((int)std::ceil(c.ghostLeft)) + " s");
+        if (c.freezeLeft > 0) tag(UiIcon::Clock, "FROZEN " + std::to_string((int)std::ceil(c.freezeLeft)) + " s");
+        if (c.eye) tag(UiIcon::Eye, "TREASURE EYE");
+        if (c.master) tag(UiIcon::Key, "MASTER KEY");
+    }
+
     void drawHud(sf::RenderWindow& w) {
         sf::FloatRect r = rightPanel();
         drawPanel(w, r, Theme::Panel(), Theme::PanelEdge());
@@ -486,24 +595,24 @@ public:
         std::string head = level->isEndless() ? "ENDLESS MODE" : "ACT " + std::to_string(d.act) + "  \xC2\xB7  " + d.actTitle;
         // section heading: gold label followed by a thin rule, so every block of the panel is clearly separated
         auto section = [&](const std::string& label) {
-            float lw = drawText(w, f.bold, label, x, y, 13, Theme::Gold());
+            float lw = drawText(w, f.ui(), label, x, y, 13, Theme::Gold());
             sf::RectangleShape rule(sf::Vector2f(maxOf(0.f, width - lw - 12.f), 2.f));
             rule.setPosition(x + lw + 10.f, y + 8.f);
             rule.setFillColor(withAlpha(Theme::Gold(), 0.35f));
             w.draw(rule);
             y += 26.f;
         };
-        drawText(w, f.bold, head, x, y, 13, Theme::Gold());
+        drawText(w, f.ui(), head, x, y, 13, Theme::Gold());
         y += 24.f;
         {   // level title: big outlined lettering (shrinks only if the name is very long)
             std::string title = (level->isEndless() ? "" : d.id + "  ") + d.title;
-            unsigned ts = 24;
-            while (ts > 15 && textWidth(f.bold, title, ts) > width) --ts;
-            drawInkText(w, f.bold, title, x, y, ts, Theme::Text(), 2.5f);
+            unsigned ts = 28;
+            while (ts > 15 && roleWidth(f, TypeRole::Heading, title, ts) > width) --ts;
+            drawRole(w, f, TypeRole::Heading, title, x, y - 2.f, ts, false, sf::Color(255, 240, 200));
             y += ts + 18.f;
         }
         {   // HUD plaques: elapsed time, alarm and score (every value is repeated as text below, so icons are never the only signal)
-            int secs = (int)clockT;      // time spent on this level screen
+            int secs = (int)playClock;   // time played (frozen by TIMEFREEZE)
             std::string tm = std::string(secs / 60 < 10 ? "0" : "") + std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
             std::string txt[3];
             int ico[3];
@@ -514,13 +623,13 @@ public:
             // the round badge hangs out to the left of each plaque, so keep it clear of the panel edge and of its neighbour
             float inset = 10.f, gap = 16.f, pw = (width - inset - gap * (n - 1)) / n;
             for (int k = 0; k < n; ++k)
-                Ui::plaque(w, f.bold, sf::FloatRect(x + inset + k * (pw + gap), y + 2.f, pw, 34.f), txt[k], ico[k], clockT);
+                Ui::plaque(w, f, sf::FloatRect(x + inset + k * (pw + gap), y + 2.f, pw, 34.f), txt[k], ico[k], clockT);
             y += 54.f;
         }
         // alarm meter + stats card
         if (!level->isEndless()) {
             const ScoreState& s = level->score;
-            Cartoon::guard(w, f.bold, sf::Vector2f(x + 16, y + 9), 13.f,
+            Cartoon::guard(w, f.ui(), sf::Vector2f(x + 16, y + 9), 13.f,
                            s.capacity > 0 ? (float)s.alarm / s.capacity : 0.f, clockT);
             float frac = s.capacity > 0 ? minOf(1.f, (float)s.alarm / s.capacity) : 0.f;
             sf::FloatRect bar(x + 60, y, width - 60, 18);
@@ -543,11 +652,12 @@ public:
                 tick.setFillColor(sf::Color(0, 0, 0, 90));
                 w.draw(tick);
             }
-            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2 + 1, y + 1, 13, sf::Color(0, 0, 0, 140), true);
-            drawText(w, f.bold, std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2, y, 13, Theme::Text(), true);
+            drawText(w, f.ui(), std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2 + 1, y + 1, 13, sf::Color(0, 0, 0, 140), true);
+            drawText(w, f.ui(), std::to_string(s.alarm) + " / " + std::to_string(s.capacity), bar.left + bar.width / 2, y, 13, Theme::Text(), true);
             y += 36.f;
             // stats card: label on the left, value on the right
             int stars = s.stars(true);
+            if (level->cheat.used && stars > 1) stars = 1;          // an in-level cheat caps the result at one star
             std::string st;
             for (int i = 0; i < 3; ++i) st += i < stars ? "\xE2\x98\x85" : "\xE2\x98\x86";
             sf::FloatRect card(x, y, width, 4 * 27.f + 16.f);
@@ -555,25 +665,28 @@ public:
             float ry = card.top + 10.f;
             auto row = [&](const std::string& label, const std::string& value, sf::Color vc) {
                 drawText(w, f.regular, label, card.left + 14.f, ry, 14, Theme::Dim());
-                drawText(w, f.bold, value, card.left + card.width - 14.f - textWidth(f.bold, value, 15), ry - 1.f, 15, vc);
+                bool sym = value.find("\xE2") != std::string::npos;                      // stars need the DejaVu symbols; numbers use Barlow
+                const sf::Font& vf = sym ? f.symbols : f.hud();
+                unsigned vs = sym ? 15 : 18;
+                drawText(w, vf, value, card.left + card.width - 14.f - textWidth(vf, value, vs), ry - (sym ? 1.f : 2.f), vs, vc);
                 ry += 27.f;
             };
             row("Steps taken", std::to_string(s.steps) + " / " + std::to_string(s.capacity) + "   (optimal " + std::to_string(s.optimal) + ")", Theme::Text());
             row("Penalties", std::to_string(s.penalties) + (s.penaltyPoints ? "   (-" + std::to_string(s.penaltyPoints) + " pts)" : ""),
                 s.penalties > 0 ? Theme::Warning() : Theme::Ok());
             row("Score", std::to_string(level->finalScore()), Theme::Gold());
-            row("On track for", st + (s.hintUsed ? "   (hint used)" : ""), Theme::Gold());
+            row("On track for", st + (level->cheat.used ? "   (cheat used)" : s.hintUsed ? "   (hint used)" : ""), Theme::Gold());
             y = card.top + card.height + 18.f;
         }
         section("OBJECTIVE");
         {   // the objective sits in its own framed box with a gold accent bar
-            List<std::string> ol = wrapText(f.bold, level->objective(), 15, width - 32.f);
+            List<std::string> ol = wrapText(f.ui(), level->objective(), 15, width - 32.f);
             float oh = (float)ol.size() * 21.f + 18.f;
             sf::FloatRect ob(x, y, width, oh);
             drawRoundRect(w, ob, 10.f, sf::Color(40, 24, 26, 200), Theme::PanelEdge(), 2.f);
             drawRoundRect(w, sf::FloatRect(ob.left + 6.f, ob.top + 9.f, 4.f, oh - 18.f), 2.f, Theme::Gold(), sf::Color::Transparent);
             for (size_t k = 0; k < ol.size(); ++k)
-                drawText(w, f.bold, ol[k], ob.left + 20.f, ob.top + 9.f + (float)k * 21.f, 15, Theme::Text());
+                drawText(w, f.ui(), ol[k], ob.left + 20.f, ob.top + 9.f + (float)k * 21.f, 15, Theme::Text());
             y += oh + 18.f;
         }
         {
@@ -616,13 +729,24 @@ public:
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         // title bar
-        drawInkText(w, f.bold, "VAULT HEIST", 14, 10, 21, Theme::Gold(), 3.f);
-        drawText(w, f.regular, level->def.mission, 14.f + textWidth(f.bold, "VAULT HEIST", 21) + 26.f, 16, 14, Theme::Dim());
+        drawRole(w, f, TypeRole::Heading, "VAULT HEIST", 14, 6, 26, false);
+        drawText(w, f.regular, level->def.mission, 14.f + roleWidth(f, TypeRole::Heading, "VAULT HEIST", 26) + 18.f, 16, 14, Theme::Dim());
 
         // ----- canvas
         sf::FloatRect cr = canvasRect();
         drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
-        dungeon_.draw(w, cr, Dungeon::styleForLevel(level->def.act, level->def.id), Dungeon::seedFromId(level->def.id), app.time(), app.save.torch());
+        {   // animated multi-floor building with patrollers (act = theme, level 5 = finale)
+            const std::string& lid = level->def.id;
+            int lno = (lid.size() >= 3 && lid[1] == '.') ? lid[2] - '0' : 1;
+            float alert = level->score.capacity > 0 ? clamp01((float)level->score.alarm / (float)level->score.capacity) : 0.f;
+            BuildingState bs;
+            bs.alert = alert;
+            bs.bump = alarmBumpT > 0;
+            bs.frozen = level->timeScale() == 0.0;
+            bs.ghost = level->ghost();
+            bs.outcome = level->status == LevelStatus::Won ? 1 : level->status == LevelStatus::Lost ? 2 : 0;
+            building_.draw(w, cr, level->def.act, lno, Dungeon::seedFromId(lid), app.time(), bs);
+        }
         if (shakeT > 0) drawGlow(w, cr, 8.f, Theme::Violation(), (float)minOf(1.0, shakeT / 0.4));
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame();
@@ -642,10 +766,12 @@ public:
             sc.t = 1.0;
         }
         sc.decor = level.get();
+        if (level->cheat.eye) { eyeDecor.lv = level.get(); sc.decor = &eyeDecor; }
         sc.hoverId = hoverId;
         sc.selectedId = level->selected();
         sc.pulse = 0.5f + 0.5f * (float)std::sin(clockT * 6.0);
         if (hintTimer > 0) sc.hintIds = hint.nodes;
+        if (level->cheat.eye && !eyeIds.empty()) sc.hintIds = eyeIds;
         if (!animating) sc.ghosts = level->ghosts();
         if (draggingNode) { sc.dragId = -1; }
         if (!fitted) {
@@ -661,8 +787,8 @@ public:
             w.setView(canvas.view);
         }
         drawFlashlight(w, cr);
+        drawRobber(w, sc);                         // Bob is drawn BEHIND the rooms and labels so he never hides numbers
         lastPositions = app.renderer.drawTree(w, sc);
-        drawRobber(w, sc);
         lastGhosts = app.renderer.ghostPositions(sc, lastPositions);
         app.renderer.drawGhosts(w, lastGhosts, canvas.toWorld(w, sf::Mouse::getPosition(w)));
         if (draggingNode && pressId >= 0) {      // rubber band from the dragged room to the pointer
@@ -693,18 +819,18 @@ public:
         if (!toks.empty()) {
             sf::FloatRect tr(cr.left, cr.top + cr.height + 6, cr.width, 62);
             drawPanel(w, tr, Theme::PanelDeep(), Theme::PanelEdge());
-            drawText(w, f.bold, "TOKENS - drag onto a room", tr.left + 10, tr.top + 4, 12, Theme::Gold());
+            drawText(w, f.ui(), "TOKENS - drag onto a room", tr.left + 10, tr.top + 4, 12, Theme::Gold());
             for (size_t i = 0; i < toks.size(); ++i) {
                 sf::FloatRect r(tr.left + 10 + i * 58.f, tr.top + 22, 50, 34);
                 tokenRects.push_back(r);
                 if ((int)i == tokenDrag) continue;
                 drawPanel(w, r, Theme::Gold(), Theme::Ink());
-                drawText(w, f.bold, std::to_string(toks[i]), r.left + 25, r.top + 7, 16, Theme::Ink(), true);
+                drawText(w, f.ui(), std::to_string(toks[i]), r.left + 25, r.top + 7, 16, Theme::Ink(), true);
             }
             if (tokenDrag >= 0 && tokenDrag < (int)toks.size()) {
                 sf::FloatRect r(tokenPos.x - 25, tokenPos.y - 17, 50, 34);
                 drawPanel(w, r, sf::Color(255, 224, 120), Theme::Ink());
-                drawText(w, f.bold, std::to_string(toks[tokenDrag]), r.left + 25, r.top + 7, 16, Theme::Ink(), true);
+                drawText(w, f.ui(), std::to_string(toks[tokenDrag]), r.left + 25, r.top + 7, 16, Theme::Ink(), true);
             }
         }
         // tooltip
@@ -723,13 +849,13 @@ public:
             float limit = bp.width - 215.f, pad = 22.f, total = 0.f;
             for (auto& b : toolButtons) {
                 std::string lbl = b.key.empty() ? b.label : b.label + " [" + b.key + "]";
-                total += maxOf(32.f, textWidth(f.bold, lbl, 13) + pad) + 5.f;
+                total += maxOf(32.f, textWidth(f.ui(), lbl, 13) + pad) + 5.f;
             }
             if (total > limit && toolButtons.size() > 0) pad = maxOf(8.f, pad - (total - limit) / (float)toolButtons.size());
             float bx = bp.left;
             for (auto& b : toolButtons) {
                 std::string lbl = b.key.empty() ? b.label : b.label + " [" + b.key + "]";
-                float bw = maxOf(32.f, textWidth(f.bold, lbl, 13) + pad);
+                float bw = maxOf(32.f, textWidth(f.ui(), lbl, 13) + pad);
                 b.rect = sf::FloatRect(bx, ty, bw, 26.f);
                 bx += bw + 5.f;
             }
@@ -758,16 +884,17 @@ public:
 
         drawHud(w);
         drawEffects(w);
+        drawCheatOverlays(w);
         if (hintTimer > 0 && !hint.text.empty()) {       // hint popup: green board with a lightbulb, fades out at the end
             sf::FloatRect cr2 = canvasRect();
             float bw = minOf(640.f, cr2.width - 60.f);
             float pop = (float)minOf(1.0, hintTimer / 0.4);
             sf::FloatRect hb(cr2.left + (cr2.width - bw) / 2.f, cr2.top + cr2.height - 74.f + (1.f - pop) * 30.f, bw, 62.f);
-            Ui::hintBoard(w, f.bold, hb, "HINT: " + hint.text, clockT);
+            Ui::hintBoard(w, f, hb, "HINT: " + hint.text, clockT);
         }
     }
 
-    DungeonBackground dungeon_;     // cached dungeon scenery behind the tree / heap
+    BuildingBackground building_;   // animated building with patrollers behind the tree / heap
 
     // faint stone-tile grid on the canvas floor
     void drawVaultFloor(sf::RenderWindow& w, sf::FloatRect cr) {

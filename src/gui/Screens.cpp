@@ -5,6 +5,11 @@
 #include "../game/LevelTypes.h"
 #include "App.h"
 #include "Dungeon.h"
+#include "TitleLogo.h"
+#include "LogoArt.h"
+#include "Scenes.h"
+#include "Characters.h"
+#include "MapTiles.h"
 #include "UiKit.h"
 #include "Theme.h"
 #include "Cartoon.h"
@@ -34,23 +39,24 @@ void drawStarRow(sf::RenderTarget& t, float x, float y, int n, float size) {
 class MenuScreen : public Screen {
     List<Button> buttons;
     double t = 0;
+    LogoArt logo_;             // the logo artwork (robber, arched VAULT / HEIST, vault door)
 
 public:
     explicit MenuScreen(App& a) : Screen(a) {}
     void layout() {
-        buttons = {Button{{}, "Endless", "endless"}};
+        buttons = {Button{{}, "Campaign", "campaign"}, Button{{}, "Endless", "endless"}};
         if (app.save.hasEndless) buttons.push_back(Button{{}, "Continue Endless", "resume"});
         buttons.push_back(Button{{}, "Sandbox", "sandbox"});
         buttons.push_back(Button{{}, "Leaderboard", "leaderboard"});
         buttons.push_back(Button{{}, "Settings", "settings"});
         buttons.push_back(Button{{}, "Quit", "quit"});
-        float cx = app.size().x / 2.f, y = 404;     // 24 px gap under the sign, then 22 px of board above the first button
+        float cx = app.size().x / 2.f, y = 394;     // 24 px gap under the sign, then 22 px of board above the first button
         for (auto& b : buttons) { b.rect = sf::FloatRect(cx - 150, y, 300, 44); y += 54; }
     }
     // the big round Play button (starts the campaign) stands beside the menu board, above a gem on an altar
-    sf::Vector2f playCentre() const { return sf::Vector2f(app.size().x / 2.f + 410.f, 462.f); }
+    sf::Vector2f playCentre() const { return sf::Vector2f(app.size().x / 2.f + 410.f, 440.f); }   // top of the circle lines up with the top of the menu board
     // the gem on its altar opens the gem shop; the hit box stays clear of the PLAY button above it
-    sf::FloatRect gemRect() const { return sf::FloatRect(app.size().x / 2.f + 410.f - 90.f, 570.f, 180.f, 166.f); }
+    sf::FloatRect gemRect() const { return sf::FloatRect(app.size().x / 2.f + 410.f - 90.f, 538.f, 180.f, 166.f); }
     bool overGem() const { return gemRect().contains(app.mouse); }
     bool overPlay() const {
         sf::Vector2f c = playCentre(), d(app.mouse.x - c.x, app.mouse.y - c.y);
@@ -58,16 +64,20 @@ public:
     }
     void handle(const sf::Event& e) override {
         if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::Escape) { app.quit(); return; }
+        if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F10) { app.switchTo(app.makePatrolPreview()); return; }   // draft patrollers
+        if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F11) { app.switchTo(app.makeLogoPreview()); return; }   // draft logo preview
+        if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::F9) { app.switchTo(app.makeTypography()); return; }   // temporary typography preview
         if (e.type != sf::Event::MouseButtonPressed || e.mouseButton.button != sf::Mouse::Left) return;
         layout();
-        if (overPlay()) { app.switchTo(app.makeMap()); return; }
+        if (overPlay()) { app.enter(app.makeMap()); return; }
         if (overGem()) { app.switchTo(app.makeShop()); return; }
         for (auto& b : buttons) {
             if (!b.contains(app.mouse)) continue;
             const LevelDef* en = app.levels.endless();
-            if (b.id == "endless" && en) { app.save.hasEndless = false; app.switchTo(app.makeLevel(en->id)); }
-            else if (b.id == "resume" && en) app.switchTo(app.makeLevel(en->id, true));
-            else if (b.id == "sandbox") app.switchTo(app.makeSandbox());
+            if (b.id == "campaign") app.enter(app.makeMap());
+            else if (b.id == "endless" && en) { app.save.hasEndless = false; app.enter(app.makeLevel(en->id)); }
+            else if (b.id == "resume" && en) app.enter(app.makeLevel(en->id, true));
+            else if (b.id == "sandbox") app.enter(app.makeSandbox());
             else if (b.id == "leaderboard") app.switchTo(app.makeLeaderboard());
             else if (b.id == "settings") app.switchTo(app.makeSettings());
             else if (b.id == "quit") app.quit();
@@ -80,101 +90,17 @@ public:
     void draw(sf::RenderWindow& w) override {
         layout();
         float cx = app.size().x / 2.f;
-        // cartoon safe door ABOVE the title (no overlap); its wheel turns slowly
-        const float doorY = 100.f, doorR = 52.f;   // wheel bottom edge ends ~20 px above the sign board (top at 176)
-        sf::CircleShape halo(doorR + 20.f, 60);
-        halo.setOrigin(doorR + 20.f, doorR + 20.f);
-        halo.setPosition(cx, doorY);
-        halo.setFillColor(withAlpha(Theme::Moon(), 0.07f + 0.04f * (float)std::sin(t * 2.0)));
-        w.draw(halo);
-        sf::CircleShape shadow(doorR, 60);
-        shadow.setOrigin(doorR - 5.f, doorR - 6.f);
-        shadow.setPosition(cx, doorY);
-        shadow.setFillColor(sf::Color(0, 0, 0, 120));
-        w.draw(shadow);
-        sf::CircleShape door(doorR, 60);
-        door.setOrigin(doorR, doorR);
-        door.setPosition(cx, doorY);
-        door.setFillColor(Theme::Room());
-        door.setOutlineThickness(5);
-        door.setOutlineColor(Theme::Ink());
-        w.draw(door);
-        sf::CircleShape inner(doorR * 0.72f, 50);
-        inner.setOrigin(doorR * 0.72f, doorR * 0.72f);
-        inner.setPosition(cx, doorY);
-        inner.setFillColor(sf::Color(160, 172, 196));
-        inner.setOutlineThickness(3);
-        inner.setOutlineColor(Theme::Ink());
-        w.draw(inner);
-        for (int i = 0; i < 12; ++i) {                // bolts around the door
-            float a = i * 30.f * 3.14159265f / 180.f;
-            sf::CircleShape bolt(3.f, 12);
-            bolt.setOrigin(3.f, 3.f);
-            bolt.setPosition(cx + (doorR - 9.f) * std::cos(a), doorY + (doorR - 9.f) * std::sin(a));
-            bolt.setFillColor(Theme::Ink());
-            w.draw(bolt);
-        }
-        for (int i = 0; i < 6; ++i) {                 // turning wheel spokes
-            float a = (float)(t * 0.6 + i * 3.14159 / 3);
-            sf::RectangleShape spoke(sf::Vector2f(doorR * 0.62f, 6));
-            spoke.setOrigin(0, 3.f);
-            spoke.setPosition(cx, doorY);
-            spoke.setRotation(a * 180.f / 3.14159f);
-            spoke.setFillColor(Theme::Ink());
-            w.draw(spoke);
-        }
-        sf::CircleShape hub(11.f, 30);
-        hub.setOrigin(11.f, 11.f);
-        hub.setPosition(cx, doorY);
-        hub.setFillColor(Theme::Gold());
-        hub.setOutlineThickness(3);
-        hub.setOutlineColor(Theme::Ink());
-        w.draw(hub);
-        // sign board: a warm wooden panel keeps the title readable over the busy dungeon behind it.
-        // Everything inside is centred on cx and laid out on fixed centre lines so the spacing is even.
-        const sf::Font& bf = app.fonts.bold;
-        sf::FloatRect sign(cx - 360.f, 176.f, 720.f, 182.f);
-        drawPanel(w, sign, sf::Color(70, 40, 30, 244), Theme::Ink());
-        drawRoundRect(w, sf::FloatRect(sign.left + 6.f, sign.top + 6.f, sign.width - 12.f, sign.height - 12.f), 10.f,
-                      sf::Color::Transparent, withAlpha(Theme::Gold(), 0.55f), 2.f);
-        {   // title: glow, red drop shadow, thick ink outline, bright gold lettering, twinkling stars on both sides
-            const unsigned tsz = 60;
-            float tcy = sign.top + 50.f;
-            drawGlow(w, sf::FloatRect(cx - 235.f, tcy - 36.f, 470.f, 72.f), 18.f, Theme::Gold(), 0.35f + 0.15f * (float)std::sin(t * 2.2));
-            drawInkText(w, bf, "VAULT HEIST", cx, tcy - tsz * 0.66f + 5.f, tsz, sf::Color(150, 36, 24), 6.f, true);
-            drawInkText(w, bf, "VAULT HEIST", cx, tcy - tsz * 0.66f, tsz, sf::Color(255, 220, 74), 5.f, true);
-            for (int side = -1; side <= 1; side += 2) {
-                float r = 14.f + 3.f * (float)std::sin(t * 3.0 + side);
-                sf::Vector2f c(cx + side * 292.f, tcy);
-                drawStar(w, c, r + 3.f, Theme::Ink(), (float)(t * 40.0));
-                drawStar(w, c, r, Theme::Gold(), (float)(t * 40.0));
-            }
-        }
-        {   // thin gold divider with a diamond in the middle
-            float dy = sign.top + 92.f;
-            for (int side = -1; side <= 1; side += 2) {
-                sf::RectangleShape ln(sf::Vector2f(230.f, 2.f));
-                ln.setPosition(side < 0 ? cx - 252.f : cx + 22.f, dy - 1.f);
-                ln.setFillColor(withAlpha(Theme::Gold(), 0.65f));
-                w.draw(ln);
-            }
-            sf::CircleShape dia(7.f, 4);
-            dia.setOrigin(7.f, 7.f);
-            dia.setPosition(cx, dy);
-            dia.setFillColor(Theme::Gold());
-            dia.setOutlineThickness(2.f);
-            dia.setOutlineColor(Theme::Ink());
-            w.draw(dia);
-        }
-        drawInkText(w, bf, "The Living Vault - learn trees and heaps by breaking into them", cx, sign.top + 116.f - 17 * 0.66f, 17,
-                    sf::Color(255, 250, 232), 2.5f, true);
-        {   // star count: gold star icon + text, centred as one group
-            std::string stars = "Stars collected: " + std::to_string(app.save.totalStars()) + " / " +
-                                std::to_string(3 * app.levels.campaign().size());
-            float tw = textWidth(bf, stars, 16), gw = 32.f + tw, gx = cx - gw / 2.f, cy2 = sign.top + 148.f;
-            drawStar(w, sf::Vector2f(gx + 10.f, cy2), 13.f, Theme::Ink());
-            drawStar(w, sf::Vector2f(gx + 10.f, cy2), 10.f, Theme::Gold());
-            drawInkText(w, bf, stars, gx + 32.f, cy2 - 16 * 0.66f, 16, Theme::Gold(), 2.f);
+        // the logo artwork fills the space above the menu board
+        logo_.draw(w, app.fonts, sf::Vector2f(cx, 196.f), 0.45f, t);   // ends ~30 px above the menu board
+        {   // star count: a small plaque in the top-left corner
+            const sf::Font& bf = app.fonts.ui();
+            std::string stars = "Stars: " + std::to_string(app.save.totalStars()) + " / " + std::to_string(3 * app.levels.campaign().size());
+            float tw = textWidth(bf, stars, 17), gw = 34.f + tw;
+            sf::FloatRect chip(18.f, 14.f, gw + 24.f, 34.f);
+            drawRoundRect(w, chip, 12.f, sf::Color(28, 14, 14, 225), Theme::Ink(), 3.f);
+            drawStar(w, sf::Vector2f(chip.left + 24.f, chip.top + 17.f), 13.f, Theme::Ink());
+            drawStar(w, sf::Vector2f(chip.left + 24.f, chip.top + 17.f), 10.f, Theme::Gold());
+            drawInkText(w, bf, stars, chip.left + 44.f, chip.top + 17.f - 17 * 0.66f, 17, Theme::Gold(), 2.f);
         }
         // the robber sneaks back and forth beside the menu
         float sx = (float)std::sin(t * 0.45);
@@ -186,15 +112,15 @@ public:
             drawPanel(w, sf::FloatRect(cx - 175.f, top, 350.f, bottom - top), Theme::Panel(), Theme::Ink());
         }
         for (auto& b : buttons) b.draw(w, app.fonts, app.mouse);
-        Ui::gemAltar(w, sf::Vector2f(cx + 410.f, 724.f), 1.15f, t);
+        Ui::gemAltar(w, sf::Vector2f(cx + 410.f, 692.f), 1.15f, t);   // the label under it ends where the menu board ends
         {   // shop label under the altar (glows when hovered) and the current gem balance
             bool hot = overGem();
             if (hot) drawGlow(w, gemRect(), 14.f, Theme::Gold(), 0.6f + 0.2f * (float)std::sin(t * 6.0));
-            drawInkText(w, app.fonts.bold, "GEM SHOP", cx + 410.f, 740.f, 18, hot ? Theme::Gold() : Theme::Text(), 3.f, true);
+            drawInkText(w, app.fonts.ui(), "GEM SHOP", cx + 410.f, 706.f, 18, hot ? Theme::Gold() : Theme::Text(), 3.f, true);
             drawInkText(w, app.fonts.regular, std::to_string(app.save.gems()) + " gems  |  " + std::to_string(app.save.starsAvailable()) + " stars",
-                        cx + 410.f, 764.f, 13, sf::Color(255, 190, 210), 2.f, true);
+                        cx + 410.f, 728.f, 13, sf::Color(255, 190, 210), 2.f, true);
         }
-        Ui::roundButton(w, app.fonts.bold, playCentre(), 50.f, UiIcon::Play, "PLAY", overPlay(), t);
+        Ui::roundButton(w, app.fonts, playCentre(), 50.f, UiIcon::Play, "PLAY", overPlay(), t);
     }
 };
 
@@ -209,6 +135,7 @@ class MapScreen : public Screen {
     sf::FloatRect starsBadge;
     List<float> hov;           // per-card hover amount 0..1 (eased in update) for the lift / glow animation
     float cardH = 104.f;       // card height; grows with the window so the five rows fill the page
+    LevelTiles tiles_;         // cached vivid scenes of the levels (greyscale when locked)
 
     // Wraps `s` into at most two lines that fit `width` (cuts the second line with "..." if needed).
     static List<std::string> twoLines(const sf::Font& f, const std::string& s, unsigned size, float width) {
@@ -256,7 +183,7 @@ public:
         // Main menu | stars badge | Watch ending, centred as one row at the bottom of the page
         std::string st = std::to_string(app.save.totalStars()) + " / " + std::to_string(3 * app.levels.campaign().size());
         const float bh = 38.f, bgap = 16.f, mw = 150.f, ew = 170.f;
-        float sw = textWidth(app.fonts.bold, st, 16) + 50.f;
+        float sw = textWidth(app.fonts.ui(), st, 16) + 50.f;
         bool showEnd = app.campaignComplete();
         float total = mw + bgap + sw + (showEnd ? bgap + ew : 0.f);
         float bx = (app.size().x - total) / 2.f, by = app.size().y - 18.f - bh;
@@ -291,12 +218,12 @@ public:
         layout();
         const Fonts& f = app.fonts;
         {   // dark plaque behind the title so it never blends into the scenery
-            float tw = textWidth(f.bold, "CAMPAIGN MAP", 32) + 60.f;
+            float tw = roleWidth(f, TypeRole::Heading, "CAMPAIGN MAP", 34) + 70.f;
             sf::FloatRect tp(app.size().x / 2 - tw / 2, 8.f, tw, 46.f);
             drawRoundRect(w, sf::FloatRect(tp.left + 3.f, tp.top + 4.f, tp.width, tp.height), 14.f, sf::Color(0, 0, 0, 120), sf::Color::Transparent);
             drawRoundRect(w, tp, 14.f, sf::Color(28, 14, 14, 225), Theme::Ink(), 3.f);
         }
-        drawInkText(w, f.bold, "CAMPAIGN MAP", app.size().x / 2, 10, 32, Theme::Gold(), 4.f, true);
+        drawRole(w, f, TypeRole::Heading, "CAMPAIGN MAP", app.size().x / 2, 9, 34, true);
         back.draw(w, f, app.mouse);
         // stars badge next to the menu button (kept away from the moon in the top-right corner)
         {
@@ -305,7 +232,7 @@ public:
             drawPanel(w, b, Theme::Panel(), Theme::Ink());
             drawStar(w, sf::Vector2f(b.left + 19.f, b.top + b.height / 2.f), 11.5f, Theme::Ink());
             drawStar(w, sf::Vector2f(b.left + 19.f, b.top + b.height / 2.f), 9.f, Theme::Gold());
-            drawText(w, f.bold, st, b.left + 36.f, b.top + b.height / 2.f - 16 * 0.65f, 16, Theme::Gold());
+            drawText(w, f.ui(), st, b.left + 36.f, b.top + b.height / 2.f - 16 * 0.65f, 16, Theme::Gold());
         }
         if (app.campaignComplete()) ending.draw(w, f, app.mouse);
         auto acts = app.levels.acts();
@@ -314,7 +241,7 @@ public:
         unsigned bannerSize = 16;
         for (size_t c = 0; c < acts.size(); ++c) {
             std::string t = "ACT " + std::to_string(acts[c]) + ": " + app.levels.actTitle(acts[c]);
-            while (bannerSize > 11 && textWidth(f.bold, t, bannerSize) > colW - 16 - 60) --bannerSize;
+            while (bannerSize > 11 && textWidth(f.heading(), t, bannerSize) > colW - 16 - 60) --bannerSize;
         }
         for (size_t c = 0; c < acts.size(); ++c) {
             sf::FloatRect b(30 + c * colW + 8, 62, colW - 16, 40);
@@ -337,10 +264,10 @@ public:
             med.setOutlineThickness(2.f);
             med.setOutlineColor(Theme::Ink());
             w.draw(med);
-            drawText(w, f.bold, actIcon(acts[c]), b.left + 24, b.top + b.height / 2 - 12, 18, Theme::Gold(), true);
+            drawText(w, f.symbols, actIcon(acts[c]), b.left + 24, b.top + b.height / 2 - 12, 18, Theme::Gold(), true);
             std::string title = "ACT " + std::to_string(acts[c]) + ": " + app.levels.actTitle(acts[c]);
             unsigned ts = bannerSize;
-            drawText(w, f.bold, title, b.left + 46 + (b.width - 46) / 2, b.top + b.height / 2 - ts * 0.65f, ts, Theme::Ink(), true);
+            drawText(w, f.heading(), title, b.left + 46 + (b.width - 46) / 2, b.top + b.height / 2 - ts * 0.65f, ts, Theme::Ink(), true);   // dark Changa One on the gold plate
         }
         // path lines between consecutive cards of the same act (drawn under the cards)
         for (size_t i = 0; i + 1 < cards.size(); ++i) {
@@ -391,69 +318,50 @@ public:
             sf::FloatRect in(r.left + 3.f, r.top + 3.f, r.width - 6.f, r.height - 6.f);
             if (isNext) drawGlow(w, r, 10.f, Theme::Gold(), 0.55f + 0.45f * (float)std::sin(tm * 3.0));
             drawRoundRect(w, sf::FloatRect(r.left + 4.f, r.top + 5.f, r.width, r.height), 10.f, sf::Color(0, 0, 0, 130), sf::Color::Transparent);
-            Dungeon::stoneWall(w, in, Dungeon::seedFromId(c.d->id), Dungeon::styleForLevel(c.d->act, c.d->id));
-            {   // dark veil over the whole card (the wall is only a faint texture) so every word reads clearly
-                sf::Color l(16, 7, 8, c.open ? 226 : 240), rr(16, 7, 8, c.open ? 168 : 226);
-                sf::Vertex v[6] = {sf::Vertex(sf::Vector2f(in.left, in.top), l), sf::Vertex(sf::Vector2f(in.left + in.width, in.top), rr),
-                                   sf::Vertex(sf::Vector2f(in.left, in.top + in.height), l),
-                                   sf::Vertex(sf::Vector2f(in.left + in.width, in.top), rr),
-                                   sf::Vertex(sf::Vector2f(in.left + in.width, in.top + in.height), rr),
-                                   sf::Vertex(sf::Vector2f(in.left, in.top + in.height), l)};
+            // the level's own vivid scene (drained to greyscale while locked), then a title ribbon, the medal and the stars
+            tiles_.draw(w, in, (int)(c.r.width - 6.f), (int)(c.r.height - 6.f), c.d->id, c.d->act, !c.open);
+            {   // dark ribbon along the bottom edge so the title is readable on any scene
+                sf::FloatRect rb(in.left, in.top + in.height - 34.f, in.width, 34.f);
+                sf::Color top(14, 6, 6, 0), bot(14, 6, 6, 225);
+                sf::Vertex v[6] = {sf::Vertex(sf::Vector2f(rb.left, rb.top), top), sf::Vertex(sf::Vector2f(rb.left + rb.width, rb.top), top),
+                                   sf::Vertex(sf::Vector2f(rb.left, rb.top + rb.height), bot),
+                                   sf::Vertex(sf::Vector2f(rb.left + rb.width, rb.top), top),
+                                   sf::Vertex(sf::Vector2f(rb.left + rb.width, rb.top + rb.height), bot),
+                                   sf::Vertex(sf::Vector2f(rb.left, rb.top + rb.height), bot)};
                 w.draw(v, 6, sf::Triangles);
             }
-            if (!c.open) {                                       // desaturate the scene
-                sf::RectangleShape grey(sf::Vector2f(in.width, in.height));
-                grey.setPosition(in.left, in.top);
-                grey.setFillColor(sf::Color(70, 70, 78, 120));
-                w.draw(grey);
-            }
-            drawRoundRect(w, sf::FloatRect(r.left + 8.f, r.top + 4.f, r.width - 16.f, 3.f), 1.5f, sf::Color(255, 235, 200, c.open ? 55 : 25), sf::Color::Transparent);   // soft top highlight
             if (hv > 0.02f) drawGlow(w, r, 10.f, Theme::Gold(), hv * 0.9f);
-            drawRoundRect(w, r, 10.f, sf::Color::Transparent, (hot || isNext) ? Theme::Gold() : Theme::PanelEdge(), hot ? 4.f : 3.f);
-            // number badge (green when playable, grey when locked) like a level medal
-            {
-                sf::Vector2f bc(r.left + 31.f, r.top + 27.f);   // badge left edge sits on the 14 px card margin
-                float mr = 17.f + 1.5f * hv + (isNext ? 1.2f * (float)std::sin(tm * 3.0) : 0.f);
+            drawRoundRect(w, r, 10.f, sf::Color::Transparent, (hot || isNext) ? Theme::Gold() : sf::Color(104, 58, 44), 4.f);   // stone frame
+            drawRoundRect(w, sf::FloatRect(r.left - 1.5f, r.top - 1.5f, r.width + 3.f, r.height + 3.f), 11.f, sf::Color::Transparent, Theme::Ink(), 2.f);
+            {   // number medal (green when playable, grey when locked) with the three stars under it
+                sf::Vector2f bc(r.left + 30.f, r.top + 28.f);
+                float mr = 18.f + 1.5f * hv + (isNext ? 1.2f * (float)std::sin(tm * 3.0) : 0.f);
                 sf::CircleShape medal(mr, 28);
                 medal.setOrigin(mr, mr);
                 medal.setPosition(bc);
-                medal.setFillColor(c.open ? sf::Color(78, 168, 84) : sf::Color(96, 96, 106));
-                medal.setOutlineThickness(3.f);
-                medal.setOutlineColor(c.open ? sf::Color(240, 246, 228) : sf::Color(170, 170, 178));
+                medal.setFillColor(c.open ? sf::Color(78, 168, 84) : sf::Color(104, 104, 112));
+                medal.setOutlineThickness(3.5f);
+                medal.setOutlineColor(c.open ? sf::Color(244, 250, 232) : sf::Color(190, 190, 198));
                 w.draw(medal);
-                drawText(w, f.bold, c.d->id, bc.x, bc.y - 9.f, c.d->id.size() > 3 ? 11 : 13, Theme::Text(), true);
+                drawText(w, f.ui(), c.d->id, bc.x, bc.y - 9.f, c.d->id.size() > 3 ? 11 : 13, Theme::Text(), true);
+                drawStarRow(w, r.left + 12.f, r.top + 52.f, st, 8.5f);
             }
             if (isNext) {                                        // "NEXT" tag in the top-right corner
-                sf::FloatRect tag(r.left + r.width - 14.f - 54.f, r.top + 27.f - 11.f, 54.f, 22.f);
+                sf::FloatRect tag(r.left + r.width - 14.f - 54.f, r.top + 28.f - 11.f, 54.f, 22.f);
                 drawRoundRect(w, tag, 8.f, Theme::Gold(), Theme::Ink(), 2.f);
-                drawText(w, f.bold, "NEXT", tag.left + tag.width / 2, tag.top + 3.f, 13, Theme::Ink(), true);
+                drawText(w, f.ui(), "NEXT", tag.left + tag.width / 2, tag.top + 3.f, 13, Theme::Ink(), true);
             }
-            std::string head = c.d->title;
-            unsigned hs = 15;                                   // shrink long titles so they never touch the edge
-            float headRoom = r.width - 58.f - 14.f - (isNext ? 62.f : 0.f);   // the padlock sits below the title line, so locked cards need no extra room
-            while (hs > 11 && textWidth(f.bold, head, hs) > headRoom) --hs;
-            drawInkText(w, f.bold, head, r.left + 58.f, r.top + 27.f - hs * 0.66f, hs, c.open ? Theme::Text() : Theme::Dim(), 2.f);
-            {   // description: bright text, at most two lines, kept clear of the stars row and the padlock
-                float cw = r.width - (c.open ? 28.f : 88.f);
-                List<std::string> lines = twoLines(f.regular, c.d->concept_, 13, cw);
-                if (lines.size() > 2 || (lines.size() == 2 && lines[1].size() > 3 && lines[1].compare(lines[1].size() - 3, 3, "...") == 0))
-                    lines = twoLines(f.regular, c.d->concept_, 12, cw);
-                for (size_t k = 0; k < lines.size(); ++k)
-                    drawText(w, f.regular, lines[k], r.left + 14.f, r.top + 52.f + (float)k * 16.f, 13, c.open ? Theme::Text() : Theme::Dim());
+            {   // title on the ribbon (shrunk to fit), with the best score or a play hint at the right
+                std::string right = c.open ? (hot ? "CLICK TO PLAY" : (app.save.best(c.d->id) > 0 ? "best " + std::to_string(app.save.best(c.d->id)) : "")) : "LOCKED";
+                float rw = right.empty() ? 0.f : textWidth(f.ui(), right, 12) + 12.f;
+                unsigned hs = 15;
+                while (hs > 11 && textWidth(f.heading(), c.d->title, hs) > r.width - 28.f - rw) --hs;
+                float ty = r.top + r.height - 24.f;
+                drawInkText(w, f.heading(), c.d->title, r.left + 12.f, ty - hs * 0.15f, hs, c.open ? Theme::Text() : Theme::Dim(), 2.f);
+                if (!right.empty())
+                    drawInkText(w, f.ui(), right, r.left + r.width - 12.f - textWidth(f.ui(), right, 12), ty + 1.f, 12, hot ? Theme::Gold() : Theme::Dim(), 2.f);
             }
-            float rowY = r.top + r.height - 26.f;
-            drawStarRow(w, r.left + 16.5f, rowY, st, 9.f);   // +2.5 so the star outline starts on the 14 px margin
-            if (c.open) {
-                if (hot)
-                    drawText(w, f.bold, "CLICK TO PLAY", r.left + r.width - 14.f - textWidth(f.bold, "CLICK TO PLAY", 12), rowY + 3.f, 12, Theme::Gold());
-                else if (app.save.best(c.d->id) > 0) {
-                    std::string bs = "best " + std::to_string(app.save.best(c.d->id));
-                    drawText(w, f.regular, bs, r.left + r.width - 14.f - textWidth(f.regular, bs, 13), rowY + 2.f, 13, Theme::Dim());   // right-aligned to the margin
-                }
-            } else {
-                Ui::padlock(w, sf::Vector2f(r.left + r.width - 44.f, r.top + r.height * 0.55f), 0.85f, 0.f, true);
-                drawText(w, f.bold, "LOCKED", r.left + r.width - 44.f, rowY + 3.f, 12, Theme::Dim(), true);
-            }
+            if (!c.open) Ui::padlock(w, sf::Vector2f(r.left + r.width - 46.f, r.top + r.height * 0.42f), 1.0f, 0.f, true);
         }
         if (briefing) {
             sf::RectangleShape shade(app.size());
@@ -462,15 +370,15 @@ public:
             sf::FloatRect r(app.size().x / 2 - 330, 150, 660, 430);
             drawPanel(w, r, Theme::Panel(), Theme::Gold());
             float x = r.left + 30, y = r.top + 24, wd = r.width - 60;
-            drawText(w, f.bold, "LEVEL BRIEFING", x, y, 14, Theme::Gold());
+            drawText(w, f.ui(), "LEVEL BRIEFING", x, y, 14, Theme::Gold());
             y += 26;
-            y = drawWrapped(w, f.bold, briefing->id + "  " + briefing->title, x, y, 24, Theme::Text(), wd) + 10;
-            drawText(w, f.bold, "MISSION", x, y, 13, Theme::Gold());
+            y = drawWrapped(w, f.heading(), briefing->id + "  " + briefing->title, x, y, 28, Theme::Gold(), wd) + 10;
+            drawText(w, f.ui(), "MISSION", x, y, 13, Theme::Gold());
             y = drawWrapped(w, f.regular, briefing->mission, x, y + 18, 16, Theme::Text(), wd) + 10;
-            drawText(w, f.bold, "CONCEPT", x, y, 13, Theme::Gold());
+            drawText(w, f.ui(), "CONCEPT", x, y, 13, Theme::Gold());
             y = drawWrapped(w, f.regular, briefing->concept_, x, y + 18, 16, Theme::Text(), wd) + 10;
             if (preview) {
-                drawText(w, f.bold, "SECURITY", x, y, 13, Theme::Gold());
+                drawText(w, f.ui(), "SECURITY", x, y, 13, Theme::Gold());
                 y = drawWrapped(w, f.regular, "Optimal route: " + std::to_string(preview->score.optimal) +
                                                   " steps. Alarm capacity: " + std::to_string(preview->score.capacity) +
                                                   " (ceil(1.5 x optimal) + 2). " + preview->objective(),
@@ -498,11 +406,13 @@ class ResultScreen : public Screen {
 
 public:
     ResultScreen(App& a, Box<Level> l) : Screen(a), level(mv(l)) {
+        app.sfx(level->status == LevelStatus::Won ? Sfx::Win : Sfx::Lose);
         name.text = "Thief";
         name.maxLen = 16;
         if (!level->isEndless()) {
             bool wasComplete = app.campaignComplete();
-            app.save.record(level->def.id, level->stars(), level->status == LevelStatus::Won ? level->finalScore() : 0);
+            // a level played with an in-level cheat keeps its (capped) stars but never sets a best score
+            app.save.record(level->def.id, level->stars(), (level->status == LevelStatus::Won && !level->cheat.used) ? level->finalScore() : 0);
             app.persist();
             finale = !wasComplete && app.campaignComplete();     // this win finished the whole campaign
         } else {
@@ -513,7 +423,7 @@ public:
     void layout() {
         buttons.clear();
         if (level->isEndless()) {
-            if (!recorded) buttons.push_back(Button{{}, "Save score", "savescore"});
+            if (!recorded && !level->cheat.used) buttons.push_back(Button{{}, "Save score", "savescore"});
             buttons.push_back(Button{{}, "Play again", "retry"});
             buttons.push_back(Button{{}, "Leaderboard", "leaderboard"});
             buttons.push_back(Button{{}, "Main menu", "menu"});
@@ -526,27 +436,42 @@ public:
         }
         if (level->isEndless()) {
             float total = 0;
-            for (auto& b : buttons) total += maxOf(175.f, textWidth(app.fonts.bold, b.label, 18) * 1.12f + 34.f) + 15.f;
+            for (auto& b : buttons) total += maxOf(175.f, textWidth(app.fonts.ui(), b.label, 18) * 1.12f + 34.f) + 15.f;
             float x = app.size().x / 2 - total / 2;
             for (auto& b : buttons) {
-                float bw = maxOf(175.f, textWidth(app.fonts.bold, b.label, 18) * 1.12f + 34.f);
+                float bw = maxOf(175.f, textWidth(app.fonts.ui(), b.label, 18) * 1.12f + 34.f);
                 b.rect = sf::FloatRect(x, app.size().y - 140, bw, 46);
                 x += bw + 15.f;
             }
         } else {   // campaign: big round icon buttons (each also has a text label underneath)
             bool wonNow = level->status == LevelStatus::Won;
-            float gap = 130.f, by = app.size().y - 100.f;
-            float x = app.size().x / 2 - gap * (buttons.size() - 1) / 2;
+            float cx = app.size().x / 2.f, floorY = app.size().y - 58.f;
             for (auto& b : buttons) {
-                bool primary = b.id == "next" || b.id == "finale" || (!wonNow && b.id == "retry");
-                float r = primary ? 46.f : 35.f;
-                b.rect = sf::FloatRect(x - r, by - r, 2 * r, 2 * r);
-                x += gap;
+                float r = 34.f, x = cx, y = app.size().y - 84.f;
+                if (wonNow) {                                   // map | next (big) | retry along the bottom, like the level-clear page
+                    if (b.id == "map") x = cx - 175.f;
+                    else if (b.id == "retry") x = cx + 175.f;
+                    else r = 46.f;
+                } else if (b.id == "map") {                     // caught: exit in the bottom-left corner
+                    x = 72.f;
+                } else {                                        // caught: retry sits on the cell door
+                    r = 52.f;
+                    y = floorY - 56.f;
+                }
+                b.rect = sf::FloatRect(x - r, y - r, 2 * r, 2 * r);
             }
         }
         buttons[0].highlight = true;
     }
-    void update(double dt) override { t += dt; }
+    int coinsPlayed_ = 0;
+    void update(double dt) override {
+        t += dt;
+        // one coin ping for every star as it pops in
+        if (level->status == LevelStatus::Won && !level->isEndless()) {
+            int stars = level->stars();
+            if (coinsPlayed_ < stars && t > 0.9 + 0.45 * coinsPlayed_) { app.sfx(Sfx::Coin); ++coinsPlayed_; }
+        }
+    }
 
     // three big stars pop in one after another; earned ones are gold with rays
     void drawBigStars(sf::RenderWindow& w, float cx, float cy, int earned) {
@@ -599,7 +524,7 @@ public:
     }
 
     void handle(const sf::Event& e) override {
-        if (e.type == sf::Event::TextEntered && level->isEndless() && !recorded) { name.typeChar(e.text.unicode); return; }
+        if (e.type == sf::Event::TextEntered && level->isEndless() && !recorded && !level->cheat.used) { name.typeChar(e.text.unicode); return; }
         if (e.type != sf::Event::MouseButtonPressed || e.mouseButton.button != sf::Mouse::Left) return;
         layout();
         for (auto& b : buttons) {
@@ -619,86 +544,131 @@ public:
         }
     }
     float backdropDim() const override { return level->isEndless() ? 0.40f : 0.f; }
-    void draw(sf::RenderWindow& w) override {
-        layout();
+
+    // wooden sign with the level's numbers and the score on a coin plaque
+    void drawInfoSign(sf::RenderWindow& w, sf::FloatRect r) {
         const Fonts& f = app.fonts;
-        float cx = app.size().x / 2, y = 70;
-        bool won = level->status == LevelStatus::Won;
-        bool finalVault = won && level->def.id == "4.5";
-        std::string title = level->isEndless() ? "THE VAULT COLLAPSED" : won ? (finalVault ? "FINAL VAULT UNLOCKED" : "HEIST SUCCESSFUL") : "CAUGHT!";
-        if (!level->isEndless())
-            chamber_.draw(w, sf::FloatRect(0.f, 0.f, app.size().x, app.size().y),
-                          won ? (finalVault ? DungeonStyle::Vault : DungeonStyle::Treasure) : DungeonStyle::Trap,
-                          Dungeon::seedFromId(level->def.id), t, app.save.torch());
-        if (level->isEndless()) {
-            drawInkText(w, f.bold, title, cx, y, 42, Theme::Gold(), 4.f, true);
-        } else if (won) {
-            Ui::burstTitle(w, f.bold, sf::Vector2f(cx, y + 34.f), title, 40, sf::Color(100, 220, 86), Theme::Gold(), t, t);
-        } else {
-            Ui::burstTitle(w, f.bold, sf::Vector2f(cx, y + 36.f), title, 40, sf::Color(255, 96, 80), sf::Color(255, 160, 64), t, t);
-            Ui::badge(w, sf::Vector2f(cx, y - 14.f), 26.f, UiIcon::Siren, t);
-        }
-        y += 64;
-        if (!level->isEndless()) {
-            drawBigStars(w, cx, y + 44, level->stars());
-            y += 110;
-            const ScoreState& s = level->score;
-            float shown = clamp01((float)(t - 1.2) / 1.0f);          // score counts up after the stars
-            int scoreShown = (int)(level->finalScore() * shown);
-            List<std::string> rows = {
-                "Level " + level->def.id + "  " + level->def.title,
-                "Steps " + std::to_string(s.steps) + "  versus optimal " + std::to_string(s.optimal),
-                "Alarm " + std::to_string(s.alarm) + " / " + std::to_string(s.capacity) + "    Penalties " +
-                    std::to_string(s.penalties) + (s.penaltyPoints ? " (-" + std::to_string(s.penaltyPoints) + " pts)" : ""),
-                std::string(s.hintUsed ? "Hint used (max 2 stars)   " : "") + (s.undos ? "Undos " + std::to_string(s.undos) : ""),
-                "Score " + std::to_string(scoreShown)};
-            drawPanel(w, sf::FloatRect(cx - 330, y - 12, 660, rows.size() * 28.f + 18), Theme::Panel(), Theme::PanelEdge());
-            for (size_t i = 0; i < rows.size(); ++i) {
-                bool last = i + 1 == rows.size();
-                drawText(w, last ? f.bold : f.regular, rows[i], cx, y, last ? 20 : 18, last ? Theme::Gold() : Theme::Text(), true);
-                y += 28;
-            }
-        } else {
-            drawText(w, f.regular, "Survived " + std::to_string((int)level->elapsed) + " s", cx, y, 22, Theme::Text(), true);
-            y += 34;
-            drawText(w, f.bold, "Score " + std::to_string(level->finalScore()), cx, y, 26, Theme::Gold(), true);
-            y += 50;
-            if (!recorded) {
-                drawText(w, f.regular, "Your name:", cx - 160, y + 8, 16, Theme::Text());
-                name.rect = sf::FloatRect(cx - 60, y, 220, 36);
-                name.focused = true;
-                name.draw(w, f);
-                y += 50;
-            } else {
-                drawText(w, f.regular, rank ? "Leaderboard rank #" + std::to_string(rank) : "Not in the top 10 this time",
-                         cx, y, 18, Theme::Ok(), true);
-                y += 40;
-            }
-        }
-        y += 10;
-        if (!level->winText.empty() || !level->message.empty()) {
-            std::string txt = won ? level->winText : level->message;
-            drawPanel(w, sf::FloatRect(cx - 390.f, y - 8.f, 780.f, 58.f), sf::Color(40, 22, 22, 228), Theme::Ink());
-            drawWrapped(w, f.regular, txt, cx - 372, y + 2.f, 17, won ? Theme::Text() : Theme::Error(), 744);
-        }
-        if (finalVault && level->heap()) {
-            std::string arr;
-            for (int v : level->heap()->data()) arr += std::to_string(v) + "  ";
-            drawText(w, f.bold, "Sorted treasure: " + arr, cx, app.size().y - 230, 20, Theme::Balanced(), true);
-            drawText(w, f.bold, "\xE2\x98\x85 Achievement: Final Vault Unlocked \xE2\x98\x85", cx, app.size().y - 195, 20, Theme::Gold(), true);
-        }
-        if (!level->isEndless()) {          // the thief, and either the loot or an angry guard, flank the result panel
-            float gy = app.size().y - 62.f;                            // feet on the floor slab
-            Cartoon::robber(w, sf::Vector2f(cx - 450.f, gy), 2.3f, t, false, 1, app.save.outfit());
-            if (!won) Cartoon::guard(w, f.bold, sf::Vector2f(cx + 450.f, gy - 120.f), 56.f, 1.f, t);
-        }
+        const ScoreState& s = level->score;
+        drawPanel(w, r, sf::Color(94, 58, 40, 246), Theme::Ink());
+        drawRoundRect(w, sf::FloatRect(r.left + 6.f, r.top + 6.f, r.width - 12.f, r.height - 12.f), 10.f, sf::Color::Transparent, withAlpha(Theme::Gold(), 0.5f), 2.f);
+        float x = r.left + 20.f, y = r.top + 18.f, wd = r.width - 40.f;
+        drawInkText(w, f.ui(), "LEVEL " + level->def.id, x, y, 15, Theme::Gold(), 2.f);
+        y = drawWrapped(w, f.ui(), level->def.title, x, y + 22.f, 19, Theme::Text(), wd) + 8.f;
+        List<std::string> rows = {
+            "Steps " + std::to_string(s.steps) + "  /  optimal " + std::to_string(s.optimal),
+            "Alarm " + std::to_string(s.alarm) + " / " + std::to_string(s.capacity),
+            "Penalties " + std::to_string(s.penalties) + (s.penaltyPoints ? "  (-" + std::to_string(s.penaltyPoints) + " pts)" : "")};
+        for (auto& row : rows) { drawText(w, f.regular, row, x, y, 16, Theme::Text()); y += 23.f; }
+        std::string notes = std::string(level->cheat.used ? "Cheat used (max 1 star)  " : "") + std::string(s.hintUsed ? "Hint used (max 2 stars)  " : "") +
+                            (s.undos ? "Undos " + std::to_string(s.undos) : "");
+        if (!notes.empty()) y = drawWrapped(w, f.regular, notes, x, y, 14, Theme::Dim(), wd) + 2.f;
+        float shown = clamp01((float)(t - 1.2) / 1.0f);                       // the score counts up after the stars
+        Ui::plaque(w, f, sf::FloatRect(r.left + 18.f, r.top + r.height - 54.f, r.width - 36.f, 36.f),
+                   "Score " + std::to_string((int)(level->finalScore() * shown)), UiIcon::Coin, t);
+    }
+
+    // a sign for the longer message of the level (what happened / the cut-scene line)
+    void drawNote(sf::RenderWindow& w, sf::FloatRect r, const std::string& head, const std::string& txt, bool warn) {
+        const Fonts& f = app.fonts;
+        drawPanel(w, r, sf::Color(40, 24, 22, 232), Theme::Ink());
+        drawInkText(w, f.ui(), head, r.left + 18.f, r.top + 12.f, 15, warn ? Theme::Error() : Theme::Gold(), 2.f);
+        drawWrapped(w, f.regular, txt, r.left + 18.f, r.top + 40.f, 16, warn ? Theme::Error() : Theme::Text(), r.width - 36.f, 3.f);
+    }
+
+    void drawRoundButtons(sf::RenderWindow& w) {
+        const Fonts& f = app.fonts;
         for (auto& b : buttons) {
-            if (level->isEndless()) { b.draw(w, f, app.mouse); continue; }
             int icon = b.id == "retry" ? UiIcon::Retry : b.id == "next" ? UiIcon::Play : b.id == "finale" ? UiIcon::Star : UiIcon::Exit;
             std::string label = b.id == "retry" ? "Retry" : b.id == "next" ? "Next level" : b.id == "finale" ? "Finale" : "Map";
             sf::Vector2f c(b.rect.left + b.rect.width / 2.f, b.rect.top + b.rect.height / 2.f);
-            Ui::roundButton(w, f.bold, c, b.rect.width / 2.f, icon, label, b.contains(app.mouse), t);
+            Ui::roundButton(w, f, c, b.rect.width / 2.f, icon, label, b.contains(app.mouse), t);
         }
+    }
+
+    // LEVEL CLEARED: a lit stone doorway, the thief cheering in it, stars across his legs, torches and two signs
+    void drawPass(sf::RenderWindow& w) {
+        const Fonts& f = app.fonts;
+        float cx = app.size().x / 2.f, floorY = app.size().y - 58.f;
+        bool finalVault = level->def.id == "4.5";
+        chamber_.draw(w, sf::FloatRect(0.f, 0.f, app.size().x, app.size().y), finalVault ? DungeonStyle::Vault : DungeonStyle::Treasure,
+                      Dungeon::seedFromId(level->def.id), t, app.save.torch());
+        Scenes::doorway(w, cx, 150.f, floorY - 2.f, t);
+        Dungeon::torch(w, sf::Vector2f(cx - 300.f, 360.f), 1.5f, t, 0.f);
+        Dungeon::torch(w, sf::Vector2f(cx + 300.f, 360.f), 1.5f, t, 2.f);
+        drawBigStars(w, cx, 330.f, level->stars());                       // the stars hang above his head (rays behind him)
+        Characters::robber(w, sf::Vector2f(cx, floorY - 4.f), 3.9f, t, RobberPose::Cheer, 1, app.save.outfit());
+        Ui::plaque(w, f, sf::FloatRect(cx - 95.f, 10.f, 190.f, 34.f), "Level " + level->def.id, UiIcon::Star, t);
+        std::string title = finalVault ? "FINAL VAULT UNLOCKED" : "WELL DONE!";
+        Ui::burstTitle(w, f, sf::Vector2f(cx, 108.f), title, finalVault ? 34 : 46, sf::Color(100, 224, 86), sf::Color(206, 92, 48), t, t);
+        drawInfoSign(w, sf::FloatRect(cx + 262.f, 250.f, 360.f, 236.f));
+        if (!level->winText.empty()) drawNote(w, sf::FloatRect(cx - 622.f, 250.f, 360.f, 132.f), "WELL PLAYED", level->winText, false);
+        if (finalVault && level->heap()) {
+            std::string arr;
+            for (int v : level->heap()->data()) arr += std::to_string(v) + "  ";
+            drawInkText(w, f.ui(), "Sorted treasure: " + arr, cx + 262.f, 506.f, 15, Theme::Balanced(), 2.f);
+            drawStar(w, sf::Vector2f(cx + 262.f + 11.f, 545.f), 11.f, Theme::Ink());          // achievement: stars as shapes, lettering in Titan One
+            drawStar(w, sf::Vector2f(cx + 262.f + 11.f, 545.f), 8.5f, Theme::Gold());
+            drawRole(w, f, TypeRole::Victory, "ACHIEVEMENT: FINAL VAULT UNLOCKED", cx + 262.f + 30.f, 532.f, 17, false);
+        }
+        drawRoundButtons(w);
+    }
+
+    // CAUGHT: siren and spotlight, the thief behind bars with his hands up, an angry guard, retry on the cell door
+    void drawBusted(sf::RenderWindow& w) {
+        const Fonts& f = app.fonts;
+        float cx = app.size().x / 2.f, floorY = app.size().y - 58.f;
+        chamber_.draw(w, sf::FloatRect(0.f, 0.f, app.size().x, app.size().y), DungeonStyle::Trap, Dungeon::seedFromId(level->def.id), t, app.save.torch());
+        sf::RectangleShape dark(app.size());
+        dark.setFillColor(sf::Color(10, 4, 8, 70));
+        w.draw(dark);
+        Scenes::spotlight(w, cx, floorY, t);
+        Scenes::siren(w, sf::Vector2f(cx, 46.f), 1.25f, t);
+        Scenes::cellBack(w, cx, 360.f, floorY - 2.f);
+        Characters::guard(w, sf::Vector2f(cx - 410.f, floorY - 4.f), 4.2f, t, GuardPose::Angry, 1);
+        Characters::robber(w, sf::Vector2f(cx, floorY - 8.f), 3.7f, t, RobberPose::Busted, 1, app.save.outfit());
+        Scenes::cellBars(w, cx, 360.f, floorY - 2.f);
+        Ui::burstTitle(w, f, sf::Vector2f(cx, 122.f), "BUSTED!", 52, sf::Color(255, 98, 82), sf::Color(176, 44, 36), t, t);
+        Ui::plaque(w, f, sf::FloatRect(cx - 95.f, 196.f, 190.f, 34.f), "Level " + level->def.id, UiIcon::Cross, t);
+        drawInfoSign(w, sf::FloatRect(cx + 262.f, 250.f, 360.f, 236.f));
+        if (!level->message.empty()) drawNote(w, sf::FloatRect(cx - 622.f, 250.f, 360.f, 150.f), "WHAT HAPPENED", level->message, true);
+        drawRoundButtons(w);
+    }
+
+    void drawEndless(sf::RenderWindow& w) {
+        const Fonts& f = app.fonts;
+        float cx = app.size().x / 2, y = 70;
+        drawRole(w, f, TypeRole::Heading, "THE VAULT COLLAPSED", cx, y - 4.f, 46, true);
+        y += 64;
+        drawText(w, f.regular, "Survived " + std::to_string((int)level->elapsed) + " s", cx, y, 22, Theme::Text(), true);
+        y += 34;
+        drawText(w, f.ui(), "Score " + std::to_string(level->finalScore()), cx, y, 26, Theme::Gold(), true);
+        y += 50;
+        if (level->cheat.used) {                // cheated runs cannot enter the leaderboard
+            drawText(w, f.ui(), "Cheat used: this run is not eligible for the leaderboard", cx, y, 18, Theme::Error(), true);
+            y += 40;
+        } else if (!recorded) {
+            drawText(w, f.regular, "Your name:", cx - 160, y + 8, 16, Theme::Text());
+            name.rect = sf::FloatRect(cx - 60, y, 220, 36);
+            name.focused = true;
+            name.draw(w, f);
+            y += 50;
+        } else {
+            drawText(w, f.regular, rank ? "Leaderboard rank #" + std::to_string(rank) : "Not in the top 10 this time", cx, y, 18, Theme::Ok(), true);
+            y += 40;
+        }
+        y += 10;
+        if (!level->message.empty()) {
+            drawPanel(w, sf::FloatRect(cx - 390.f, y - 8.f, 780.f, 58.f), sf::Color(40, 22, 22, 228), Theme::Ink());
+            drawWrapped(w, f.regular, level->message, cx - 372, y + 2.f, 17, Theme::Error(), 744);
+        }
+        for (auto& b : buttons) b.draw(w, f, app.mouse);
+    }
+
+    void draw(sf::RenderWindow& w) override {
+        layout();
+        if (level->isEndless()) drawEndless(w);
+        else if (level->status == LevelStatus::Won) drawPass(w);
+        else drawBusted(w);
     }
 };
 
@@ -717,7 +687,7 @@ public:
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
         float cx = app.size().x / 2, y = 60;
-        drawInkText(w, f.bold, "ENDLESS LEADERBOARD", cx, y, 34, Theme::Gold(), 4.f, true);
+        drawRole(w, f, TypeRole::Heading, "ENDLESS LEADERBOARD", cx, y - 2.f, 40, true);
         y += 70;
         auto& e = app.leaderboard.entries();
         drawPanel(w, sf::FloatRect(cx - 300, y - 20, 600, maxOf<size_t>(1, e.size()) * 36.f + 34), Theme::Panel(), Theme::Ink());
@@ -737,7 +707,7 @@ public:
 // ============================================================================
 class SettingsScreen : public Screen {
     Slider speed;
-    Button debug{{}, "", "debug"}, reset{{}, "Reset campaign progress", "reset"}, back{{}, "Back", "back"};
+    Button debug{{}, "", "debug"}, sound{{}, "", "sound"}, reset{{}, "Reset campaign progress", "reset"}, back{{}, "Back", "back"};
     bool confirm = false;
 
 public:
@@ -751,7 +721,9 @@ public:
         debug.label = std::string("Debug validator after every action: ") + (app.debugValidate ? "ON" : "OFF");
         debug.rect = sf::FloatRect(cx - 220, 270, 440, 44);
         reset.label = confirm ? "Click again to really reset" : "Reset campaign progress";
-        reset.rect = sf::FloatRect(cx - 220, 330, 440, 44);
+        sound.label = std::string("Music and sound effects: ") + (app.sound.muted() ? "OFF" : "ON") + "   (F2)";
+        sound.rect = sf::FloatRect(cx - 220, 330, 440, 44);
+        reset.rect = sf::FloatRect(cx - 220, 390, 440, 44);
         back.rect = sf::FloatRect(cx - 80, app.size().y - 100, 160, 44);
     }
     void handle(const sf::Event& e) override {
@@ -760,6 +732,7 @@ public:
         if (e.type == sf::Event::MouseButtonPressed) {
             if (speed.press(app.mouse)) app.save.speed = 0.25 + 2.75 * speed.value;
             else if (debug.contains(app.mouse)) app.debugValidate = !app.debugValidate;
+            else if (sound.contains(app.mouse)) app.sound.toggleMute();
             else if (reset.contains(app.mouse)) {
                 if (confirm) {
                     SaveManager fresh("savegame.txt");
@@ -777,18 +750,19 @@ public:
     void draw(sf::RenderWindow& w) override {
         layout();
         const Fonts& f = app.fonts;
-        drawInkText(w, f.bold, "SETTINGS", app.size().x / 2, 66, 34, Theme::Gold(), 4.f, true);
-        drawPanel(w, sf::FloatRect(app.size().x / 2 - 350, 130, 700, 400), Theme::Panel(), Theme::Ink());
+        drawRole(w, f, TypeRole::Heading, "SETTINGS", app.size().x / 2, 62, 42, true);
+        drawPanel(w, sf::FloatRect(app.size().x / 2 - 350, 130, 700, 440), Theme::Panel(), Theme::Ink());
         char s[16];
         snprintf(s, sizeof s, "x%.2f", app.save.speed);
         speed.draw(w, f, s);
         debug.draw(w, f, app.mouse);
+        sound.draw(w, f, app.mouse);
         reset.draw(w, f, app.mouse);
         drawWrapped(w, f.regular,
                     "Controls: click rooms to select or answer, drag a room onto its parent to rotate it, drag tokens "
                     "onto rooms, mouse wheel to zoom, right-drag or drag the background to pan. Keys: Space play/pause, "
                     "Left/Right step through events, Z undo, H hint, F fit, Esc menu.",
-                    app.size().x / 2 - 320, 410, 15, Theme::Dim(), 640);
+                    app.size().x / 2 - 320, 456, 15, Theme::Dim(), 640);
         back.draw(w, f, app.mouse);
     }
 };
@@ -802,6 +776,7 @@ public:
 // SaveManager (game layer, unit-tested); this screen only draws the cards and forwards clicks.
 class ShopScreen : public Screen {
     double t = 0;
+    float hov_[ShopItem::Count] = {0.f, 0.f, 0.f};     // smoothed 0..1 hover amount of each card (drives the animations)
     double toastT = 0, coinT = 0;
     std::string toast;
     bool toastOk = true;
@@ -851,14 +826,14 @@ class ShopScreen : public Screen {
     // icon + text as one group centred on cx
     void currencyLabel(sf::RenderTarget& w, float cx, float cy, bool stars, const std::string& text, unsigned size, sf::Color col) {
         const Fonts& f = app.fonts;
-        float tw = textWidth(f.bold, text, size), gw = 28.f + tw, gx = cx - gw / 2.f;
+        float tw = textWidth(f.ui(), text, size), gw = 28.f + tw, gx = cx - gw / 2.f;
         if (stars) {
             drawStar(w, sf::Vector2f(gx + 11.f, cy), 14.f, Theme::Ink());
             drawStar(w, sf::Vector2f(gx + 11.f, cy), 11.f, Theme::Gold());
         } else {
             gemIcon(w, sf::Vector2f(gx + 11.f, cy), 12.f);
         }
-        drawInkText(w, f.bold, text, gx + 28.f, cy - size * 0.66f, size, col, 2.f);
+        drawInkText(w, f.ui(), text, gx + 28.f, cy - size * 0.66f, size, col, 2.f);
     }
 
     sf::FloatRect cardRect(int i) const {
@@ -904,6 +879,10 @@ public:
     float backdropDim() const override { return 0.62f; }
     void update(double dt) override {
         t += dt;
+        for (int i = 0; i < ShopItem::Count; ++i) {
+            float target = cardRect(i).contains(app.mouse) ? 1.f : 0.f;
+            hov_[i] += (target - hov_[i]) * (float)minOf(1.0, dt * 10.0);
+        }
         if (toastT > 0.0) toastT -= dt;
         if (coinT > 0.0) coinT -= dt;
     }
@@ -918,11 +897,13 @@ public:
                 if (b.contains(app.mouse)) {
                     if (b.enabled && app.save.buy(item)) {
                         app.persist();
+                        app.sfx(Sfx::Buy);
                         coinT = 1.4;
                         coinCard = item;
                         say(item == ShopItem::MasterKey ? "Master Key bought - every level is open!"
                             : item == ShopItem::Outfit ? "New outfits unlocked - pick one below!" : "Torch colours unlocked - pick one below!", true);
                     } else {
+                        app.sfx(Sfx::Locked);
                         say("Not enough " + std::string(SaveManager::paysInStars(item) ? "stars" : "gems") + " yet - earn more stars in the campaign.", false);
                     }
                     return;
@@ -930,7 +911,7 @@ public:
             }
             int k = swatchAt(item, app.mouse);
             if (k >= 0) {
-                if (!app.save.owns(item)) { say(std::string("Buy the ") + (item == ShopItem::Outfit ? "outfits" : "torch colours") + " first.", false); return; }
+                if (!app.save.owns(item)) { app.sfx(Sfx::Locked); say(std::string("Buy the ") + (item == ShopItem::Outfit ? "outfits" : "torch colours") + " first.", false); return; }
                 if (item == ShopItem::Outfit) app.save.equipOutfit(k);
                 else app.save.equipTorch(k);
                 app.persist();
@@ -945,6 +926,8 @@ public:
         bool owned = app.save.owns(item);
         if (item == ShopItem::MasterKey) {
             float open = owned ? 1.f : 0.5f + 0.5f * (float)std::sin(t * 2.0);
+            open = open + (1.f - open) * hov_[item];                                   // the shackle springs open under the mouse
+            c.y -= 6.f * hov_[item] * (float)std::sin(t * 9.0);                      // and the lock wiggles
             drawGlow(w, sf::FloatRect(c.x - 50.f, c.y - 50.f, 100.f, 100.f), 50.f, Theme::Gold(), 0.35f);
             Ui::padlock(w, sf::Vector2f(c.x, c.y + 8.f), 2.0f, open, false);
         } else if (item == ShopItem::Outfit) {
@@ -953,11 +936,13 @@ public:
             floor.setPosition(pv.left + 14.f, pv.top + pv.height - 26.f);
             floor.setFillColor(sf::Color(96, 66, 52));
             w.draw(floor);
-            Cartoon::robber(w, sf::Vector2f(c.x, pv.top + pv.height - 22.f), 1.9f, t, true, 1, shown);
+            Characters::robber(w, sf::Vector2f(c.x, pv.top + pv.height - 22.f - 10.f * hov_[item] * std::fabs((float)std::sin(t * 7.0))), 1.9f + 0.15f * hov_[item], t,
+                               hov_[item] > 0.5f ? RobberPose::Cheer : RobberPose::Walk, 1, shown);          // cheers and hops when hovered
         } else {
             int shown = owned ? app.save.torch() : 1 + ((int)(t / 1.4)) % 4;
-            Dungeon::torch(w, sf::Vector2f(c.x - 62.f, c.y + 24.f), 1.4f, t, 0.f, shown);
-            Dungeon::torch(w, sf::Vector2f(c.x + 62.f, c.y + 24.f), 1.4f, t, 2.f, shown);
+            float ts = 1.4f + 0.25f * hov_[item];                                        // flames flare up under the mouse
+            Dungeon::torch(w, sf::Vector2f(c.x - 62.f, c.y + 24.f), ts, t, 0.f, shown);
+            Dungeon::torch(w, sf::Vector2f(c.x + 62.f, c.y + 24.f), ts, t, 2.f, shown);
         }
     }
 
@@ -966,11 +951,11 @@ public:
         const Fonts& f = app.fonts;
         float cx = app.size().x / 2.f;
         {   // title plaque, same style as the campaign map
-            float tw = textWidth(f.bold, "GEM SHOP", 32) + 120.f;
+            float tw = textWidth(f.ui(), "GEM SHOP", 32) + 120.f;
             sf::FloatRect tp(cx - tw / 2.f, 8.f, tw, 46.f);
             drawRoundRect(w, sf::FloatRect(tp.left + 3.f, tp.top + 4.f, tp.width, tp.height), 14.f, sf::Color(0, 0, 0, 120), sf::Color::Transparent);
             drawRoundRect(w, tp, 14.f, sf::Color(28, 14, 14, 225), Theme::Ink(), 3.f);
-            drawInkText(w, f.bold, "GEM SHOP", cx, 10, 32, Theme::Gold(), 4.f, true);
+            drawRole(w, f, TypeRole::Heading, "GEM SHOP", cx, 8, 36, true);
             gemIcon(w, sf::Vector2f(tp.left + 36.f, tp.top + 23.f), 15.f);
             gemIcon(w, sf::Vector2f(tp.left + tp.width - 36.f, tp.top + 23.f), 15.f);
         }
@@ -983,15 +968,54 @@ public:
             currencyLabel(w, b.left + b.width / 2.f, cy, false, "Gems: " + std::to_string(app.save.gems()), 18, sf::Color(255, 150, 190));
             drawText(w, f.regular, "You earn 1 gem for every star you win in a level. Spending never lowers your campaign stars.", cx, 108.f, 13, Theme::Dim(), true);
         }
+        sf::View base = w.getView();
+        // floating gems drift down the whole page
+        for (int k = 0; k < 10; ++k) {
+            float ph = (float)std::fmod(t * (0.05 + 0.03 * hash01(k)) + hash01(k + 5), 1.0);
+            gemIcon(w, sf::Vector2f(30.f + hash01(k + 17) * (app.size().x - 60.f) + 14.f * (float)std::sin(t + k), -20.f + ph * (app.size().y + 40.f)), 6.f + 4.f * hash01(k + 3));
+        }
         for (int item = 0; item < ShopItem::Count; ++item) {
             sf::FloatRect r = cardRect(item);
             bool owned = app.save.owns(item);
+            {   // cards slide up one after the other, then grow a little and lift while hovered
+                float en = clamp01((float)((t - 0.12 * item) / 0.55));
+                float slide = (1.f - easeOutBack(en)) * 90.f;
+                float sc = 1.f + 0.035f * hov_[item];
+                sf::Vector2f cc(r.left + r.width / 2.f, r.top + r.height / 2.f);
+                sf::View v = base;
+                v.setSize(base.getSize().x / sc, base.getSize().y / sc);
+                sf::Vector2f oc = base.getCenter();
+                v.setCenter(cc.x + (oc.x - cc.x) / sc, cc.y + (oc.y - cc.y) / sc + slide / sc + 8.f * hov_[item]);
+                w.setView(v);
+            }
             if (owned) drawGlow(w, r, 12.f, Theme::Gold(), 0.35f + 0.15f * (float)std::sin(t * 3.0));
+            if (hov_[item] > 0.01f) drawGlow(w, r, 14.f, Theme::Gold(), 0.5f * hov_[item]);
             drawPanel(w, r, Theme::Panel(), Theme::Ink());
             drawRoundRect(w, sf::FloatRect(r.left + 6.f, r.top + 6.f, r.width - 12.f, r.height - 12.f), 10.f, sf::Color::Transparent, withAlpha(Theme::Gold(), 0.45f), 2.f);
-            drawInkText(w, f.bold, itemTitle(item), r.left + r.width / 2.f, r.top + 20.f, 26, Theme::Gold(), 3.f, true);
+            drawInkText(w, f.ui(), itemTitle(item), r.left + r.width / 2.f, r.top + 20.f, 26, Theme::Gold(), 3.f, true);
             drawText(w, f.regular, SaveManager::paysInStars(item) ? "Costs stars" : "Costs gems", r.left + r.width / 2.f, r.top + 54.f, 14, Theme::Dim(), true);
+            if (hov_[item] > 0.02f) {                                              // a diagonal shine sweeps over the hovered card
+                float sx = r.left - 60.f + (float)std::fmod(t * 0.9, 1.0) * (r.width + 120.f);
+                for (int b = 0; b < 3; ++b) {
+                    sf::ConvexShape band(4);
+                    float x0 = sx + (float)b * 14.f;
+                    band.setPoint(0, sf::Vector2f(minOf(maxOf(x0, r.left), r.left + r.width), r.top + 8.f));
+                    band.setPoint(1, sf::Vector2f(minOf(maxOf(x0 + 12.f, r.left), r.left + r.width), r.top + 8.f));
+                    band.setPoint(2, sf::Vector2f(minOf(maxOf(x0 - 28.f, r.left), r.left + r.width), r.top + r.height - 8.f));
+                    band.setPoint(3, sf::Vector2f(minOf(maxOf(x0 - 40.f, r.left), r.left + r.width), r.top + r.height - 8.f));
+                    band.setFillColor(sf::Color(255, 240, 190, (sf::Uint8)(34.f * hov_[item])));
+                    w.draw(band);
+                }
+            }
             drawPreview(w, item, previewRect(item));
+            if (owned || hov_[item] > 0.02f) {                                      // twinkling stars around the preview
+                sf::FloatRect pv = previewRect(item);
+                for (int k = 0; k < 5; ++k) {
+                    float tw = 0.5f + 0.5f * (float)std::sin(t * 3.0 + k * 1.7 + item);
+                    drawStar(w, sf::Vector2f(pv.left + 14.f + hash01(k + item * 9) * (pv.width - 28.f), pv.top + 12.f + hash01(k + 40 + item * 9) * (pv.height - 24.f)),
+                             3.f + 5.f * tw, withAlpha(Theme::Gold(), (owned ? 0.55f : 0.9f * hov_[item]) * tw), (float)(t * 60.0));
+                }
+            }
             // description (wrapped, at most four lines)
             List<std::string> lines = wrapText(f.regular, itemDescription(item), 15, r.width - 56.f);
             for (size_t k = 0; k < lines.size() && k < 4; ++k)
@@ -1003,7 +1027,7 @@ public:
                 for (int k = 0; k < styleCount(item); ++k) {
                     sf::Vector2f sc = swatchCentre(item, k);
                     bool sel = owned ? k == equipped : k == 0, hot = hover == k;
-                    sf::CircleShape ring(20.f + (hot ? 2.f : 0.f), 24);
+                    sf::CircleShape ring(20.f + (hot ? 3.f + 1.5f * (float)std::sin(t * 10.0) : 0.f), 24);          // hovered colours bounce
                     ring.setOrigin(ring.getRadius(), ring.getRadius());
                     ring.setPosition(sc);
                     ring.setFillColor(item == ShopItem::Outfit ? outfitColor(k) : torchColor(k));
@@ -1018,37 +1042,41 @@ public:
                         w.draw(dim);
                         Ui::padlock(w, sc, 0.42f, 0.f, true);
                     }
-                    if (sel && owned) drawText(w, f.bold, "\xE2\x9C\x93", sc.x, sc.y - 10.f, 18, Theme::Ink(), true);   // check mark: colour is never the only signal
+                    if (sel && owned) drawText(w, f.symbols, "\xE2\x9C\x93", sc.x, sc.y - 10.f, 18, Theme::Ink(), true);   // check mark: colour is never the only signal
                 }
                 int nameIdx = hover >= 0 ? hover : (owned ? equipped : 0);
                 std::string nm = (item == ShopItem::Outfit ? "Outfit: " + outfitName(nameIdx) : "Torch: " + torchName(nameIdx));
-                drawInkText(w, f.bold, nm, r.left + r.width / 2.f, r.top + 404.f, 16, Theme::Text(), 2.f, true);
+                drawInkText(w, f.ui(), nm, r.left + r.width / 2.f, r.top + 404.f, 16, Theme::Text(), 2.f, true);
             } else {
-                drawInkText(w, f.bold, owned ? "Permanent - saved with your progress" : "One purchase, valid forever", r.left + r.width / 2.f,
+                drawInkText(w, f.ui(), owned ? "Permanent - saved with your progress" : "One purchase, valid forever", r.left + r.width / 2.f,
                             r.top + 372.f, 15, owned ? Theme::Ok() : Theme::Dim(), 2.f, true);
             }
             // price row + buy button (or the OWNED badge)
             float py = r.top + r.height - 104.f;
             if (owned) {
-                drawInkText(w, f.bold, "\xE2\x9C\x93  OWNED", r.left + r.width / 2.f, r.top + r.height - 74.f, 24, Theme::Ok(), 3.f, true);
+                drawInkText(w, f.symbols, "\xE2\x9C\x93  OWNED", r.left + r.width / 2.f, r.top + r.height - 74.f, 24, Theme::Ok(), 3.f, true);
             } else {
                 bool stars = SaveManager::paysInStars(item);
                 currencyLabel(w, r.left + r.width / 2.f, py, stars, std::to_string(SaveManager::price(item)) + (stars ? " STARS" : " GEMS"), 22,
                               stars ? Theme::Gold() : sf::Color(255, 150, 190));
-                buyButton(item).draw(w, f, app.mouse);
+                Button bb = buyButton(item);
+                if (bb.enabled) drawGlow(w, bb.rect, 12.f, Theme::Gold(), 0.18f + 0.14f * (float)std::sin(t * 4.0) + 0.3f * hov_[item]);   // "buy me" pulse
+                bb.draw(w, f, app.mouse);
             }
             if (coinT > 0.0 && coinCard == item) {   // coins rain over the card that was just bought
                 for (int k = 0; k < 12; ++k) {
                     float ph = (float)std::fmod((1.4 - coinT) * 0.9 + hash01(k) * 0.6, 1.0);
-                    Cartoon::coin(w, f.bold, sf::Vector2f(r.left + 30.f + hash01(k + 30) * (r.width - 60.f), r.top + 40.f + ph * 300.f), 9.f,
+                    Cartoon::coin(w, f.ui(), sf::Vector2f(r.left + 30.f + hash01(k + 30) * (r.width - 60.f), r.top + 40.f + ph * 300.f), 9.f,
                                   (float)(t * 6.0 + k), (float)minOf(1.0, coinT * 2.0) * (1.f - ph));
                 }
             }
+            w.setView(base);
         }
+        w.setView(base);
         back.draw(w, f, app.mouse);
         if (toastT > 0.0) {
             float a = (float)minOf(1.0, toastT * 2.0);
-            drawInkText(w, f.bold, toast, cx, app.size().y - 98.f, 18, withAlpha(toastOk ? Theme::Ok() : Theme::Error(), a), 2.5f, true);
+            drawInkText(w, f.ui(), toast, cx, app.size().y - 98.f, 18, withAlpha(toastOk ? Theme::Ok() : Theme::Error(), a), 2.5f, true);
         }
     }
 };
@@ -1086,13 +1114,13 @@ public:
             if (age < 0) continue;
             float y = (float)std::fmod(age * speed, (double)sz.y + 80.0) - 40.f;
             float x = hash01(i) * sz.x + 18.f * (float)std::sin(age * 2.0 + i);
-            Cartoon::coin(w, f.bold, sf::Vector2f(x, y), 9.f + 5.f * hash01(i + 120), (float)(age * 4.0 + i), 0.9f);
+            Cartoon::coin(w, f.ui(), sf::Vector2f(x, y), 9.f + 5.f * hash01(i + 120), (float)(age * 4.0 + i), 0.9f);
         }
         // title burst + text
         float pop = easeOutBack(clamp01((float)t / 0.6f));
-        Cartoon::burst(w, f.bold, sf::Vector2f(cx, 150.f), 120.f * pop, Theme::Gold(), "", 0, (float)std::sin(t * 1.5) * 5.f);
-        drawInkText(w, f.bold, "CAMPAIGN", cx, 102.f, (unsigned)(10 + 30 * pop), Theme::Text(), 4.f, true);
-        drawInkText(w, f.bold, "COMPLETE!", cx, 142.f, (unsigned)(12 + 36 * pop), Theme::Text(), 4.f, true);
+        Cartoon::burst(w, f.ui(), sf::Vector2f(cx, 150.f), 120.f * pop, Theme::Gold(), "", 0, (float)std::sin(t * 1.5) * 5.f);
+        drawInkText(w, f.ui(), "CAMPAIGN", cx, 102.f, (unsigned)(10 + 30 * pop), Theme::Text(), 4.f, true);
+        drawInkText(w, f.ui(), "COMPLETE!", cx, 142.f, (unsigned)(12 + 36 * pop), Theme::Text(), 4.f, true);
         // summary board
         float boardA = clamp01((float)(t - 0.6) / 0.5f);
         if (boardA > 0.f) {
@@ -1100,7 +1128,7 @@ public:
             for (auto& d : app.levels.campaign()) total += app.save.best(d.id);
             sf::FloatRect b(cx - 300.f, 300.f, 600.f, 210.f);
             drawPanel(w, b, withAlpha(Theme::Panel(), boardA), withAlpha(Theme::Ink(), boardA));
-            drawText(w, f.bold, "All 20 vaults cracked - the Living Vault is yours.", cx, b.top + 18.f, 19,
+            drawText(w, f.ui(), "All 20 vaults cracked - the Living Vault is yours.", cx, b.top + 18.f, 19,
                      withAlpha(Theme::Text(), boardA), true);
             for (int i = 0; i < 3; ++i) {
                 sf::Vector2f c(cx - 60.f + 60.f * i, b.top + 84.f);
@@ -1108,7 +1136,7 @@ public:
                 drawStar(w, c, 26.f * k, Theme::Ink(), (float)(t * 20.0));
                 drawStar(w, c, 22.f * k, Theme::Gold(), (float)(t * 20.0));
             }
-            drawText(w, f.bold, "Stars " + std::to_string(stars) + " / " + std::to_string(maxStars) +
+            drawText(w, f.ui(), "Stars " + std::to_string(stars) + " / " + std::to_string(maxStars) +
                                     "      Total best score " + std::to_string(total),
                      cx, b.top + 124.f, 18, withAlpha(Theme::Gold(), boardA), true);
             drawText(w, f.regular,
@@ -1125,7 +1153,7 @@ public:
                       sf::Color::Transparent);
         drawRoundRect(w, car, 10.f, sf::Color(240, 240, 250), Theme::Ink(), 3.f);
         drawRoundRect(w, sf::FloatRect(car.left + 28.f, car.top - 16.f, 62.f, 18.f), 6.f, sf::Color(240, 240, 250), Theme::Ink(), 3.f);
-        drawText(w, f.bold, "POLICE", car.left + car.width / 2.f, car.top + 8.f, 13, Theme::Ink(), true);
+        drawText(w, f.ui(), "POLICE", car.left + car.width / 2.f, car.top + 8.f, 13, Theme::Ink(), true);
         for (int k = 0; k < 2; ++k) {
             sf::CircleShape lamp(7.f, 16);
             lamp.setOrigin(7.f, 7.f);
@@ -1147,7 +1175,7 @@ public:
         w.draw(glow);
         Cartoon::robber(w, sf::Vector2f(run, streetY), 1.6f, t * 1.6, true, 1, app.save.outfit());
         if (std::fmod(t, 3.0) < 1.2)
-            Cartoon::burst(w, f.bold, sf::Vector2f(run + 70.f, streetY - 120.f), 44.f, Theme::Red(), "SEE YA!", 15, -6.f);
+            Cartoon::burst(w, f.ui(), sf::Vector2f(run + 70.f, streetY - 120.f), 44.f, Theme::Red(), "SEE YA!", 15, -6.f);
         mapBtn.draw(w, f, app.mouse);
         menuBtn.draw(w, f, app.mouse);
     }

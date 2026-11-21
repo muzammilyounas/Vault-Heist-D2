@@ -26,6 +26,11 @@ static sf::Keyboard::Key keyOf(const std::string& n) {
     if (n == "Left") return sf::Keyboard::Left;
     if (n == "Right") return sf::Keyboard::Right;
     if (n == "Escape") return sf::Keyboard::Escape;
+    if (n == "F9") return sf::Keyboard::F9;
+    if (n == "F10") return sf::Keyboard::F10;
+    if (n == "F11") return sf::Keyboard::F11;
+    if (n == "F1") return sf::Keyboard::F1;
+    if (n == "Tab") return sf::Keyboard::Tab;
     if (n == "Enter") return sf::Keyboard::Enter;
     if (n.size() == 1 && n[0] >= 'A' && n[0] <= 'Z') return (sf::Keyboard::Key)(sf::Keyboard::A + (n[0] - 'A'));
     if (n.size() == 1 && n[0] >= '0' && n[0] <= '9') return (sf::Keyboard::Key)(sf::Keyboard::Num0 + (n[0] - '0'));
@@ -37,12 +42,7 @@ struct Driver {
     double dt = 1.0 / 60.0;
     void swapIfNext() { if (app.next_) { app.screen_ = mv(app.next_); app.fade_ = 0; } }
     void inject(sf::Event e) {
-        if (e.type == sf::Event::MouseMoved)
-            app.mouse = app.window.mapPixelToCoords(sf::Vector2i(e.mouseMove.x, e.mouseMove.y), app.uiView_);
-        if (e.type == sf::Event::MouseButtonPressed || e.type == sf::Event::MouseButtonReleased)
-            app.mouse = app.window.mapPixelToCoords(sf::Vector2i(e.mouseButton.x, e.mouseButton.y), app.uiView_);
-        if (e.type == sf::Event::TextEntered) app.onTextEntered(e.text.unicode);
-        app.screen_->handle(e);
+        app.dispatch(e);
         swapIfNext();
     }
     void frame() { app.frame(dt); }
@@ -65,8 +65,22 @@ struct Driver {
         e.key.alt = e.key.control = e.key.shift = e.key.system = false; inject(e); frames(3);
         e.type = sf::Event::KeyReleased; inject(e);
     }
+    void cmdQ() {      // Cmd+Q as a KeyPressed event with the system modifier
+        sf::Event e; e.type = sf::Event::KeyPressed; e.key.code = sf::Keyboard::W;
+        e.key.alt = e.key.control = e.key.shift = false; e.key.system = true; inject(e); frames(3);
+    }
     void text(const std::string& s) {
         for (char c : s) { sf::Event e; e.type = sf::Event::TextEntered; e.text.unicode = (sf::Uint32)c; inject(e); frames(1); }
+    }
+    // types a word like a real keyboard: SFML sends KeyPressed and then TextEntered for every letter
+    void typekeys(const std::string& s) {
+        for (char c : s) {
+            char up = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+            sf::Event k; k.type = sf::Event::KeyPressed; k.key.code = keyOf(std::string(1, up));
+            k.key.alt = k.key.control = k.key.shift = k.key.system = false; inject(k);
+            sf::Event e; e.type = sf::Event::TextEntered; e.text.unicode = (sf::Uint32)c; inject(e);
+            frames(2);
+        }
     }
     void wheel(int x, int y, float d) {
         sf::Event e; e.type = sf::Event::MouseWheelScrolled; e.mouseWheelScroll.wheel = sf::Mouse::VerticalWheel;
@@ -83,6 +97,7 @@ int main(int argc, char** argv) {
     if (argc < 2) { std::cerr << "usage: driver script\n"; return 2; }
     try {
         Driver d;
+        d.app.introSeen = true;       // scripts start without the story intro (use the `intro` command to turn it back on)
         d.app.window.setFramerateLimit(0);          // run as fast as possible; frame time is measured below
         d.app.screen_ = d.app.makeMenu();
         d.frames(20);
@@ -102,7 +117,10 @@ int main(int argc, char** argv) {
             else if (c == "drag") { ss >> a >> b >> x >> y; d.drag(a, b, x, y); }
             else if (c == "rdrag") { ss >> a >> b >> x >> y; d.drag(a, b, x, y, sf::Mouse::Right); }
             else if (c == "key") { ss >> s; d.key(s); }
+            else if (c == "cmdw") { d.cmdQ(); }
+            else if (c == "intro") { d.app.introSeen = false; }
             else if (c == "text") { ss >> s; d.text(s); }
+            else if (c == "typekeys") { ss >> s; d.typekeys(s); }
             else if (c == "wheel") { ss >> a >> b >> f; d.wheel(a, b, f); }
             else if (c == "shot") { ss >> s; d.shot(s); std::cout << "[shot] " << s << "  screen=" << d.screenName() << "\n"; }
             else if (c == "screen") { std::cout << "[screen] line " << ln << ": " << d.screenName() << "\n"; }

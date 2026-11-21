@@ -129,6 +129,41 @@ void glyph(sf::RenderTarget& t, sf::Vector2f c, float r, int icon, double time) 
             thickLine(t, sf::Vector2f(c.x - r * 0.38f, c.y - r * 0.38f), sf::Vector2f(c.x + r * 0.38f, c.y + r * 0.38f), r * 0.34f, C(255, 120, 50));
             thickLine(t, sf::Vector2f(c.x + r * 0.38f, c.y - r * 0.38f), sf::Vector2f(c.x - r * 0.38f, c.y + r * 0.38f), r * 0.34f, C(255, 120, 50));
             break;
+        case UiIcon::Ghost: {                                                 // white ghost with a wavy hem and two eyes
+            for (int pass = 0; pass < 2; ++pass) {
+                float grow = pass == 0 ? 2.6f : 0.f;
+                sf::Color col = pass == 0 ? ink : C(244, 248, 255);
+                circle(t, sf::Vector2f(c.x, c.y - r * 0.12f), r * 0.4f + grow, col);
+                rect(t, c.x - r * 0.4f - grow, c.y - r * 0.12f, r * 0.8f + 2.f * grow, r * 0.46f + grow, col);
+                for (int k = 0; k < 3; ++k) circle(t, sf::Vector2f(c.x - r * 0.267f + k * r * 0.267f, c.y + r * 0.34f), r * 0.135f + grow, col, sf::Color::Transparent, 0.f, 12);
+            }
+            circle(t, sf::Vector2f(c.x - r * 0.15f, c.y - r * 0.14f), r * 0.07f, ink, sf::Color::Transparent, 0.f, 10);
+            circle(t, sf::Vector2f(c.x + r * 0.15f, c.y - r * 0.14f), r * 0.07f, ink, sf::Color::Transparent, 0.f, 10);
+            break;
+        }
+        case UiIcon::Eye: {                                                   // an almond-shaped eye with a purple iris
+            sf::CircleShape eye(1.f, 28);
+            eye.setOrigin(1.f, 1.f);
+            eye.setScale(r * 0.46f, r * 0.27f);
+            eye.setPosition(c);
+            eye.setFillColor(C(250, 250, 244));
+            eye.setOutlineThickness(2.4f / (r * 0.27f));
+            eye.setOutlineColor(ink);
+            t.draw(eye);
+            circle(t, c, r * 0.2f, C(170, 70, 200), ink, 1.6f, 20);
+            circle(t, c, r * 0.09f, ink, sf::Color::Transparent, 0.f, 12);
+            circle(t, sf::Vector2f(c.x - r * 0.06f, c.y - r * 0.07f), r * 0.04f, C(255, 255, 255), sf::Color::Transparent, 0.f, 8);
+            break;
+        }
+        case UiIcon::Key: {                                                   // a golden key
+            thickLine(t, sf::Vector2f(c.x - r * 0.1f, c.y), sf::Vector2f(c.x + r * 0.5f, c.y), r * 0.2f + 4.f, ink);
+            rect(t, c.x + r * 0.34f, c.y, r * 0.1f + 4.f, r * 0.26f, ink);
+            thickLine(t, sf::Vector2f(c.x - r * 0.1f, c.y), sf::Vector2f(c.x + r * 0.5f, c.y), r * 0.2f, yellow);
+            rect(t, c.x + r * 0.36f, c.y + r * 0.02f, r * 0.1f, r * 0.22f, yellow);
+            circle(t, sf::Vector2f(c.x - r * 0.3f, c.y), r * 0.24f, yellow, ink, 2.4f, 20);
+            circle(t, sf::Vector2f(c.x - r * 0.3f, c.y), r * 0.09f, ink, sf::Color::Transparent, 0.f, 12);
+            break;
+        }
         default: {                                                            // siren dome with a sweeping glint
             rect(t, c.x - r * 0.5f, c.y + r * 0.16f, r * 1.0f, r * 0.3f, C(70, 72, 92), ink, 2.f);
             sf::ConvexShape dome(10);
@@ -158,22 +193,24 @@ void Ui::badge(sf::RenderTarget& t, sf::Vector2f c, float r, int icon, double ti
     glyph(t, c, r, icon, time);
 }
 
-void Ui::plaque(sf::RenderTarget& t, const sf::Font& f, sf::FloatRect r, const std::string& text, int icon, double time) {
+void Ui::plaque(sf::RenderTarget& t, const Fonts& fonts, sf::FloatRect r, const std::string& text, int icon, double time) {
     sf::Color ink = Theme::Ink();
     drawRoundRect(t, sf::FloatRect(r.left + 3.f, r.top + 4.f, r.width, r.height), 10.f, C(0, 0, 0, 110), sf::Color::Transparent);
     drawRoundRect(t, r, 10.f, C(70, 150, 76), ink, 3.f);
     drawRoundRect(t, sf::FloatRect(r.left + 4.f, r.top + 3.f, r.width - 8.f, r.height * 0.3f), 6.f, C(255, 255, 255, 40), sf::Color::Transparent);
     float br = r.height * 0.62f;
     badge(t, sf::Vector2f(r.left + br * 0.7f, r.top + r.height / 2.f), br, icon, time);
-    drawInkText(t, f, text, r.left + r.width * 0.58f + br * 0.3f, r.top + r.height / 2.f - r.height * 0.32f, (unsigned)(r.height * 0.52f),
-                C(255, 240, 150), 2.2f, true);
+    float avail = r.width - br * 1.5f - 10.f;                                   // the room right of the badge
+    unsigned size = (unsigned)(r.height * 0.72f);
+    while (size > 10 && roleWidth(fonts, TypeRole::Hud, text, size) > avail) --size;   // never clip or overlap the badge
+    drawRole(t, fonts, TypeRole::Hud, text, r.left + br * 1.5f + avail / 2.f, r.top + r.height / 2.f - (float)size * 0.66f, size, true);
 }
 
-void Ui::burstTitle(sf::RenderTarget& t, const sf::Font& f, sf::Vector2f c, const std::string& text, unsigned size, sf::Color textColor,
+void Ui::burstTitle(sf::RenderTarget& t, const Fonts& fonts, sf::Vector2f c, const std::string& text, unsigned size, sf::Color textColor,
                     sf::Color burstColor, double age, double time) {
     float k = easeOutBack(clamp01((float)(age / 0.45)));
     if (k <= 0.01f) return;
-    float w = textWidth(f, text, size) + 90.f;
+    float w = roleWidth(fonts, TypeRole::Victory, text, size) + 90.f;
     float rad = (w * 0.5f + 20.f) * k;
     // flattened starburst: draw a few spikes scaled horizontally via two spiky layers
     for (int layer = 0; layer < 3; ++layer) {
@@ -197,10 +234,11 @@ void Ui::burstTitle(sf::RenderTarget& t, const sf::Font& f, sf::Vector2f c, cons
         core.setFillColor(col);
         t.draw(core);
     }
-    drawInkText(t, f, text, c.x, c.y - size * 0.7f * k, (unsigned)(size * k), textColor, 4.f, true);
+    (void)textColor;                                                    // the lettering is the Titan One gold gradient (cached, scaled for the pop-in)
+    fonts.type.drawGradient(t, fonts.victory(), text, sf::Vector2f(c.x, c.y - (float)size * 0.04f * k), size, Typography::style(TypeRole::Victory, 1), k);
 }
 
-void Ui::roundButton(sf::RenderTarget& t, const sf::Font& f, sf::Vector2f c, float radius, int icon, const std::string& label, bool hot,
+void Ui::roundButton(sf::RenderTarget& t, const Fonts& fonts, sf::Vector2f c, float radius, int icon, const std::string& label, bool hot,
                      double time) {
     sf::Color ink = Theme::Ink();
     float pulse = hot ? 1.06f : 1.f + 0.015f * (float)std::sin(time * 3.0);
@@ -210,7 +248,7 @@ void Ui::roundButton(sf::RenderTarget& t, const sf::Font& f, sf::Vector2f c, flo
     circle(t, c, r - 5.f, hot ? C(120, 212, 108) : C(74, 164, 80), ink, 2.4f);
     circle(t, sf::Vector2f(c.x - r * 0.25f, c.y - r * 0.42f), r * 0.3f, C(255, 255, 255, 55));
     glyph(t, c, r * 1.05f, icon, time);
-    drawInkText(t, f, label, c.x, c.y + r + 6.f, 15, C(255, 244, 214), 2.4f, true);
+    drawRole(t, fonts, TypeRole::Button, label, c.x, c.y + r + 6.f, 18, true);
 }
 
 void Ui::padlock(sf::RenderTarget& t, sf::Vector2f c, float s, float open01, bool gray) {
@@ -228,13 +266,13 @@ void Ui::padlock(sf::RenderTarget& t, sf::Vector2f c, float s, float open01, boo
     rect(t, c.x - 2.f * s, c.y + 14.f * s, 4.f * s, 10.f * s, ink);
 }
 
-void Ui::hintBoard(sf::RenderTarget& t, const sf::Font& f, sf::FloatRect r, const std::string& text, double time) {
+void Ui::hintBoard(sf::RenderTarget& t, const Fonts& fonts, sf::FloatRect r, const std::string& text, double time) {
     sf::Color ink = Theme::Ink();
     drawRoundRect(t, sf::FloatRect(r.left + 4.f, r.top + 6.f, r.width, r.height), 14.f, C(0, 0, 0, 120), sf::Color::Transparent);
     drawRoundRect(t, r, 14.f, C(64, 146, 72), ink, 4.f);
     drawRoundRect(t, sf::FloatRect(r.left + 6.f, r.top + 6.f, r.width - 12.f, r.height - 12.f), 10.f, C(76, 164, 84), C(150, 216, 130), 2.f);
     badge(t, sf::Vector2f(r.left + 36.f, r.top + r.height / 2.f), 24.f, UiIcon::Bulb, time);
-    drawWrapped(t, f, text, r.left + 74.f, r.top + 12.f, 16, C(255, 250, 226), r.width - 92.f, 3.f);
+    drawWrapped(t, fonts.regular, text, r.left + 74.f, r.top + 12.f, 16, C(255, 250, 226), r.width - 92.f, 3.f);
 }
 
 void Ui::iris(sf::RenderTarget& t, sf::Vector2f size, float open01) {

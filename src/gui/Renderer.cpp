@@ -101,8 +101,8 @@ void Renderer::drawRoom(sf::RenderTarget& t, sf::Vector2f p, int value, const No
         t.draw(tri);
     }
     std::string label = d.hideValue ? "?" : std::to_string(value);
-    unsigned size = label.size() > 3 ? 13 : 17;
-    drawText(t, fonts_.bold, label, p.x - 1.f, p.y - size * 0.66f, size, Theme::onMark(d.mark), true);
+    unsigned size = label.size() > 3 ? 17 : 22;                      // Barlow Condensed is narrow: numbers can be larger and still fit
+    drawText(t, fonts_.hud(), label, p.x - 1.f, p.y - size * 0.66f, size, Theme::onMark(d.mark), true);
     // glyph sticker on the top-right corner (non-colour signal)
     std::string g = Theme::markGlyph(d.mark);
     if (!g.empty() && d.mark != Mark::Hidden) {
@@ -114,13 +114,13 @@ void Renderer::drawRoom(sf::RenderTarget& t, sf::Vector2f p, int value, const No
         st.setOutlineThickness(2.f);
         st.setOutlineColor(ink);
         t.draw(st);
-        drawText(t, fonts_.bold, g, sp.x, sp.y - 9.f, 12, darken(Theme::markColor(d.mark), 0.25f), true);
+        drawText(t, fonts_.symbols, g, sp.x, sp.y - 9.f, 12, darken(Theme::markColor(d.mark), 0.25f), true);   // check marks, stars, arrows: DejaVu
     }
     if (!d.badge.empty()) {
-        float w = textWidth(fonts_.bold, d.badge, 12) + 12.f;
+        float w = textWidth(fonts_.hud(), d.badge, 14) + 12.f;
         sf::Color bc = d.badgeMark == Mark::None ? Theme::Text() : Theme::markColor(d.badgeMark);
         drawRoundRect(t, sf::FloatRect(p.x - w / 2.f, box.top + side + 5.f, w, 18.f), 9.f, bc, ink, 2.f);
-        drawText(t, fonts_.bold, d.badge, p.x, box.top + side + 6.f, 12, ink, true);
+        drawText(t, fonts_.hud(), d.badge, p.x, box.top + side + 5.f, 14, ink, true);
     }
 }
 
@@ -205,8 +205,8 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
             const Event& ev = s.cur->ev;
             std::string cmp = std::to_string(ev.c) + (ev.d < 0 ? " < " : ev.d > 0 ? " > " : " = ") + std::to_string(n.value);
             std::string arrow = ev.d < 0 ? "\xE2\x86\x99 left" : ev.d > 0 ? "right \xE2\x86\x98" : "found!";
-            drawInkText(t, fonts_.bold, cmp, p.x, p.y - 60.f, 15, Theme::Visit(), 3.f, true);
-            drawInkText(t, fonts_.bold, arrow, p.x, p.y - 42.f, 13, Theme::Text(), 2.5f, true);
+            drawInkText(t, fonts_.hud(), cmp, p.x, p.y - 62.f, 18, Theme::Visit(), 3.f, true);
+            drawInkText(t, fonts_.symbols, arrow, p.x, p.y - 42.f, 13, Theme::Text(), 2.5f, true);
         }
     }
     // rooms that disappeared in this frame (UNLINK) shrink away at their old position
@@ -224,7 +224,7 @@ List<NodePos> Renderer::drawTree(sf::RenderTarget& t, const Scene& s) {
     if (s.cur->hasEvent && s.cur->ev.type == EventType::ROTATE) {
         sf::Vector2f p;
         if (LayoutEngine::find(out, s.cur->ev.b, p))
-            drawInkText(t, fonts_.bold, s.cur->ev.text + " rotation", p.x, p.y - 64.f, 18, Theme::Gold(), 3.f, true);
+            drawInkText(t, fonts_.ui(), s.cur->ev.text + " rotation", p.x, p.y - 64.f, 18, Theme::Gold(), 3.f, true);
     }
     return out;
 }
@@ -269,10 +269,10 @@ List<sf::FloatRect> Renderer::drawHeapArray(sf::RenderTarget& t, const Scene& s,
     if (s.cur->hasEvent && s.cur->ev.type == EventType::HEAP_SWAP && e < 1.f) { swapA = s.cur->ev.a; swapB = s.cur->ev.b; }
 
     // region labels (text, not only colour)
-    drawText(t, fonts_.bold, "ACTIVE HEAP (size " + std::to_string(hs) + ")", x0, area.top + 4.f, 14, Theme::Gold());
+    drawText(t, fonts_.ui(), "ACTIVE HEAP (size " + std::to_string(hs) + ")", x0, area.top + 4.f, 14, Theme::Gold());
     if (hs < n) {
         float sx = x0 + hs * (cell + gap);
-        drawText(t, fonts_.bold, "SORTED REGION", sx, area.top + 4.f, 14, Theme::Balanced());
+        drawText(t, fonts_.ui(), "SORTED REGION", sx, area.top + 4.f, 14, Theme::Balanced());
         line(t, {sx - gap / 2.f, y0 - 6.f}, {sx - gap / 2.f, y0 + cell + 22.f}, 3.f, Theme::Balanced());
     }
     for (int i = 0; i < n; ++i) {
@@ -302,7 +302,7 @@ List<sf::FloatRect> Renderer::drawHeapArray(sf::RenderTarget& t, const Scene& s,
         drawRoundRect(t, sf::FloatRect(drawX + 3.f, r.top + 3.f, cell - 6.f, cell * 0.4f), 4.f,
                       sf::Color(255, 255, 255, 16), sf::Color::Transparent);   // bevel sheen
         unsigned size = cell > 36 ? 17 : 12;
-        drawText(t, fonts_.bold, std::to_string(arr[i]), drawX + cell / 2.f, r.top + cell / 2.f - size * 0.65f, size,
+        drawText(t, fonts_.hud(), std::to_string(arr[i]), drawX + cell / 2.f, r.top + cell / 2.f - size * 0.65f, size,
                  sorted ? Theme::Ink() : Theme::onMark(d.mark), true);
         drawText(t, fonts_.regular, "[" + std::to_string(i) + "]", r.left + cell / 2.f, r.top + cell + 3.f, 11, Theme::Dim(), true);
         if (sorted) drawText(t, fonts_.regular, "\xE2\x9C\x93", r.left + cell - 8.f, r.top - 1.f, 11, Theme::Balanced(), true);

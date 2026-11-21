@@ -7,6 +7,7 @@
 #include "../model/Validator.h"
 #include "App.h"
 #include "Theme.h"
+#include "Building.h"
 #include "Cartoon.h"
 #include "Dungeon.h"
 
@@ -16,7 +17,8 @@ struct Kind { static constexpr int Binary = 0, BST = 1, AVL = 2, Heap = 3; };   
 const char* kindName(int k) { return k == Kind::Binary ? "Binary" : k == Kind::BST ? "BST" : k == Kind::AVL ? "AVL" : "MaxHeap"; }
 
 class SandboxScreen : public Screen, public DecorSource {
-    DungeonBackground dungeon_;     // cached dungeon scenery behind the tree / heap
+    size_t lastAnimIdx = (size_t)-1;
+    BuildingBackground building_;   // animated building with patrollers behind the tree / heap
     int kind = Kind::BST;
     BinaryTree bt;
     BST bst;
@@ -418,6 +420,7 @@ public:
     void update(double dt) override {
         clockT += dt;
         anim.update(dt);
+        app.animSound(anim, lastAnimIdx);
         buildButtons();
     }
 
@@ -425,11 +428,11 @@ public:
 
     void draw(sf::RenderWindow& w) override {
         const Fonts& f = app.fonts;
-        drawInkText(w, f.bold, "SANDBOX", 14, 10, 21, Theme::Gold(), 3.f);
-        drawText(w, f.regular, status, 140, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
+        drawRole(w, f, TypeRole::Heading, "SANDBOX", 14, 6, 26, false);
+        drawText(w, f.regular, status, 14.f + roleWidth(f, TypeRole::Heading, "SANDBOX", 26) + 18.f, 16, 14, status.find("all invariants") != std::string::npos ? Theme::Ok() : Theme::Error());
         sf::FloatRect cr = canvasRect();
         drawPanel(w, cr, Theme::PanelDeep(), Theme::PanelEdge());
-        dungeon_.draw(w, cr, DungeonStyle::Ordinary, 7u, app.time(), app.save.torch());
+        building_.draw(w, cr, 1, 2, 7u, app.time());
         canvas.setArea(cr, w.getSize());
         Frame live = liveFrame(), prevF, curF;
         Scene sc;
@@ -474,18 +477,18 @@ public:
         sf::FloatRect r = rightPanel();
         drawPanel(w, r, Theme::Panel(), Theme::PanelEdge());
         float x = r.left + 14, y = r.top + 12, width = r.width - 28;
-        drawText(w, f.bold, "TREE TYPE", x, y, 13, Theme::Gold());
+        drawText(w, f.ui(), "TREE TYPE", x, y, 13, Theme::Gold());
         y = layoutButtons(typeButtons, x, y + 18, width, 34, 6, &f.regular) + 12;
         for (auto& b : typeButtons) b.draw(w, f, app.mouse);
-        drawText(w, f.bold, "INPUT", x, y, 13, Theme::Gold());
+        drawText(w, f.ui(), "INPUT", x, y, 13, Theme::Gold());
         input.rect = sf::FloatRect(x, y + 18, width, 34);
         input.focused = true;
         input.draw(w, f);
         y += 62;
-        drawText(w, f.bold, "OPERATIONS", x, y, 13, Theme::Gold());
+        drawText(w, f.ui(), "OPERATIONS", x, y, 13, Theme::Gold());
         y = layoutButtons(opButtons, x, y + 18, width, 32, 6, &f.regular, 14) + 14;
         for (auto& b : opButtons) b.draw(w, f, app.mouse);
-        drawText(w, f.bold, "INFO", x, y, 13, Theme::Gold());
+        drawText(w, f.ui(), "INFO", x, y, 13, Theme::Gold());
         y += 18;
         List<std::string> info;
         if (tree()) {

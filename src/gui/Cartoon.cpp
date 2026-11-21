@@ -1,4 +1,5 @@
 #include "Cartoon.h"
+#include "Characters.h"
 #include <cmath>
 #include "../core/Algo.h"
 #include "../core/List.h"
@@ -268,64 +269,7 @@ void Cartoon::nightScene(sf::RenderTarget& t, const sf::Font& font, sf::Vector2f
 }
 
 void Cartoon::robber(sf::RenderTarget& t, sf::Vector2f p, float s, double time, bool walking, int facing, int outfit) {
-    sf::Color ink = Theme::Ink();
-    // outfit colours (picked per call: no static tables, no global state)
-    sf::Color shirt(245, 245, 245), stripe = ink, pants(40, 40, 52), capColor(40, 40, 52);
-    switch (outfit) {
-        case 1: shirt = sf::Color(214, 58, 58); pants = sf::Color(60, 26, 34); capColor = sf::Color(140, 26, 34); break;                  // crimson
-        case 2: shirt = sf::Color(126, 78, 200); stripe = sf::Color(255, 200, 61); pants = sf::Color(44, 30, 80); capColor = sf::Color(86, 48, 150); break;   // royal
-        case 3: shirt = sf::Color(255, 208, 90); stripe = sf::Color(150, 98, 30); pants = sf::Color(90, 60, 24); capColor = sf::Color(255, 176, 30); break;   // golden
-        default: break;
-    }
-    float th = 2.5f * s;
-    float bob = walking ? 2.f * s * (float)std::fabs(std::sin(time * 9.0)) : 0.f;
-    float leg = walking ? (float)std::sin(time * 9.0) * 5.f * s : 0.f;
-    float f = facing < 0 ? -1.f : 1.f;
-    // shadow
-    sf::CircleShape sh(16.f * s, 20);
-    sh.setOrigin(16.f * s, 16.f * s);
-    sh.setScale(1.f, 0.25f);
-    sh.setPosition(p.x, p.y);
-    sh.setFillColor(sf::Color(0, 0, 0, 90));
-    t.draw(sh);
-    // legs
-    sf::RectangleShape l1(sf::Vector2f(5.f * s, 14.f * s));
-    l1.setOrigin(2.5f * s, 0);
-    l1.setPosition(p.x - 5.f * s, p.y - 15.f * s - bob);
-    l1.setRotation(leg * 2.f);
-    l1.setFillColor(pants);
-    l1.setOutlineThickness(1.5f * s);
-    l1.setOutlineColor(ink);
-    t.draw(l1);
-    sf::RectangleShape l2 = l1;
-    l2.setPosition(p.x + 5.f * s, p.y - 15.f * s - bob);
-    l2.setRotation(-leg * 2.f);
-    t.draw(l2);
-    // loot bag behind the shoulder
-    sf::Vector2f bag(p.x - f * 15.f * s, p.y - 34.f * s - bob);
-    circle(t, bag, 11.f * s, sf::Color(201, 163, 106), ink, th);
-    rect(t, bag.x - 4.f * s, bag.y - 14.f * s, 8.f * s, 5.f * s, sf::Color(170, 130, 80), ink, 1.5f * s);
-    // striped shirt
-    float bx = p.x - 11.f * s, by = p.y - 42.f * s - bob;
-    drawRoundRect(t, sf::FloatRect(bx, by, 22.f * s, 28.f * s), 6.f * s, shirt, ink, th);
-    for (int k = 0; k < 3; ++k) rect(t, bx + 1.f * s, by + (6.f + 8.f * k) * s, 20.f * s, 3.5f * s, stripe);
-    // head, beanie, eye mask
-    sf::Vector2f h(p.x, p.y - 52.f * s - bob);
-    circle(t, h, 11.f * s, sf::Color(242, 201, 160), ink, th);
-    sf::ConvexShape cap(4);
-    cap.setPoint(0, sf::Vector2f(h.x - 11.5f * s, h.y - 2.f * s));
-    cap.setPoint(1, sf::Vector2f(h.x - 8.f * s, h.y - 12.f * s));
-    cap.setPoint(2, sf::Vector2f(h.x + 8.f * s, h.y - 12.f * s));
-    cap.setPoint(3, sf::Vector2f(h.x + 11.5f * s, h.y - 2.f * s));
-    cap.setFillColor(capColor);
-    cap.setOutlineThickness(1.5f * s);
-    cap.setOutlineColor(ink);
-    t.draw(cap);
-    rect(t, h.x - 11.f * s, h.y - 3.f * s, 22.f * s, 6.f * s, ink);
-    circle(t, sf::Vector2f(h.x + f * 1.f * s - 4.5f * s, h.y), 2.f * s, sf::Color::White, sf::Color::Transparent, 0, 10);
-    circle(t, sf::Vector2f(h.x + f * 1.f * s + 4.5f * s, h.y), 2.f * s, sf::Color::White, sf::Color::Transparent, 0, 10);
-    // sly grin
-    rect(t, h.x - 3.f * s + f * 2.f * s, h.y + 5.f * s, 6.f * s, 1.5f * s, ink);
+    Characters::robber(t, p, s, time, walking ? RobberPose::Walk : RobberPose::Idle, facing, outfit);
 }
 
 void Cartoon::guard(sf::RenderTarget& t, const sf::Font& font, sf::Vector2f c, float r, float alert, double time) {

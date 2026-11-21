@@ -445,6 +445,99 @@ TEST("Spec conformance", "leaf height is 1 everywhere (model, AVL, snapshots)", 
 }
 
 // ---- registration (called from test_main.cpp) ----
+// ---------------------------------------------------------------------------
+// Cheat codes (game-layer effects; typing and visuals are GUI code and are checked with the GUI driver)
+// ---------------------------------------------------------------------------
+TEST("Cheats", "GHOSTMODE adds no alarm: steps, penalties and guard ticks", t40) {
+    auto& m = mgrOf(vt_ctx);
+    auto l = createLevel(*m.find("1.1"));
+    l->activateCheat(CheatCode::Ghost);
+    CHECK(l->ghost());
+    autoplay(*l);                                   // perfect play still costs steps ...
+    CHECK(l->status == LevelStatus::Won);
+    CHECK(l->score.steps > 0);
+    CHECK_EQ(l->score.alarm, 0);                    // ... but not one alarm point
+    auto race = createLevel(*m.find("4.4"));        // the approaching guards of the race level
+    race->activateCheat(CheatCode::Ghost);
+    race->update(1000.0);
+    CHECK_EQ(race->score.alarm, 0);
+    CHECK(race->status == LevelStatus::Playing);
+    auto control = createLevel(*m.find("4.4"));     // same wait without the cheat: the guards arrive
+    control->update(1000.0);
+    CHECK(control->status == LevelStatus::Lost);
+    auto boss = createLevel(*m.find("2.5"));        // the shrinking alarm capacity of the Lazy Architect
+    int cap = boss->score.capacity;
+    boss->activateCheat(CheatCode::Ghost);
+    boss->update(100.0);
+    CHECK_EQ(boss->score.capacity, cap);
+}
+
+TEST("Cheats", "TIMEFREEZE stops every level timer for its duration and then lets time run again", t41) {
+    auto& m = mgrOf(vt_ctx);
+    const LevelDef* defs[3] = {m.find("4.4"), m.find("2.5"), m.endless()};
+    for (const LevelDef* d : defs) {
+        auto frozen = createLevel(*d);
+        auto control = createLevel(*d);
+        frozen->activateCheat(CheatCode::Freeze);
+        CHECK_EQ(frozen->timeScale(), 0.0);
+        for (int i = 0; i < 200; ++i) {             // 20 s of real time, inside the 30 s freeze
+            frozen->tickCheats(0.1);
+            frozen->update(0.1 * frozen->timeScale());
+            control->update(0.1);
+        }
+        CHECK_EQ(frozen->elapsed, 0.0);
+        CHECK(control->elapsed > 5.0);
+        CHECK(frozen->status == LevelStatus::Playing);
+    }
+    auto race = createLevel(*m.find("4.4"));
+    race->activateCheat(CheatCode::Freeze);
+    for (int i = 0; i < 350; ++i) {                 // 35 s: the freeze ends after 30 s and time resumes
+        race->tickCheats(0.1);
+        race->update(0.1 * race->timeScale());
+    }
+    CHECK_EQ(race->timeScale(), 1.0);
+    CHECK(race->elapsed > 3.0 && race->elapsed < 6.5);
+}
+
+TEST("Cheats", "MASTERKEY opens the locked hint and the Heap Sort autopilot", t42) {
+    auto& m = mgrOf(vt_ctx);
+    auto boss = createLevel(*m.find("4.5"));
+    CHECK(!boss->hintsAllowed);
+    boss->pressButton("Heap Sort");                 // locked in the final vault
+    CHECK(boss->status == LevelStatus::Playing);
+    boss->activateCheat(CheatCode::Master);
+    CHECK(boss->hintsAllowed);
+    boss->pressButton("Heap Sort");
+    CHECK(boss->status == LevelStatus::Won);
+    auto extract = createLevel(*m.find("4.3"));     // autopilot is normally only offered in the race level
+    extract->pressButton("Heap Sort");
+    CHECK(extract->message.find("only available") != std::string::npos);
+    auto keyed = createLevel(*m.find("4.3"));
+    keyed->activateCheat(CheatCode::Master);
+    keyed->pressButton("Heap Sort");
+    CHECK(keyed->message.find("only available") == std::string::npos);
+}
+
+TEST("Cheats", "in-level cheats cap the stars at 1 and survive an undo snapshot", t43) {
+    auto& m = mgrOf(vt_ctx);
+    auto clean = createLevel(*m.find("1.1"));
+    autoplay(*clean);
+    CHECK_EQ(clean->stars(), 3);
+    CHECK(!clean->cheat.used);
+    auto cheated = createLevel(*m.find("1.1"));
+    cheated->activateCheat(CheatCode::Eye);
+    CHECK(cheated->cheat.eye && cheated->cheat.used);
+    autoplay(*cheated);
+    CHECK(cheated->status == LevelStatus::Won);
+    CHECK_EQ(cheated->stars(), 1);
+    auto live = createLevel(*m.find("4.5"));        // an undo restores an older copy: the screen re-applies the cheat
+    auto snapshot = live->clone();
+    live->activateCheat(CheatCode::Master);
+    snapshot->restoreCheat(live->cheat);
+    CHECK(snapshot->cheat.used && snapshot->cheat.master && snapshot->hintsAllowed);
+}
+
+
 void registerGameTests(vt::Runner& r) {
     r.add("Levels", "20 campaign levels in 4 acts load from JSON", t01);
     r.add("Levels", "every level is completable with 3 stars by perfect play", t02);
@@ -467,4 +560,8 @@ void registerGameTests(vt::Runner& r) {
     r.add("Spec conformance", "Act 1 trees have 6 to 15 rooms; reconstruction values are distinct", t24);
     r.add("Spec conformance", "Act 4 inputs cover random, sorted, reverse/already-heap and duplicates", t25);
     r.add("Spec conformance", "leaf height is 1 everywhere (model, AVL, snapshots)", t26);
+    r.add("Cheats", "GHOSTMODE adds no alarm: steps, penalties and guard ticks", t40);
+    r.add("Cheats", "TIMEFREEZE stops every level timer, then lets time run again", t41);
+    r.add("Cheats", "MASTERKEY opens the locked hint and the Heap Sort autopilot", t42);
+    r.add("Cheats", "in-level cheats cap the stars at 1 and survive an undo snapshot", t43);
 }

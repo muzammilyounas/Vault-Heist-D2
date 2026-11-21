@@ -30,7 +30,7 @@ Never invent requirements. Separate documented facts from assumptions, and ask w
 - `src/core/`: STL replacements (header-only).
 - `src/model/`: BinaryTree, BST, AVLTree, MaxHeap, Validator, EventLog, Serializer. **No SFML.**
 - `src/game/`: Act1-4 level logic, LevelManager, ScoreSystem, SaveManager, Json. **No SFML.**
-- `src/gui/`: App, screens, Renderer, LayoutEngine, AnimationController, Widgets, Cartoon (characters), Dungeon (underground-dungeon scenery: `Dungeon` components, `DungeonBackground` per level canvas, `DungeonCutaway` full-screen backdrop; styles Ordinary/Treasure/Trap/Portal/Vault by act), Theme (warm palette). The only SFML code. Screens can darken the backdrop via `backdropDim()`.
+- `src/gui/`: App, screens, TitleLogo (cached gradient "VAULT HEIST" lettering + shine shader), Characters (full-body robber with 4 poses + guard), MapTiles (cached level-select scenes, greyscale shader when locked), Scenes (doorway / jail cell / siren / spotlight for the result pages), Renderer, LayoutEngine, AnimationController, Widgets, Cartoon (characters), Dungeon (underground-dungeon scenery: `Dungeon` components, `DungeonBackground` per level canvas, `DungeonCutaway` full-screen backdrop; styles Ordinary/Treasure/Trap/Portal/Vault by act), Theme (warm palette). The only SFML code. Screens can darken the backdrop via `backdropDim()`.
 - `levels/act1..4.json` define levels (see `docs/ADDING_LEVELS.md`). Optimal steps are computed, never typed.
   Adding a campaign level means updating the expected count (20) in `tests/test_game.cpp`.
 - `EventLog::enabled = false` disables recording (used by the benchmarks).
@@ -49,28 +49,58 @@ Never invent requirements. Separate documented facts from assumptions, and ask w
 ## GUI test driver (dev-only, `tools/gui_driver/driver.cpp`)
 Plays the real GUI without OS permissions: feeds synthetic SFML events into `App`/`Screen`, mirrors
 `App::run()`'s frame loop, saves PNG screenshots (read them with the Read tool) and measures frame time.
-- Build (from repo root): `clang++ -std=c++17 -O1 -Wno-deprecated-declarations -Isrc -I ~/SFML/include tools/gui_driver/driver.cpp src/model/*.cpp src/game/*.cpp src/gui/{App,Widgets,LayoutEngine,AnimationController,Renderer,LevelScreen,Screens,SandboxScreen,Cartoon,Dungeon,UiKit}.cpp -L ~/SFML/lib -lsfml-graphics -lsfml-window -lsfml-system -Wl,-rpath,$HOME/SFML/lib -o <scratch>/driver`
+- Build (from repo root): `clang++ -std=c++17 -O1 -Wno-deprecated-declarations -Isrc -I ~/SFML/include tools/gui_driver/driver.cpp src/model/*.cpp src/game/*.cpp src/gui/*.cpp -L ~/SFML/lib -lsfml-graphics -lsfml-window -lsfml-system -Wl,-rpath,$HOME/SFML/lib -o <scratch>/driver`
 - Run it from a SCRATCH folder containing symlinks `assets` and `levels` (so `savegame.txt` stays out of the
   repo and the user's real save is untouched): `cd <scratch>/run && <scratch>/driver script.txt`
 - Script commands (UI pixel coords, window 1360x805): `wait N`, `click x y`, `rclick`, `drag x1 y1 x2 y2`,
-  `rdrag`, `move x y`, `key Space|Left|Right|Escape|Enter|A..Z|0..9`, `text 200`, `wheel x y delta`,
+  `rdrag`, `move x y`, `key Space|Left|Right|Escape|Enter|A..Z|0..9`, `text 200`, `typekeys WORD` (KeyPressed+TextEntered per letter, like a real keyboard: use it for cheat codes), `wheel x y delta`,
   `shot file.png`, `screen` (prints current screen class), `fps N` (ms/frame), `size`, `quit`.
 - To unlock every level, put `level 1.1 1 500` ... `level 4.5 1 500` (one per level) under a
   `VAULTHEIST_SAVE 1` header in the scratch `savegame.txt`.
-- Known coordinates: menu buttons x=680, y=402 Campaign / 510 Sandbox; map cards x=190/515/840/1165 (acts 1-4),
-  y=180/297/413/530/645 (levels 1-5); briefing "Start heist" (885,538); result "Retry" (565,688).
+- Known coordinates (UI pixels): menu Campaign (680,416), Endless 470, Sandbox 524, Leaderboard 578, Settings 632, Quit 686
+  (x=680), PLAY (1090,462), gem shop (1090,660); map cards x=190/515/840/1165 (acts 1-4), y=175/300/427/553/679
+  (levels 1-5); briefing "Start heist" (885,538); Act 4 level: "Build Max Heap" (1055,650), buttons shift ~25 px down after a
+  message appears; result-page round buttons: win map (505,721) / next (680,721) / retry (855,721); busted retry (680,689).
 - Limits: the drag ghost and button-press highlight read the real OS mouse, so they are not reproduced.
   Generate scripts with python3 (this machine's shell indexes arrays from 1).
 
 ## Cheat codes (dev/testing aid)
-Typing `OPENALL` (case-insensitive) on the main menu or the campaign map unlocks all 20 levels for the rest of the
-session (`App::onTextEntered`, `App::unlocked`). It never wins a level, never writes to the save file, and shows a
-"CHEAT USED" plaque. Other codes from the user's list (GHOSTMODE, TIMEFREEZE, MASTERKEY, TREASUREEYE) are NOT
-implemented: they depend on doors/guards/hidden treasure that this game does not have.
+Typed on the keyboard (case-insensitive, no text box). Definitions: `src/game/Cheats.h`; effects live in the game layer
+(`Level::activateCheat`, `ghost()`, `timeScale()`, `stars()`), typing/banners/cooldowns in `App::onTextEntered`/`runCheat`.
+| Code | Where | Effect |
+|---|---|---|
+| `OPENALL` | menu, map or level | unlocks all 20 levels for the session (never wins a level, never touches the save) |
+| `GHOSTMODE` | in a level | 30 s with no alarm increase: steps, penalties, race-guard ticks, Lazy Architect capacity shrink |
+| `TIMEFREEZE` | in a level | 30 s with every level timer stopped (race guards, capacity shrink, Endless deliveries, HUD clock) |
+| `MASTERKEY` | in a level | opens every locked feature of the level: Hint and autopilot in the boss, Heap Sort autopilot outside 4.4 |
+| `TREASUREEYE` | in a level | whole level: hidden values shown, correct next target highlighted (gold ring) |
+Rules: GHOSTMODE/TIMEFREEZE last 30 s, then a 30 s cooldown (typing again says "already active" / "cooling down").
+Any in-level cheat marks the level "cheated": at most 1 star, no best score recorded, an Endless run cannot enter the
+leaderboard. A "CHEAT USED" plaque shows once any cheat was used. Typing H/F/Z of a code does not fire the Hint/Fit/Undo
+hotkeys (`App::cheatSwallowsKey`). Sandbox, settings and result pages ignore cheat typing. MASTERKEY here is not the gem
+shop's "Master Key" item (that one unlocks the map permanently via `save.owns(ShopItem::MasterKey)`).
+
+## Intro, cheat list, sound, Kenney textures
+- **Intro** (`src/gui/IntroScreen.cpp`): 5 comic panels in the reference style (black caption bar with typewriter capitals, panel drawn in greys then sepia-graded by a shader + hatching, SKIP in a black footer, fades); our own story/art. Shown once per launch before the FIRST mode starts: menu buttons call `App::enter(target)` (`App::introSeen`). Click/Space/Right = next, Esc/SKIP = leave. The story is ours; only the format/look follows the user's reference photos.
+- **Cheat list**: F1, Tab or ~ (backtick key) opens an animated list of the 5 codes (`App::drawCheatList`, texts in `Cheats.h` `where()/effect()`); it pauses the page; same keys or Esc/Enter/click close it. Cmd+W was tried and dropped: macOS turns it into a window-close event, so it cannot be told apart from closing the window.
+- **Sound** (`src/gui/Sound.*`): effects are synthesised (sine/noise); background music is `assets/audio/bob_calm_ambience.mp3` (user-supplied, loops; the user accepted the licence risk). Fallback: synthesised pad. Optional: needs `-DVH_AUDIO` + `-lsfml-audio` (run.sh adds them when found; CMake when the audio component exists). Without it everything is a silent no-op. F2 (or the Settings button) mutes. Sound effects (all synthesised, all quiet): tree/heap animation steps (tick, pop, swap, rotate, warn; rate-limited in `App::sfxEvent`), correct / wrong move (chime / bonk + alarm beep), hint ding, level-start sting, win coins per star, lose, freeze / thaw / ghost, siren loop while the alarm is >75 % (`SoundSystem::setSiren`), buy / locked in the shop, vault clunk in the intro, button click (`Screen::ownsClickSound` lets a page replace it). sfml-audio is NOT mentioned in the TA FAQ: tell the user.
+- **Kenney** "Retro Textures Fantasy" (CC0) selection in `assets/kenney/` (+License.txt): tiled textures in the intro panels.
+- Logo letters follow a convex arch (`TitleLogo.cpp` archY/archRot); big trees fitted at zoom > 12 can be zoomed back in (`Canvas::zoomAt`).
+- Driver: keys `F1`, `F10`, `Tab`; `intro` (re-enable the intro; scripts start with it off).
+
+## Typography (integrated)
+Bundled fonts live in `assets/fonts/` (OFL licenses in `assets/fonts/README.md`) and are loaded ONCE by `Fonts::load` (which owns a
+`Typography`). One font per role: `fonts.logo()` Bowlby One SC (logo, via `TitleLogo`: chunky overlapping 3D letters), `heading()` Changa One
+(screen/act/level titles), `ui()` Lilita One (buttons, labels, plaques), `hud()` Barlow Condensed ExtraBold (numbers, counters, room
+values), `victory()` Titan One (celebrations, achievements). `fonts.regular` (DejaVu Sans) stays for paragraphs/tooltips and
+`fonts.symbols` (DejaVu Sans Bold) for anything with symbols: none of the new fonts has star/check/arrow glyphs (em dash, middle dot and
+ASCII punctuation are fine). Layered subtle 3D text: `drawRole(...)`/`Typography::draw`; cached gradient only for big headings
+(`Typography::drawGradient`, `Ui::burstTitle`). Burst colours behind victory lettering must contrast with gold (deep orange / red).
+Logo = `LogoArt` (robber peeking over gold VAULT / red HEIST, vault door, diamond, coins; used by the main menu at scale 0.5; F11 on the menu shows it full size in `LogoPreviewScreen`). Gem shop cards have hover animations (`hov_`). Level backgrounds = `Building.*` (animated multi-floor building per act: Office / Mansion / Lab / Fortress; level 5 of each act is a finale with sirens, searchlights and a set piece) with `Patrol.*` characters (cop, guard, soldier, robot, scientist, mummy, gangster) walking each floor; they hurry/flash `!` as the alarm fills and stop on TIMEFREEZE. F10 on the menu opens the gallery of all 20 (`PatrolPreviewScreen.cpp`: Left/Right, A alarm, T freeze, G ghost, O won/lost). The background is dark and calm by default and mirrors the game (alarm, bump, TIMEFREEZE, GHOSTMODE, won, lost) via `BuildingState`. Typography preview: F9 on the main menu (dev page, `TypographyScreen`); never type text into the number box letters (cheat codes).
 
 ## UI theme and references
 - Warm underground-dungeon cartoon look (thick dark outlines, torch-lit brick). Original art only, drawn in code.
-- `docs/ref_images/` holds the user's 11 reference screenshots (style cues only: HUD plaques, burst titles, round buttons,
+- `docs/ref_images/` holds the user's 11 reference screenshots, named by the user's labels (main_menue, level_selection, level_pass, busted, lock, new, puzzle, tv; ref_01/08/09 unlabeled) (style cues only: HUD plaques, burst titles, round buttons,
   greyscale locked level tiles with padlock, hint board). Do not copy another game's characters, logo or art.
 - UI pieces: `Dungeon.*` (scenery), `UiKit.*` (plaques, badges, burst title, round buttons, padlock, hint board, iris wipe),
   `Cartoon.*` (robber, guard, camera). The iris wipe plays after every screen change.

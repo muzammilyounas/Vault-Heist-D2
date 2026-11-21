@@ -210,7 +210,7 @@ public:
         if (b == "Extract Maximum") { doExtract(); return; }
         if (!hintsAllowed) { note("No autopilot in the final vault - do it by hand."); return; }
         if (b == "Build Max Heap" && mode != "build" && h.isMaxHeap()) { note("The treasure is already a valid Max Heap."); return; }
-        if (b == "Heap Sort" && mode != "race") { note("Heap Sort autopilot is only available in level 4.4."); return; }
+        if (b == "Heap Sort" && mode != "race" && !cheat.master) { note("Heap Sort autopilot is only available in level 4.4."); return; }
         EventLog acc = log;
         auto run = [&](bool untilSorted) {
             useHint();
@@ -233,6 +233,7 @@ public:
         tickAcc += dt;
         while (tickAcc >= tick && status == LevelStatus::Playing) {
             tickAcc -= tick;
+            if (ghost()) continue;                       // ghost mode: the approaching guards add no alarm
             score.alarm++;
             if (score.alarmFull()) lose("The guards arrived before the sort was finished!");
         }

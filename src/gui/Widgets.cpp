@@ -6,7 +6,20 @@
 #include "Theme.h"
 
 bool Fonts::load(const std::string& dir) {
-    return regular.loadFromFile(dir + "/DejaVuSans.ttf") && bold.loadFromFile(dir + "/DejaVuSans-Bold.ttf");
+    if (!(regular.loadFromFile(dir + "/DejaVuSans.ttf") && symbols.loadFromFile(dir + "/DejaVuSans-Bold.ttf"))) return false;
+    type.load(dir, symbols);       // display fonts are optional: any missing one falls back to DejaVu Bold
+    return true;
+}
+
+void drawRole(sf::RenderTarget& t, const Fonts& f, int role, const std::string& s, float x, float y, unsigned size, bool centered,
+              sf::Color fill, int strength) {
+    TypeStyle st = Typography::style(role, strength);
+    if (fill.a > 0) st.fill = fill;
+    Typography::draw(t, f.type.font(role), s, sf::Vector2f(x, y), size, st, centered);
+}
+
+float roleWidth(const Fonts& f, int role, const std::string& s, unsigned size) {
+    return Typography::width(f.type.font(role), s, size, Typography::style(role).spacing);
 }
 
 sf::String utf8(const std::string& s) { return sf::String::fromUtf8(s.begin(), s.end()); }
@@ -163,10 +176,16 @@ void Button::draw(sf::RenderTarget& t, const Fonts& f, sf::Vector2f mouse) const
     drawRoundRect(t, sf::FloatRect(r.left + rad * 0.6f, r.top + 4.f, r.width - rad * 1.2f, r.height * 0.22f), r.height * 0.11f,
                   sf::Color(255, 255, 255, enabled ? 60 : 15), sf::Color::Transparent);   // shine
     std::string s = key.empty() ? label : label + " [" + key + "]";
-    unsigned size = rect.height >= 40 ? 18 : (rect.height < 30 ? 13 : 15);     // compact toolbar buttons use smaller labels
-    float ty = r.top + (r.height - size) / 2.f - 2.f;
-    sf::Color tc = !enabled ? Theme::Dim() : (hot && !highlight) ? ink : Theme::Text();
-    drawText(t, f.bold, s, r.left + r.width / 2.f, ty, size, tc, true);
+    unsigned size = rect.height >= 40 ? 20 : (rect.height < 30 ? 14 : 16);     // compact toolbar buttons use smaller labels
+    TypeStyle st = Typography::style(TypeRole::Button, 1);
+    if (!enabled) { st.fill = Theme::Dim(); st.extrudeRatio = 0.f; st.shadow.a = 0; }
+    else if (hot && !highlight) {                                              // dark lettering on the golden hover colour
+        st.fill = sf::Color(74, 42, 16);
+        st.outline = sf::Color(255, 236, 160);
+        st.extrudeRatio = 0.f;
+        st.shadow.a = 0;
+    }
+    Typography::draw(t, f.ui(), s, sf::Vector2f(r.left + r.width / 2.f, r.top + r.height / 2.f - (float)size * 0.66f), size, st, true);
 }
 
 float layoutButtons(List<Button>& b, float x, float y, float width, float h, float gap, const sf::Font* font,

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vault Heist: The Living Vault - Project Report</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 17mm 15mm; @bottom-center { content: "Vault Heist: The Living Vault  |  page " counter(page); font: 8pt Helvetica, Arial, sans-serif; color: #777; } }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 9.4pt; line-height: 1.3; color: #1b1b1b; margin: 0; }
+  h1 { font-size: 21pt; margin: 0 0 2px; color: #4a2c20; letter-spacing: .3px; }
+  .sub { font-size: 10.5pt; color: #6b4a2f; margin-bottom: 4px; }
+  .meta { font-size: 9pt; border: 1px solid #c9a65a; background: #fbf5e6; padding: 4px 8px; margin: 6px 0 8px; }
+  h2 { font-size: 12.5pt; color: #4a2c20; border-bottom: 1.6px solid #c9a65a; margin: 11px 0 4px; padding-bottom: 1px; page-break-after: avoid; }
+  h3 { font-size: 10.2pt; color: #6b4a2f; margin: 7px 0 2px; page-break-after: avoid; }
+  p { margin: 3px 0 4px; text-align: justify; }
+  ul { margin: 2px 0 4px 16px; padding: 0; } li { margin: 1px 0; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 8.4pt; background: #f1ece2; padding: 0 2px; }
+  table.t { border-collapse: collapse; width: 100%; font-size: 8.2pt; margin: 3px 0 5px; }
+  table.t tr { page-break-inside: avoid; }
+  table.nw td, table.nw th { white-space: nowrap; }
+  .keep { page-break-inside: avoid; }
+  .n82 { width: 82%; margin-left: auto; margin-right: auto; }
+  table.t th { background: #4a2c20; color: #fff; padding: 2px 5px; text-align: left; font-weight: 600; }
+  table.t td { border: 1px solid #cfc7b8; padding: 1.5px 5px; vertical-align: top; }
+  table.t tr:nth-child(even) td { background: #faf7f0; }
+  table.s { font-size: 7.6pt; } table.s td, table.s th { padding: 1px 4px; }
+  .two { display: flex; gap: 10px; } .two > div { flex: 1; min-width: 0; }
+  figure { margin: 4px 0 6px; page-break-inside: avoid; text-align: center; }
+  figure img { width: 100%; display: block; border: 1px solid #b9ad95; }
+  figcaption { font-size: 8.2pt; color: #444; text-align: left; margin-top: 2px; }
+  .narrow { width: 86%; margin-left: auto; margin-right: auto; }
+  .note { font-size: 8.4pt; color: #444; }
+  .box { border-left: 3px solid #c9a65a; background: #faf7f0; padding: 3px 8px; margin: 4px 0; }
+  .ph { background: #fff2b3; padding: 0 3px; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Vault Heist: The Living Vault</h1>
+<div class="sub">Project report - Data Structures (C++17, SFML 2.6): a puzzle-strategy game built on a general binary tree, a BST, an AVL tree and a Max Heap with Heap Sort</div>
+<div class="meta">
+  <b>Group:</b> Muzammil Younas (25I-3057), Tayyab Ahmed (25I-3117) &nbsp;|&nbsp;
+  <b>Section:</b> SE-D &nbsp;|&nbsp; <b>Course:</b> Data Structures &nbsp;|&nbsp; <b>Submitted:</b> November 2026
+</div>
+
+<h2>1. Overview</h2>
+<p>In <b>Vault Heist</b> the player is a thief breaking into a vault whose rooms form a tree. The tree <i>is</i> the map: every room entered or compared against costs one step on an alarm meter, so the height, balance and ordering of the tree decide whether the thief escapes. The player learns the data structures by using them: reading traversals and rebuilding trees (Act 1), searching, inserting and deleting in a BST (Act 2), repairing imbalance with the four AVL rotations and answering order-statistic queries (Act 3), and organising and sorting treasures with a Max Heap and Heap Sort (Act 4). The game has 20 campaign levels in four acts, an Endless survival mode, a free-form Sandbox, a Report view with live benchmark charts, star scoring, a local leaderboard, save/load, undo and replay.</p>
+<p>All data structures and algorithms are implemented from scratch. The project follows the course rules: <b>no STL containers or algorithms</b> (we wrote <code>List&lt;T&gt;</code>, <code>Box&lt;T&gt;</code>, <code>Pair</code>, <code>IntMap</code>, <code>Rng</code> and a sort used as a test reference in <code>src/core</code>; from the standard library we use only <code>std::string</code>, <code>&lt;cmath&gt;</code>/<code>&lt;cstdlib&gt;</code>, file and console I/O (<code>&lt;fstream&gt;</code>, <code>&lt;iostream&gt;</code>, <code>&lt;cstdio&gt;</code>), <code>&lt;stdexcept&gt;</code>, <code>&lt;ctime&gt;</code>, <code>&lt;climits&gt;</code> and <code>std::to_string</code>; the GUI uses SFML types), <b>no enums</b> (named <code>static constexpr int</code> constants inside structs), <b>no global variables</b>, a <b>leaf node has height 1</b>, and the <b>diameter is counted in edges</b>. The code base is about 17,300 lines: model 1,951, game layer 2,807, core 398, GUI 10,448, unit tests 1,348 and benchmarks 319 (header and source files).</p>
+
+<h2>2. System architecture</h2>
+<p>The guiding principle is that <b>the data structures know nothing about the GUI</b>. Every operation on a model object appends <i>events</i> to an <code>EventLog</code> describing what happened; the GUI plays those events back as animation. This one decision gives testability (the model and game layers have no SFML dependency and are tested headlessly), undo, replay and hints with little extra code.</p>
+<figure>
+<svg viewBox="0 0 1000 262" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif">
+  <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#4a2c20"/></marker></defs>
+  <rect x="244" y="4" width="752" height="118" rx="9" fill="#fbf5e6" stroke="#c9a65a" stroke-width="1.4"/>
+  <text x="256" y="21" font-size="11.5" font-weight="bold" fill="#6b4a2f">Model and level layers: pure C++17, no SFML, unit-tested headlessly</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="8" y="34" width="200" height="74" rx="7" fill="#e8f1e4" stroke="#2f6b3a" stroke-width="1.6"/>
+    <text x="108" y="58" font-weight="bold">1. Input</text><text x="108" y="75">mouse, drag, wheel, keys</text><text x="108" y="91">(App::dispatch, GUI layer)</text>
+    <rect x="262" y="34" width="220" height="74" rx="7" fill="#fff" stroke="#4a2c20" stroke-width="1.6"/>
+    <text x="372" y="58" font-weight="bold">2. Level logic</text><text x="372" y="75">src/game: Act 1-4 levels,</text><text x="372" y="91">LevelManager, ScoreSystem</text>
+    <rect x="507" y="34" width="220" height="74" rx="7" fill="#fff" stroke="#4a2c20" stroke-width="1.6"/>
+    <text x="617" y="58" font-weight="bold">3. Model operation</text><text x="617" y="75">BinaryTree, BST, AVLTree,</text><text x="617" y="91">MaxHeap (+ Validator)</text>
+    <rect x="752" y="34" width="232" height="74" rx="7" fill="#fff" stroke="#4a2c20" stroke-width="1.6"/>
+    <text x="868" y="58" font-weight="bold">4. EventLog</text><text x="868" y="75">one list of events per operation,</text><text x="868" y="91">with undo data and snapshots</text>
+  </g>
+  <g stroke="#4a2c20" stroke-width="2" fill="none" marker-end="url(#ar)">
+    <path d="M208,71 L260,71"/><path d="M482,71 L505,71"/><path d="M727,71 L750,71"/>
+    <path d="M868,108 L868,166"/>
+  </g>
+  <g font-size="12" text-anchor="middle">
+    <rect x="752" y="166" width="232" height="74" rx="7" fill="#e8f1e4" stroke="#2f6b3a" stroke-width="1.6"/>
+    <text x="868" y="190" font-weight="bold">5. AnimationController</text><text x="868" y="207">timing, easing, pause, step,</text><text x="868" y="223">speed, scrubber, replay</text>
+    <rect x="507" y="166" width="220" height="74" rx="7" fill="#e8f1e4" stroke="#2f6b3a" stroke-width="1.6"/>
+    <text x="617" y="190" font-weight="bold">6. Renderer + LayoutEngine</text><text x="617" y="207">rooms, corridors, badges,</text><text x="617" y="223">highlights, array cells</text>
+    <rect x="262" y="166" width="220" height="74" rx="7" fill="#e8f1e4" stroke="#2f6b3a" stroke-width="1.6"/>
+    <text x="372" y="190" font-weight="bold">7. Screens (App)</text><text x="372" y="207">menu, map, level, result,</text><text x="372" y="223">sandbox, report, shop</text>
+  </g>
+  <g stroke="#2f6b3a" stroke-width="2" fill="none" marker-end="url(#ar)">
+    <path d="M752,203 L729,203"/><path d="M507,203 L484,203"/>
+  </g>
+  <text x="8" y="160" font-size="11.5" font-weight="bold" fill="#2f6b3a">GUI layer (SFML), src/gui</text>
+  <text x="8" y="200" font-size="11" fill="#444">The animator plays the</text><text x="8" y="215" font-size="11" fill="#444">events back as animation.</text>
+  <text x="8" y="252" font-size="10.5" fill="#444">Steps 1-4: the player acts and the model answers with events.   Steps 5-7: the events are animated and drawn.</text>
+</svg>
+<figcaption><b>Figure 1.</b> Data flow: Model &rarr; EventLog &rarr; AnimationController &rarr; Renderer, and Input &rarr; Level logic &rarr; Model operation &rarr; new EventLog. The level and model layers contain no SFML code.</figcaption>
+</figure>
+<table class="t">
+<tr><th style="width:15%">Folder</th><th>Contents and responsibility</th></tr>
+<tr><td><code>src/core</code></td><td>Our STL replacements: dynamic array <code>List&lt;T&gt;</code>, owning pointer <code>Box&lt;T&gt;</code>, <code>Pair</code>, hash map <code>IntMap</code> (used by tree reconstruction), seeded <code>Rng</code>, and helpers in <code>Algo.h</code> (including the trusted reference sort used by the tests).</td></tr>
+<tr><td><code>src/model</code></td><td><code>TreeNode</code>, <code>BinaryTree</code> (Act 1 and base class), <code>BST</code> (Act 2), <code>AVLTree</code> (Act 3, extends BST), <code>MaxHeap</code> (Act 4, array based), <code>Validator</code>, <code>EventLog</code>, <code>Serializer</code>.</td></tr>
+<tr><td><code>src/game</code></td><td>Level definitions and win/lose logic for Acts 1-4, <code>LevelManager</code> (reads the JSON level files), <code>ScoreSystem</code> (alarm, penalties, stars, leaderboard), <code>SaveManager</code>, a small JSON parser, and the dev-only cheat codes.</td></tr>
+<tr><td><code>src/gui</code></td><td><code>App</code> and the screens, <code>LayoutEngine</code> (x, y for every node and array cell), <code>AnimationController</code>, <code>Renderer</code>, widgets, theme, dungeon scenery and cartoon characters, the Report view, and a dev-only auto-player used for demos and GUI testing.</td></tr>
+<tr><td><code>levels/</code>, <code>tests/</code>, <code>bench/</code></td><td>JSON level files (<code>act1-4.json</code>, adding a level needs no code change, see <code>docs/ADDING_LEVELS.md</code>); the from-scratch unit-test framework and tests; the no-GUI benchmark program.</td></tr>
+</table>
+<h3>Event model, undo and replay</h3>
+<p>Each model operation returns its effects as events: <code>VISIT</code>, <code>COMPARE</code>, <code>INSERT</code>, <code>UNLINK</code>, <code>SWAP_VALUE</code>, <code>SWAP_CHILDREN</code>, <code>ROTATE</code> (type LL / RR / LR / RL and pivot), <code>UPDATE_HEIGHT</code>, <code>UPDATE_SIZE</code>, <code>BALANCE_ALERT</code>, <code>HIGHLIGHT_SUBTREE</code>, <code>HEAP_BUILD</code>, <code>HEAP_SWAP</code>, <code>HEAPIFY_START</code>, <code>HEAPIFY_DONE</code>, <code>EXTRACT_MAX</code>, <code>MARK_SORTED</code>, <code>HEAP_SIZE_CHANGE</code>, <code>HEAP_SORT_COMPLETE</code> and <code>DONE</code>. Events carry node ids (stable across rotations and value swaps) or array indices, plus the data needed to undo them and, for the animator, a snapshot of the structure. <b>Replay</b> re-runs the stored log through the animation controller with a scrubber bar. <b>Undo</b> restores deep-copied level snapshots; for the heap it is also implemented with <b>inverse events</b> (<code>MaxHeap::undoEvents</code> reverses <code>HEAP_SWAP</code> and <code>HEAP_SIZE_CHANGE</code>, last event first). Setting <code>EventLog::enabled = false</code> switches recording off, which is the "flag to disable events" used by the benchmarks of Section 9.</p>
+<h3>Validator and persistence</h3>
+<p>The <code>Validator</code> checks structure (no cycles, no shared nodes, consistent parent links), BST ordering, stored versus recomputed height and size, the AVL balance factor, and the Max Heap property together with the consistency of the active heap and sorted region. It runs after every operation in debug builds and inside the unit tests. Trees are saved as a preorder string with <code>#</code> null markers (for example <code>50 30 # # 70 60 # # #</code>); heaps as the array plus the active heap size. AVL heights and sizes are never stored: they are recomputed on load, and the validator runs before a loaded game starts (a corrupt saved tree is rejected).</p>
+
+<h2>3. Data structures and algorithms</h2>
+<h3>3.1 BinaryTree (Act 1; base class of BST and AVL)</h3>
+<p>Nodes hold <code>id, value, left, right, parent</code>. The class provides the four traversals, each in a recursive and an iterative version (explicit stack, queue for level order), and both reconstructions, <code>buildFromPreIn</code> and <code>buildFromPostIn</code>. Reconstruction uses an <code>IntMap</code> from value to inorder position, so each root is found in O(1) and the whole tree is rebuilt in O(n) (values must be distinct; inconsistent input throws). <code>height</code> counts nodes on the longest path, so a <b>leaf has height 1</b> and an empty tree 0. <code>diameter</code> is a single postorder pass that returns heights and records the best <code>left + right</code>, which is a length in <b>edges</b>. Also provided: <code>lca</code>, <code>pathTo</code>, <code>pathBetween</code>, <code>mirror</code> (emits <code>SWAP_CHILDREN</code> bottom-up), <code>isSameTree</code>, <code>isSymmetric</code>.</p>
+<h3>3.2 BST (Act 2)</h3>
+<p>Smaller keys go left, larger go right, duplicates are rejected with a visible message. <code>search</code> emits one <code>COMPARE</code> per room visited. <code>remove</code> handles the three cases: a <b>leaf</b> is unlinked; a node with <b>one child</b> is bypassed by linking its parent directly to the child; a node with <b>two children</b> is given the value of its inorder successor (the minimum of the right subtree, shown as a <code>SWAP_VALUE</code> event) and the successor is then removed. Also: <code>findMin/Max</code>, <code>successor/predecessor</code> (parent pointers), <code>rangeQuery(lo, hi)</code> (inorder with pruning, skipped subtrees are reported with <code>HIGHLIGHT_SUBTREE</code> so the GUI can grey them out), <code>kthSmallest</code> (plain inorder counter) and <code>lcaBST</code>. Inserting 1, 2, 3, ..., n produces the right-leaning chain of height n used by boss level 2.5.</p>
+<h3>3.3 AVL tree (Act 3)</h3>
+<p>Every node stores <code>height</code> (leaf = 1) and <code>size</code> (leaf = 1). The balance factor is <code>height(left) - height(right)</code> and must stay in {-1, 0, 1}. After a BST insert or delete, <code>fixUpFrom</code> walks back up to the root, refreshes height and size, and calls <code>rebalance</code> on the first node whose factor leaves the range. The four cases and their repairs are shown in Table 1 and demonstrated in Section 7. On deletion, a heavy child with balance factor 0 is repaired with a single rotation. <code>kth</code>, <code>rank</code> and <code>countInRange(lo, hi) = rank(hi) - rank(lo - 1)</code> use the stored sizes. With <code>autoBalance = false</code> the tree keeps heights and sizes but leaves the repair to the player, which is how levels 3.1-3.3 and Endless mode ask the player to perform the rotations; <code>predictInsert</code> tells level 3.4 which case the next insert will trigger.</p>
+<table class="t">
+<tr><th style="width:8%">Case</th><th style="width:36%">Condition at the lowest unbalanced node z</th><th>Repair (rotation primitives)</th></tr>
+<tr><td><b>LL</b></td><td>bf(z) = +2 and the left child leans left or is balanced (bf &ge; 0)</td><td>one right rotation at z</td></tr>
+<tr><td><b>RR</b></td><td>bf(z) = -2 and the right child leans right or is balanced (bf &le; 0)</td><td>one left rotation at z</td></tr>
+<tr><td><b>LR</b></td><td>bf(z) = +2 and the left child leans right (bf &lt; 0)</td><td>left rotation at the left child, then right rotation at z</td></tr>
+<tr><td><b>RL</b></td><td>bf(z) = -2 and the right child leans left (bf &gt; 0)</td><td>right rotation at the right child, then left rotation at z</td></tr>
+</table>
+<div class="note"><b>Table 1.</b> AVL rebalancing cases. Rotations update the heights and sizes of the nodes they move and of the ancestors.</div>
+<h3>3.4 Max Heap and Heap Sort (Act 4)</h3>
+<p>The heap is a zero-indexed array: parent(i) = (i - 1) / 2, left(i) = 2i + 1, right(i) = 2i + 2. The array has two regions: the <b>active heap</b> <code>[0, heapSize)</code> where the Max Heap property holds, and the <b>sorted region</b> <code>[heapSize, n)</code> filled by extractions in ascending order. <code>buildMaxHeap</code> sifts down every internal node from index n/2 - 1 to 0 (bottom-up construction). <code>siftDown</code> and <code>siftUp</code> restore the property along one root-to-leaf path. <code>extractMax</code> swaps the root with the last active element, shrinks the heap by one (<code>MARK_SORTED</code>, <code>HEAP_SIZE_CHANGE</code>) and sifts down. <code>heapSort</code> builds the heap and extracts until the active heap is empty, so the array ends ascending and <code>HEAP_SORT_COMPLETE</code> is emitted. <code>insert</code> uses sift-up (it first drops any sorted region). The tree view shown in the GUI is derived from the array by index arithmetic, and every swap is a <code>HEAP_SWAP</code> event that moves the same two elements in the tree and in the array view.</p>
+
+<h2>4. Algorithmic complexity analysis</h2>
+<p>Notation: n = number of nodes or elements, h = height of the tree, k = size of the output.</p>
+<table class="t">
+<tr><th style="width:21%">Operation</th><th style="width:20%">Time</th><th style="width:11%">Extra space</th><th>Remark</th></tr>
+<tr><td>Four traversals (recursive / iterative)</td><td>O(n)</td><td>O(h); level order O(width)</td><td>iterative versions use an explicit stack or queue</td></tr>
+<tr><td>Rebuild from pre+in or post+in</td><td>O(n) expected</td><td>O(n)</td><td>inorder positions kept in a hash map (<code>IntMap</code>), no O(n) search per node</td></tr>
+<tr><td>height, diameter, mirror, isSameTree, isSymmetric</td><td>O(n)</td><td>O(h)</td><td>diameter is one postorder pass, answer in edges</td></tr>
+<tr><td>LCA, pathTo (general tree)</td><td>O(n)</td><td>O(h)</td><td>node lookup by id is O(n); BST <code>lcaBST</code> uses the ordering, O(h)</td></tr>
+<tr><td>BST search / insert / delete / min / max / successor</td><td>O(h): O(log n) on average for random keys, O(n) worst case</td><td>O(1)</td><td>sorted input makes h = n (benchmark, Section 9)</td></tr>
+<tr><td>BST <code>rangeQuery</code></td><td>O(h + k)</td><td>O(h)</td><td>pruning skips whole subtrees outside [lo, hi]</td></tr>
+<tr><td>BST <code>kthSmallest</code></td><td>O(n)</td><td>O(h)</td><td>inorder counter, used as the baseline for the AVL version</td></tr>
+<tr><td>AVL insert / delete / search</td><td><b>O(log n)</b> worst case</td><td>O(1)</td><td>h &le; 1.44 log<sub>2</sub>(n + 2); an insert needs at most one rebalancing case, a delete up to O(log n) rotations</td></tr>
+<tr><td>AVL <code>kth</code>, <code>rank</code>, <code>countInRange</code></td><td><b>O(log n)</b></td><td>O(1)</td><td>follow subtree sizes down one path</td></tr>
+<tr><td><code>buildMaxHeap</code> (bottom-up)</td><td><b>O(n)</b></td><td>O(1)</td><td>sum over levels of (n / 2<sup>j+1</sup>) &middot; j = O(n); measured &lt; 2n comparisons, &le; n swaps</td></tr>
+<tr><td><code>siftUp</code>, <code>siftDown</code>, <code>extractMax</code>, heap <code>insert</code></td><td>O(log n)</td><td>O(1)</td><td>one root-to-leaf path of a complete tree of height &lfloor;log<sub>2</sub> n&rfloor; + 1</td></tr>
+<tr><td><code>heapSort</code></td><td><b>O(n log n)</b> in every case</td><td><b>O(1)</b> (in place)</td><td>O(n) build + n extractions of O(log n); not stable</td></tr>
+<tr><td>Validator, serialisation, save / load</td><td>O(n)</td><td>O(n)</td><td>load also recomputes heights and sizes in O(n)</td></tr>
+</table>
+<p><b>Why the AVL height is logarithmic.</b> Let N(h) be the fewest nodes in an AVL tree of height h. The sparsest tree has a root with one subtree of height h-1 and one of height h-2, so N(h) = N(h-1) + N(h-2) + 1, a Fibonacci-like recurrence that gives h &le; 1.44 log<sub>2</sub>(n + 2). Our measurements stay below this bound (Section 9, Experiment 1). <b>Why heap construction is O(n).</b> About n / 2<sup>j+1</sup> nodes have height j and a sift-down from such a node costs O(j), so the total is O(n &middot; &sum; j / 2<sup>j+1</sup>) = O(n); the measured comparisons per element approach 2 and the swaps per element stay at or below 1.</p>
+
+<h2>5. Game design as implemented</h2>
+<p><b>Alarm meter.</b> Entering a room or comparing against a key costs one alarm step. The capacity of a level is <code>ceil(1.5 x optimalSteps) + 2</code>; when the meter is full the level is failed. The optimal number of steps is <b>computed by the model, never typed in</b>, and the unit tests prove it by playing every level with perfect play and checking that the step count equals the computed optimum. <b>Stars:</b> 3 for steps &le; optimal with no penalty, 2 for steps &le; 1.25 x optimal with at most one penalty, 1 for finishing within the capacity, 0 when the alarm fills (retry). <b>Penalties:</b> a wrong traversal click costs +1 alarm; a wrong rotation +2 alarm and -50 points; using a hint caps the result at 2 stars; an invalid swap or wrong parent-child comparison in Act 4 costs +1 alarm. <b>Score</b> = 1000 - 10 x alarmSteps - penalties + bonuses, floored at 0. Levels are generated from a stored seed, so every run is reproducible and gradable.</p>
+<table class="t">
+<tr><th style="width:10%">Act</th><th>Levels (concept and what the player does)</th></tr>
+<tr><td><b>1</b> Blueprint Wing<br>(binary tree)</td><td>1.1 predict the guards' route (pre/in/post/level order); 1.2 rebuild the vault from two traversals by dragging value tokens; 1.3 enter every room's height bottom-up, then the diameter; 1.4 find the LCA and the path between two rooms; 1.5 mirror the vault by swapping children.</td></tr>
+<tr><td><b>2</b> Sorted Wing<br>(BST)</td><td>2.1 search; 2.2 insert by choosing the path; 2.3 delete (the player names the case, the two-child case shows the successor and the value swap); 2.4 range query with greyed-out pruned subtrees; 2.5 boss "The Lazy Architect": sorted deliveries turn the vault into a corridor of height n while the capacity shrinks.</td></tr>
+<tr><td><b>3</b> Architect's Wing<br>(AVL)</td><td>3.1 read the balance badges and click the violations; 3.2 repair LL and RR by dragging; 3.3 identify, then perform LR and RL (two rotations); 3.4 auto mode with a prediction before each insert; 3.5 boss: steal the k-th most valuable treasure in O(log n) while sizes are validated after every rotation. Endless mode: a stream of inserts and deletes that the player must keep balanced.</td></tr>
+<tr><td><b>4</b> Heap Fortress<br>(Max Heap)</td><td>4.1 build a Max Heap by valid swaps; 4.2 repair a deliberately disturbed heap (sift-up / sift-down); 4.3 extract the maximum repeatedly into the sorted region; 4.4 race the alarm through several extract and heapify rounds; 4.5 final boss: sort a new array independently, the final vault opens only when it is ascending.</td></tr>
+</table>
+<p>Other features: <b>Sandbox</b> (any tree type - Binary, BST, AVL, MaxHeap - with every operation, random generators and animation), <b>Endless mode</b> with a local leaderboard, <b>save / load</b> of progress, settings and the Endless and Sandbox state, and a <b>Report view</b> that measures BST versus AVL height and Heap Sort time live with the game's own model code.</p>
+
+<h2>6. GUI and interaction</h2>
+<p>The screens follow the spec: main menu, campaign map (stars and locked levels), level briefing, level screen (tree or heap canvas, HUD with alarm meter, score and objective, toolbar, event-log panel), result screen (stars, steps versus optimal, penalties, retry and next) and the Sandbox. Interaction: click a room to answer or select it; <b>hover</b> shows a tooltip with key, height, balance factor, size and depth; <b>drag</b> a token into a slot (reconstruction) or a room onto its parent (manual AVL rotation); <b>mouse wheel and background drag</b> zoom and pan, and the view fits the graph automatically; keyboard: Space plays and pauses, Left / Right step through events, Z undoes, H gives a hint, F fits the view, Esc goes back. A speed slider and a scrubber control the animation, and the toolbar offers Undo, Replay, Reset and Hint. <b>Colour is never the only signal</b>: every state has a glyph or word as well (balanced "=", warning "~" for bf = +/-1, violation "!", visited, target, skipped), and the active heap and sorted region are labelled in text.</p>
+<figure><img class="narrow" src="figs/fig_gui_a.jpg" alt="menu, map, briefing, result"><figcaption><b>Figure 2.</b> Main menu, campaign map with 20 levels in four acts, a level briefing (optimal route and alarm capacity are computed by the model), and the result screen.</figcaption></figure>
+<figure><img class="narrow" src="figs/fig_gui_b.jpg" alt="level screens of four acts"><figcaption><b>Figure 3.</b> One level of each act: traversal prediction (binary tree), BST search with the <code>COMPARE</code> arrows, AVL balance badges, and the heap with its synchronised array view and sorted region.</figcaption></figure>
+<figure><img class="narrow" src="figs/fig_gui_c.jpg" alt="sandbox, final vault, shop"><figcaption><b>Figure 4.</b> The Sandbox (an AVL tree of 20 rooms; a Max Heap during Heap Sort), the "Final Vault Unlocked" result of level 4.5, and the cosmetic gem shop (an extra, see Section 11).</figcaption></figure>
+
+<h2>7. AVL rotations (screenshots of all four types)</h2>
+<p>Each strip below is made of real game screens taken in the Sandbox with <b>Auto-balance switched off</b>, so the player repairs the tree exactly as in levels 3.2 and 3.3: three keys are inserted, the lowest unbalanced node turns red (balance factor +2 or -2), the pivot is selected and <i>Rotate L</i> or <i>Rotate R</i> is pressed. The badge under each room shows its live balance factor <code>bf</code> and its stored subtree size <code>s</code> (the size used by <code>kth</code> and <code>rank</code>). In normal Auto-balance mode the game performs the same rotations itself and announces them in the event log (<code>BALANCE_ALERT</code>, <code>ROTATE: LL rotation</code>).</p>
+<figure><img class="n82" src="figs/fig_avl_LL.jpg" alt="LL rotation"></figure>
+<figure><img class="n82" src="figs/fig_avl_RR.jpg" alt="RR rotation"></figure>
+<figure><img class="n82" src="figs/fig_avl_LR.jpg" alt="LR rotation"></figure>
+<figure><img class="n82" src="figs/fig_avl_RL.jpg" alt="RL rotation"><figcaption><b>Figure 5.</b> The four AVL rotation cases. LL and RR (single rotations): before, during and after. LR and RL (double rotations): before, after the first rotation (which turns the case into an LL or RR chain) and after the second rotation.</figcaption></figure>
+
+<h2>8. Max Heap and Heap Sort demonstrations</h2>
+<p>The Sandbox heap view shows the tree and the array side by side; a swap highlights the same two elements in both views. The strips below use the array A = [4, 1, 3, 2, 16, 9, 10, 14, 8, 7].</p>
+<figure><img src="figs/fig_heap_build.jpg" alt="heap construction"><figcaption><b>Figure 6.</b> Heap construction: bottom-up <code>buildMaxHeap</code> turns the raw array into [16, 14, 10, 8, 7, 9, 3, 2, 4, 1] with 7 swaps and 14 comparisons (n = 10).</figcaption></figure>
+<figure><img src="figs/fig_heap_extract.jpg" alt="heap extraction"><figcaption><b>Figure 7.</b> Extraction: the maximum 16 is swapped with the last active cell, the active heap shrinks from 10 to 9 and 16 joins the labelled sorted region; sift-down then restores the Max Heap.</figcaption></figure>
+<figure><img src="figs/fig_heap_heapify.jpg" alt="heapify repair"><figcaption><b>Figure 8.</b> Heapify in the campaign (level 4.2): the root was replaced by the value 2 so both children are larger (red); sift-down moves 2 to a leaf and the same ten values form a valid heap again.</figcaption></figure>
+<figure><img src="figs/fig_heap_sort.jpg" alt="heap sort result"><figcaption><b>Figure 9.</b> Heap Sort: repeated extraction grows the sorted region from the right; the final array is [1, 2, 3, 4, 7, 8, 9, 10, 14, 16] and <code>HEAP_SORT_COMPLETE</code> is emitted (the final vault opens).</figcaption></figure>
+
+<h2>9. Benchmarks (Section 10 of the specification)</h2>
+<p>The benchmarks run <b>without the GUI and without event recording</b> (<code>EventLog::enabled = false</code>) in the stand-alone program <code>vault_bench</code> (<code>bench/benchmark.cpp</code>), built as a Release build (the benchmark file recommends -O2); timings are medians of 3-5 runs, so only the ratios and growth rates matter, not the absolute milliseconds. The complete CSV files and tables are in <code>docs/benchmarks/</code>. Height counts nodes on the longest path (leaf = 1).</p>
+<div class="two">
+<div>
+<b>Experiment 1 - final height, BST vs AVL</b>
+<table class="t s"><tr><th>n</th><th>input</th><th>BST</th><th>AVL</th><th>log<sub>2</sub>(n+1)</th><th>1.44 log<sub>2</sub>(n+2)</th></tr>
+<tr><td>100</td><td>sorted</td><td>100</td><td>7</td><td>6.7</td><td>9.6</td></tr>
+<tr><td>100</td><td>random</td><td>14</td><td>8</td><td>6.7</td><td>9.6</td></tr>
+<tr><td>1000</td><td>sorted</td><td>1000</td><td>10</td><td>10.0</td><td>14.4</td></tr>
+<tr><td>1000</td><td>random</td><td>23</td><td>12</td><td>10.0</td><td>14.4</td></tr>
+<tr><td>10000</td><td>sorted</td><td>10000</td><td>14</td><td>13.3</td><td>19.1</td></tr>
+<tr><td>10000</td><td>random</td><td>31</td><td>16</td><td>13.3</td><td>19.1</td></tr></table>
+</div>
+<div>
+<b>Experiment 2 - 10,000 random searches</b>
+<table class="t s"><tr><th>n</th><th>input</th><th>BST cmp</th><th>AVL cmp</th><th>BST ms</th><th>AVL ms</th></tr>
+<tr><td>100</td><td>sorted</td><td>50.78</td><td>5.80</td><td>7.241</td><td>0.957</td></tr>
+<tr><td>100</td><td>random</td><td>7.10</td><td>5.90</td><td>1.131</td><td>0.980</td></tr>
+<tr><td>1000</td><td>sorted</td><td>505.04</td><td>9.00</td><td>95.367</td><td>1.583</td></tr>
+<tr><td>1000</td><td>random</td><td>11.64</td><td>9.16</td><td>2.014</td><td>1.773</td></tr>
+<tr><td>10000</td><td>sorted</td><td>4991.84</td><td>12.38</td><td>728.691</td><td>2.119</td></tr>
+<tr><td>10000</td><td>random</td><td>15.70</td><td>12.53</td><td>3.139</td><td>2.327</td></tr></table>
+</div>
+</div>
+<div class="two">
+<div>
+<b>Experiment 3 - AVL rotations</b> (a double rotation counts 2)
+<table class="t s"><tr><th>n</th><th>input</th><th>rot / insert</th><th>rot / delete</th><th>max rot, one delete</th></tr>
+<tr><td>100</td><td>sorted</td><td>0.930</td><td>0.250</td><td>2</td></tr>
+<tr><td>100</td><td>random</td><td>0.660</td><td>0.370</td><td>4</td></tr>
+<tr><td>1000</td><td>sorted</td><td>0.990</td><td>0.254</td><td>4</td></tr>
+<tr><td>1000</td><td>random</td><td>0.672</td><td>0.405</td><td>6</td></tr>
+<tr><td>10000</td><td>sorted</td><td>0.999</td><td>0.265</td><td>6</td></tr>
+<tr><td>10000</td><td>random</td><td>0.686</td><td>0.382</td><td>6</td></tr></table>
+</div>
+<div>
+<b>Experiment 4 - 1,000 <code>kth</code> queries</b>
+<table class="t s"><tr><th>n</th><th>AVL kth (ms)</th><th>BST inorder scan (ms)</th><th>speed-up</th></tr>
+<tr><td>100</td><td>0.037</td><td>1.012</td><td>27.4x</td></tr>
+<tr><td>1000</td><td>0.072</td><td>9.796</td><td>136.1x</td></tr>
+<tr><td>10000</td><td>0.136</td><td>105.938</td><td>779.0x</td></tr></table>
+<p class="note" style="margin-top:3px">AVL <code>kth</code> follows subtree sizes in O(log n); the BST baseline is an inorder scan, O(n).</p>
+</div>
+</div>
+<div class="two">
+<div>
+<b>Experiment 5 - bottom-up heap construction</b>
+<table class="t s"><tr><th>n</th><th>input</th><th>time ms</th><th>cmp / n</th><th>swaps / n</th></tr>
+<tr><td>100</td><td>random</td><td>0.002</td><td>1.760</td><td>0.600</td></tr>
+<tr><td>100</td><td>ascending</td><td>0.002</td><td>1.900</td><td>0.960</td></tr>
+<tr><td>1000</td><td>random</td><td>0.012</td><td>1.875</td><td>0.747</td></tr>
+<tr><td>1000</td><td>ascending</td><td>0.012</td><td>1.982</td><td>0.992</td></tr>
+<tr><td>1000</td><td>descending</td><td>0.006</td><td>0.999</td><td>0.000</td></tr>
+<tr><td>10000</td><td>random</td><td>0.194</td><td>1.872</td><td>0.731</td></tr>
+<tr><td>10000</td><td>ascending</td><td>0.125</td><td>1.998</td><td>0.999</td></tr>
+<tr><td>10^6</td><td>random</td><td>20.779</td><td>1.881</td><td>0.744</td></tr>
+<tr><td>10^6</td><td>ascending</td><td>11.212</td><td>2.000</td><td>1.000</td></tr>
+<tr><td>10^6</td><td>descending</td><td>4.120</td><td>1.000</td><td>0.000</td></tr></table>
+</div>
+<div>
+<b>Experiment 6 - Heap Sort</b>
+<table class="t s"><tr><th>n</th><th>input</th><th>time ms</th><th>comparisons</th><th>swaps</th><th>cmp/(n log<sub>2</sub> n)</th></tr>
+<tr><td>1000</td><td>random</td><td>0.116</td><td>16807</td><td>9050</td><td>1.686</td></tr>
+<tr><td>1000</td><td>sorted</td><td>0.103</td><td>17583</td><td>9708</td><td>1.764</td></tr>
+<tr><td>1000</td><td>reverse</td><td>0.099</td><td>15965</td><td>8316</td><td>1.602</td></tr>
+<tr><td>1000</td><td>duplicates</td><td>0.100</td><td>15551</td><td>8128</td><td>1.560</td></tr>
+<tr><td>10000</td><td>random</td><td>1.661</td><td>235365</td><td>124274</td><td>1.771</td></tr>
+<tr><td>10000</td><td>sorted</td><td>1.356</td><td>244460</td><td>131956</td><td>1.840</td></tr>
+<tr><td>10000</td><td>reverse</td><td>1.460</td><td>226682</td><td>116696</td><td>1.706</td></tr>
+<tr><td>10000</td><td>duplicates</td><td>1.363</td><td>218077</td><td>112847</td><td>1.641</td></tr></table>
+</div>
+</div>
+<div class="keep"><b>Experiment 7 - Heap Sort versus the other course sorting algorithms</b> (n = 10,000; "moves" are element writes, a swap counts 3)
+<div class="two">
+<div>
+<table class="t s"><tr><th>input</th><th>algorithm</th><th>time ms</th><th>comparisons</th><th>moves</th><th>aux. space</th></tr>
+<tr><td rowspan="4">random</td><td>Heap</td><td>1.613</td><td>235299</td><td>372189</td><td>O(1)</td></tr>
+<tr><td>Merge</td><td>0.842</td><td>120321</td><td>133616</td><td>O(n)</td></tr>
+<tr><td>Quick</td><td>0.777</td><td>192950</td><td>103665</td><td>O(log n)</td></tr>
+<tr><td>Insertion</td><td>15.653</td><td>24955050</td><td>24945059</td><td>O(1)</td></tr>
+<tr><td rowspan="4">sorted</td><td>Heap</td><td>1.320</td><td>244460</td><td>395868</td><td>O(1)</td></tr>
+<tr><td>Merge</td><td>0.166</td><td>64608</td><td>133616</td><td>O(n)</td></tr>
+<tr><td>Quick</td><td>0.115</td><td>173612</td><td>0</td><td>O(log n)</td></tr>
+<tr><td>Insertion</td><td>0.016</td><td>9999</td><td>0</td><td>O(1)</td></tr></table>
+</div>
+<div>
+<table class="t s"><tr><th>input</th><th>algorithm</th><th>time ms</th><th>comparisons</th><th>moves</th><th>aux. space</th></tr>
+<tr><td rowspan="4">reverse</td><td>Heap</td><td>1.314</td><td>226682</td><td>350088</td><td>O(1)</td></tr>
+<tr><td>Merge</td><td>0.159</td><td>69008</td><td>133616</td><td>O(n)</td></tr>
+<tr><td>Quick</td><td>0.115</td><td>173613</td><td>15006</td><td>O(log n)</td></tr>
+<tr><td>Insertion</td><td>31.880</td><td>49995000</td><td>49995000</td><td>O(1)</td></tr></table>
+<p class="note">Insertion sort needs about 50 million comparisons and moves on the reversed input (31.9 ms). Quick sort and merge sort are 8-12x faster than Heap Sort on sorted and reversed input. Heap Sort is the only one of the four that is both in place and O(n log n) in the worst case.</p>
+</div>
+</div></div>
+<figure><img class="narrow" src="figs/fig_chart_height.jpg" alt="height versus n chart"></figure>
+<figure><img class="narrow" src="figs/fig_chart_heapsort.jpg" alt="heap sort time chart"></figure>
+<div class="note"><b>Figure 10.</b> The in-game Report view (F3 or Settings): tree height versus n for BST and AVL (log scale), and Heap Sort time versus n for four input types, measured live with the game's own model code.</div>
+<h3>Interpretation</h3>
+<ul>
+<li><b>Height.</b> Sorted input turns the BST into a corridor (height = n: 10,000 for n = 10,000) while the AVL tree stays at 14, between log<sub>2</sub>(n+1) = 13.3 and the 1.44 log<sub>2</sub>(n+2) = 19.1 bound; on random input the BST is about twice as tall as the AVL tree (31 versus 16).</li>
+<li><b>Search.</b> With sorted input and n = 10,000 an average BST search needs 4,991.8 comparisons against 12.4 for the AVL tree (728.7 ms versus 2.1 ms for 10,000 searches). On random input the two are close (15.7 versus 12.5): balancing guarantees the worst case rather than improving the average.</li>
+<li><b>Rotations.</b> An insert costs about one primitive rotation on sorted input (0.999) and 0.69 on random input; a delete costs 0.25-0.41 on average, at most 6 in one delete, so rebalancing is cheap and bounded.</li>
+<li><b>Order statistics.</b> The size augmentation makes <code>kth</code> 27x, 136x and 779x faster than the inorder scan for n = 100, 1,000 and 10,000: O(log n) versus O(n).</li>
+<li><b>Heap construction is linear.</b> Comparisons per element converge to 2 and swaps per element to at most 1 as n grows from 100 to 10<sup>6</sup>, and the time grows almost linearly (about 107 times more time for 100 times more elements, n = 10,000 to 10<sup>6</sup>). A descending array is already a max heap (0 swaps).</li>
+<li><b>Heap Sort is O(n log n) on every input.</b> comparisons / (n log<sub>2</sub> n) stays between 1.4 and 1.8 for random, sorted, reversed and duplicate-heavy input, and ten times more elements cost roughly 13-15 times the time, the expected 10 x (log n growth) of O(n log n). It is about 2x slower than merge sort and quick sort on random data but uses O(1) extra space and has no quadratic worst case, unlike insertion sort (15.7 ms and 31.9 ms for n = 10,000).</li>
+</ul>
+
+<h2>10. Testing</h2>
+<p><b>Unit tests (model and game layers, no GUI).</b> The suite runs on a small test framework we wrote (no STL): <b>61 test cases pass with 0 failures and 25,533 assertions</b>, and the whole suite is also clean under AddressSanitizer and UndefinedBehaviorSanitizer (details and the per-test results are in <code>docs/TEST_REPORT.md</code>). The validator is called inside the tests after every operation. Coverage follows Section 9.1 of the specification: traversals (empty, single node, skewed, full, random; recursive equals iterative); reconstruction round trips on 50 random trees for both traversal pairs; BST delete (leaf, one left child, one right child, two children, repeated root deletion, missing key); AVL rotations (LL, RR, LR, RL on insert, deletion with balance factor 0 on the heavy child, 2,000 random inserts and deletes with full validation); order statistics (<code>kth</code> and <code>rank</code> against a sorted array after each of 400 random operations); duplicates; heap property after build, insert, extract and heapify; Build Max Heap (empty, one element, duplicates, already a heap, sorted, reverse-sorted, negatives, random, linear swap bound); extract maximum; and Heap Sort against a trusted reference for empty, singleton, duplicate, negative, sorted, reversed and random inputs. Game-layer tests check that <b>every one of the 20 levels is completable with 3 stars by perfect play</b> (the step count equals the computed optimum), can be failed and retried, is reproducible from its seed, and that scoring, save/load, the leaderboard, undo by snapshots and by inverse events, and the shop rules behave as specified.</p>
+<p><b>GUI testing.</b> The GUI cannot run in the unit-test binary, so it is exercised by a dev-only <i>auto-player</i> that feeds scripted mouse and keyboard events into the real game window (it plays levels with the game's own perfect-play logic and can capture screenshots; all screenshots in this report were taken this way) and by the manual checklist of Section 9.2 of the specification, which is listed in <code>docs/TEST_REPORT.md</code>.</p>
+
+<h2>11. Extras beyond the specification</h2>
+<p>The following are optional and do not change the rules, scoring or levels: <b>cheat codes</b> for testing (OPENALL unlocks every level for the session; GHOSTMODE, TIMEFREEZE, MASTERKEY and TREASUREEYE act inside a level and cap the result at one star); a cosmetic <b>gem shop</b> (1 gem per star earned; a Master Key that opens all levels for 15 stars, thief outfits for 5 gems and torch colours for 10 gems, spending never lowers a level's stars); the <b>Report view</b> with live charts; and the <b>auto-player</b> (<code>tools/autoplay</code>) that plays the whole game by itself for demonstrations.</p>
+
+<h2>12. Conclusion and limitations</h2>
+<p>The project delivers a complete, tested implementation of a general binary tree, BST, AVL tree with order statistics, and Max Heap with Heap Sort, all written from scratch under the course rules, driven by an event-based architecture that keeps the data structures independent of the GUI, and measured against the specification's benchmark plan. The measurements confirm the theory: sorted input degrades the BST to height n while the AVL tree stays logarithmic; the order-statistic augmentation makes <code>kth</code> hundreds of times faster; bottom-up heap construction is linear; Heap Sort is O(n log n) in place. Limitations: node lookup by id in the general binary tree is O(n) (a trade-off for simplicity, only used by the player-facing Act 1 operations); Heap Sort is not stable; the benchmark times come from one machine and one compiler setting, so only the growth rates should be compared; and the interactive checks of the GUI (smoothness on a 200-node tree, absence of stale positions after undo) rely on the manual checklist rather than on automated assertions.</p>
+<h3>Team contributions</h3>
+<p>The work was divided equally: each member owns two acts end to end (data structure, level logic, GUI screens and tests) plus half of the shared parts. The architecture and the event model were designed together, the members reviewed each other's code, and both can explain every part of the implementation.</p>
+<table class="t">
+<tr><th style="width:17%">Area</th><th style="width:41%">Muzammil Younas (25I-3057)</th><th>Tayyab Ahmed (25I-3117)</th></tr>
+<tr><td>Data structures</td><td>BinaryTree (Act 1), BST (Act 2), Validator, Serializer</td><td>AVLTree with order statistics (Act 3), MaxHeap and Heap Sort (Act 4), EventLog</td></tr>
+<tr><td>Game layer</td><td>Act 1 and Act 2 levels, ScoreSystem, SaveManager</td><td>Act 3 and Act 4 levels, LevelManager and the JSON level files, Endless mode</td></tr>
+<tr><td>GUI</td><td>Main menu, campaign map, level HUD and side panel, result screen, gem shop</td><td>AnimationController, Renderer and LayoutEngine, Sandbox, Report view, auto-player</td></tr>
+<tr><td>Tests and benchmarks</td><td>Unit tests for traversals, reconstruction, BST, scoring and save/load; test report</td><td>Unit tests for AVL, heap, levels and cheats; benchmark program and analysis</td></tr>
+<tr><td>Documents</td><td>README, report sections 1-5</td><td>Level-adding guide, report sections 6-12</td></tr>
+</table>
+<p class="note"><b>References:</b> course lecture notes on trees, AVL trees and heaps; the project specification (<code>docs/assignment</code>); SFML 2.6 documentation.</p>
+
+</body>
+</html>

@@ -148,11 +148,11 @@ void App::startActScene(int act, const std::string& thenLevel) {
 // A save that already has stars in the act counts as "seen" (older save files have no record of it).
 void App::enterLevel(const std::string& id) {
     const LevelDef* d = levels_.find(id);
-    if (d && story_.loaded() && !save_.actSeen(d->act)) {
-        bool hasStars = false;
-        List<const LevelDef*> inAct = levels_.levelsOfAct(d->act);
-        for (size_t i = 0; i < inAct.size(); ++i) if (save_.stars(inAct[i]->id) > 0) hasStars = true;
-        if (!hasStars) { save_.markActSeen(d->act); save_.save(); startActScene(d->act, id); return; }
+    if (d && story_.loaded() && !save_.actSeen(d->act)) {                // the act slide plays ONCE per act: the first time any mission of the act is opened
+        save_.markActSeen(d->act);
+        save_.save();
+        startActScene(d->act, id);
+        return;
     }
     openMission(id);
 }
@@ -431,15 +431,12 @@ void App::update(double dt) {
     time_ += dt;
     screenAge_ += dt;
     if (screen_ == Scr::Credits) creditsAge_ += dt;
-    {   // the music mood follows the act being played; a quiet siren under the chase (act 2) and whenever the heat is nearly full
-        int mood = 0;
+    {   // a quiet siren under the chase (act 2) and whenever the heat is nearly full; the music itself never changes speed
         bool siren = false;
         if ((screen_ == Scr::Play || screen_ == Scr::Result) && level_) {
-            mood = level_->def.act;
             bool hot = level_->score.capacity > 0 && level_->score.heat * 10 >= level_->score.capacity * 8;
-            siren = screen_ == Scr::Play && level_->status == LevelStatus::Playing && (mood == 2 || hot);
-        } else if (screen_ == Scr::Credits) mood = 5;
-        sound_.setMood(mood);
+            siren = screen_ == Scr::Play && level_->status == LevelStatus::Playing && (level_->def.act == 2 || hot);
+        }
         sirenNow_ = siren;
     }
     if (!lockedId_.empty()) lockAge_ += dt;

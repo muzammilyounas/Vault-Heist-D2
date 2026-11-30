@@ -306,21 +306,8 @@ void SoundSystem::play(int sfx) {
     v.play();
 }
 
-namespace {
-// the mood of every act (functions, not tables): tempo / pitch of the theme, pitch of the drone under it
-float moodPitch(int m) { switch (m) { case 1: return 0.97f; case 2: return 1.10f; case 3: return 0.88f; case 4: return 1.03f; case 5: return 1.07f; default: return 1.f; } }
-float moodPadPitch(int m) { switch (m) { case 1: return 0.5f; case 2: return 0.75f; case 3: return 0.35f; case 4: return 0.6f; case 5: return 1.0f; default: return 1.f; } }
-}
-
 void SoundSystem::endFrame() {
     if (!available()) return;
-    {   // glide towards the mood of the current screen
-        float tp = moodPitch(mood_), tpad = mood_ > 0 ? 11.f : 0.f;
-        curPitch_ += (tp - curPitch_) * 0.03f;
-        curPad_ += (tpad - curPad_) * 0.03f;
-        curPadPitch_ += (moodPadPitch(mood_) - curPadPitch_) * 0.03f;
-        if (impl_->musicOk) { impl_->music.setPitch(curPitch_); impl_->ambient.setPitch(curPadPitch_); impl_->ambient.setVolume(muted_ ? 0.f : curPad_); }
-    }
     if (sirenWant_ && !sirenOn_ && !muted_) { impl_->siren.setVolume(14.f); impl_->siren.play(); sirenOn_ = true; }
     if ((!sirenWant_ || muted_) && sirenOn_) { impl_->siren.stop(); sirenOn_ = false; }
 }
@@ -336,7 +323,7 @@ void SoundSystem::toggleMute() {
 #else   // built without audio: every call is a no-op
 
 struct SoundSystem::Impl {};
-SoundSystem::SoundSystem() { impl_ = nullptr; sirenOn_ = false; curPitch_ = curPad_ = curPadPitch_ = 0.f; }          // (touches the fields so the silent build has no unused-field warning)
+SoundSystem::SoundSystem() { impl_ = nullptr; sirenOn_ = false; }          // (touches the fields so the silent build has no unused-field warning)
 SoundSystem::~SoundSystem() {}
 void SoundSystem::start(const std::string&) {}
 bool SoundSystem::musicPlaying() const { return false; }

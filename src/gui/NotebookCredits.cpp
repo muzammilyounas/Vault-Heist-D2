@@ -251,7 +251,7 @@ void App::drawNotebook(sf::Vector2f mouse) {
 void App::drawCredits(sf::Vector2f mouse) {
     (void)mouse;
     const float W = (float)kW, H = (float)kH;
-    const float speed = 46.f, barH = 70.f;
+    const float speed = 66.f, barH = 70.f;
     const List<std::string>& lines = story_.creditLines();
     float linesH = 0.f;
     for (size_t i = 0; i < lines.size(); ++i) linesH += hasLower(lines[i]) ? 62.f : 50.f;

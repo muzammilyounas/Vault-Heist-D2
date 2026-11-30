@@ -2,165 +2,118 @@
 #include "../core/Algo.h"
 #include "../core/Box.h"
 #include <string>
-#include "../model/AVLTree.h"
-#include "../model/BST.h"
-#include "../model/BinaryTree.h"
-#include "../model/EventLog.h"
-#include "../model/MaxHeap.h"
-#include "Cheats.h"
+#include "../model/Graph.h"
+#include "../model/GraphAlgorithms.h"
+#include "../model/Marks.h"
+#include "../model/Validator.h"
 #include "Json.h"
 #include "ScoreSystem.h"
 
 // ---------------------------------------------------------------------------
-// Level logic layer. A Level owns its model objects, receives abstract input
-// (click node, drag node, click array cell, press button, type a number) and
-// reacts by calling model operations. It knows nothing about SFML: the GUI
-// reads tree()/heap(), decorate(), info lines and the EventLog of the last
-// action, and draws them. This makes every level playable headlessly (the
-// auto-play test drives each level to completion with autoStep()).
+// Level logic layer.  A Level owns its graph and the state of one mission, receives abstract input (click a vertex, click an edge,
+// press a button) and reacts.  It knows nothing about SFML: the GUI reads graph(), vertexMark()/edgeMark(), the badges and panel()
+// and draws them.  Every level can be played headlessly (tests drive each one to completion with autoPlay()).
+// A level is cleared only when the result meets the objective AND passes the Validator.
 // ---------------------------------------------------------------------------
-
 struct LevelDef {
-    std::string id;          // "2.3"
+    std::string id;          // "2.1"
     int act = 1;
     int order = 0;           // position inside the act
     std::string actTitle;
     std::string title;
     std::string mission;
     std::string concept_;
-    std::string type;        // which Level class (see LevelFactory)
-    unsigned seed = 1;
-    Json params;             // the whole JSON object (type-specific keys)
+    std::string type;        // which Level class (see createLevel)
+    Json params;             // the whole JSON object of the level (graphs, source, target ...)
 };
 
 // Named integer constants instead of enums (course rule: no enums).
 struct LevelStatus { static constexpr int Playing = 0, Won = 1, Lost = 2; };
-struct ViewKind { static constexpr int Tree = 0, Heap = 1; };
 
-// Visual role of a room / array cell. The renderer maps each to a colour AND
-// an icon/outline/text so colour is never the only signal.
-struct Mark {
-    static constexpr int None = 0, Visited = 1, Current = 2, Target = 3, Skipped = 4, Selected = 5, Done = 6,
-                         Wrong = 7, Result = 8, Balanced = 9, Warning = 10, Violation = 11, Hidden = 12;
-};
-
-struct NodeDecor {
-    int mark = Mark::None;          // a Mark constant
-    bool hideValue = false;      // draw "?" instead of the value
-    std::string badge;           // small text under the room (e.g. "h=3", "bf=+2")
-    int badgeMark = Mark::None;     // colour of the badge (a Mark constant)
-};
-
-// An empty child position the player can click (BST insert levels).
-struct GhostSlot {
-    int parentId;
-    int side;                    // 0 = left, 1 = right
-};
-
-// Anything that can describe how a room / array cell should look (levels, the
-// Sandbox). The renderer asks this interface instead of holding a callback.
-class DecorSource {
-public:
-    virtual ~DecorSource() = default;
-    virtual NodeDecor decorate(int nodeIdOrIndex) const = 0;
-};
-
-struct Hint {
-    std::string text;
-    List<int> nodes;      // node ids (tree) or indices (heap) to flash
-};
-
-class Level : public DecorSource {
+class Level {
 public:
     LevelDef def;
     ScoreState score;
-    int status = LevelStatus::Playing;  // a LevelStatus constant
-    std::string message;               // feedback for the last action
+    int status = LevelStatus::Playing;      // a LevelStatus constant
+    std::string message;                    // feedback for the last action
     bool messageIsError = false;
-    std::string winText;               // cut-scene / completion text
-    EventLog log;                      // events produced by the last action
-    bool hintsAllowed = true;
-    bool timed = false;                // uses update(dt)
-    double elapsed = 0;                // seconds played
-    unsigned logVersion = 0;           // bumped whenever `log` is restarted (GUI re-animates)
+    std::string winText;                    // explanation shown on the result view
+    std::string reference;                  // the reference answer shown on the result view
+    List<std::string> history;              // execution record: every action and its effect (used by the evidence report)
+    int actions = 0;                        // player / step actions performed
 
-    Level() { log.captureSnapshots = true; }   // levels are small: always keep snapshots
     virtual ~Level() = default;
-    virtual Box<Level> clone() const = 0;
 
-    // ---- what to draw ------------------------------------------------------
-    virtual int view() const { return ViewKind::Tree; }
-    virtual const BinaryTree* tree() const { return nullptr; }
-    virtual const MaxHeap* heap() const { return nullptr; }
-    NodeDecor decorate(int /*nodeIdOrIndex*/) const override { return {}; }
+    // ---- what to draw ------------------------------------------------------------------------------------------------
+    virtual const Graph& graph() const = 0;
+    virtual int vertexMark(int v) const { (void)v; return Mark::None; }
+    virtual int edgeMark(int e) const { (void)e; return Mark::None; }
+    virtual std::string vertexBadge(int v) const { (void)v; return ""; }           // small text under a vertex (distance, in-degree ...)
+    virtual std::string edgeBadge(int e) const;                                    // text on an edge (default: its weight)
+    virtual int startVertex() const { return -1; }                                 // the Vault District (drawn with a marker)
+    virtual int goalVertex() const { return -1; }                                  // the Airfield
     virtual std::string objective() const = 0;
-    virtual List<std::string> info() const { return {}; }      // extra lines (sequences, queue...)
-    virtual List<std::string> buttons() const { return {}; }   // level-specific actions
-    virtual List<GhostSlot> ghosts() const { return {}; }
-    virtual List<int> tokens() const { return {}; }            // draggable value tokens
-    virtual bool wantsNumber() const { return false; }               // show the number box
-    virtual std::string numberPrompt() const { return ""; }
-    virtual int selected() const { return -1; }                      // selected node / cell
-    virtual bool showHeights() const { return false; }               // hover tooltip extras
-    virtual bool allowsDrag() const { return false; }                // node-to-parent rotations
+    virtual std::string phaseTitle() const { return ""; }
+    virtual List<std::string> panel() const = 0;                                   // the state panel: queue, stack, tables ...
+    virtual List<std::string> buttons() const { return List<std::string>(); }      // level-specific buttons
+    virtual int roundNumber() const { return 0; }                                  // 1-based round of a multi-round level, 0 = single
 
-    // ---- input -------------------------------------------------------------
-    virtual void clickNode(int /*id*/) {}
-    virtual void dragNode(int /*fromId*/, int /*toId*/) {}
-    virtual void clickCell(int idx) { clickNode(idx); }
-    virtual void clickGhost(int /*parentId*/, int /*side*/) {}
-    virtual void pressButton(const std::string& /*label*/) {}
-    virtual void enterNumber(int /*n*/) {}
-    virtual void dropToken(int /*tokenIndex*/, int /*slotNodeId*/) {}
-    virtual void update(double dt) { elapsed += dt; }
+    // ---- input -------------------------------------------------------------------------------------------------------
+    virtual void clickVertex(int v) { (void)v; }
+    virtual void clickEdge(int e) { (void)e; }
+    virtual void pressButton(const std::string& label) { (void)label; }
 
-    // ---- help / automation -------------------------------------------------
-    virtual Hint hint() const = 0;
-    // Perform one correct action (used by the Auto button and the auto-play test).
-    // Returns false if nothing could be done.
-    virtual bool autoStep() = 0;
+    // ---- guided run ---------------------------------------------------------------------------------------------------
+    // Step: the game performs the next correct player decision (an ASSIST: the level is then capped at one star).
+    bool step();
+    // Run: step until the level is finished.
+    void run();
+    // The perfect player: the same decision, but not counted as an assist (used by the unit tests and the evidence report).
+    bool autoPlay() { return status == LevelStatus::Playing ? correctMove() : false; }
 
-    void useHint() { if (hintsAllowed) score.hintUsed = true; }
-    // call at the start of every input handler
-    void beginAction() { ++logVersion; log.clear(); message.clear(); messageIsError = false; }
-    // a level played with an in-level cheat earns at most one star
-    int stars() const { int s = score.stars(status == LevelStatus::Won); return cheat.used && s > 1 ? 1 : s; }
-
-    // ---- cheat codes (see Cheats.h) ------------------------------------------------------------
-    CheatEffects cheat;
-    bool ghost() const { return cheat.ghostLeft > 0; }                       // no alarm increases while true
-    double timeScale() const { return cheat.freezeLeft > 0 ? 0.0 : 1.0; }    // multiply dt before update(): 0 = time frozen
-    void tickCheats(double dt) {                                              // real-time countdown of the temporary cheats
-        cheat.ghostLeft = cheat.ghostLeft > dt ? cheat.ghostLeft - dt : 0;
-        cheat.freezeLeft = cheat.freezeLeft > dt ? cheat.freezeLeft - dt : 0;
-    }
-    void activateCheat(int code);                                             // Ghost / Master / Eye / Freeze (OpenAll belongs to the app)
-    void restoreCheat(const CheatEffects& c) { cheat = c; if (cheat.master) hintsAllowed = true; }   // after an undo snapshot is restored
-    virtual int finalScore() const { return score.score(status == LevelStatus::Won); }
-    virtual bool isEndless() const { return false; }
+    int stars() const { return score.stars(status == LevelStatus::Won); }
 
 protected:
-    void step(int n = 1);
-    void penalty(int alarm, int points, const std::string& why);
-    void win(const std::string& text = "");
-    void lose(const std::string& why);
+    virtual bool correctMove() = 0;
+    void mistake(const std::string& why);
+    void checkHeat();                       // Lost when the heat meter is full
     void note(const std::string& m) { message = m; messageIsError = false; }
-    void addEvent(int t, int a = -1, int b = -1, int c = 0, int d = 0, const std::string& text = "");
-    virtual void relink() {}           // re-point model logs after copying
-
-    template <class D> friend class LevelImpl;
+    void win(const std::string& text);
+    void log(const std::string& s) { history.push_back(s); }
+    void beginAction() { ++actions; message.clear(); messageIsError = false; }
 };
 
-// CRTP helper: gives every level a correct deep clone() for undo snapshots.
-template <class D>
-class LevelImpl : public Level {
+// Base of all levels that show one graph.
+class GraphLevel : public Level {
 public:
-    Box<Level> clone() const override {
-        auto c = makeBox<D>(static_cast<const D&>(*this));
-        c->relink();
-        return c;
+    const Graph& graph() const override { return g_; }
+    int vertexMark(int v) const override { return vm_[v]; }
+    int edgeMark(int e) const override { return em_[e]; }
+    int startVertex() const override { return src_; }
+    int goalVertex() const override { return dst_; }
+
+protected:
+    Graph g_;
+    List<int> vm_, em_;
+    int src_ = -1, dst_ = -1;
+    void setGraph(const Graph& g) { g_ = g; clearMarks(); }
+    void clearMarks() {
+        vm_.assign(g_.vertexCount(), Mark::None);
+        em_.assign(g_.edgeCount(), Mark::None);
     }
 };
 
-// ---------------------------------------------------------------------------
-Box<Level> createLevel(const LevelDef& def);
+Graph loadGraph(const Json& j);                       // {"vertices":[{label,x,y}...], "edges":[{from,to,weight,capacity,directed}...]}
+Box<Level> createLevel(const LevelDef& def);          // nullptr for an unknown type
+
+// factories of the level classes (defined in Act1Levels.cpp ... Act5Levels.cpp)
+Box<Level> makeRepresentationLevel(const LevelDef& d);
+Box<Level> makeTraversalLevel(const LevelDef& d);
+Box<Level> makeDijkstraLevel(const LevelDef& d);
+Box<Level> makeBellmanFordLevel(const LevelDef& d);
+Box<Level> makeKruskalLevel(const LevelDef& d);
+Box<Level> makePrimLevel(const LevelDef& d);
+Box<Level> makeTopoLevel(const LevelDef& d);
+Box<Level> makeBipartiteLevel(const LevelDef& d);
+Box<Level> makeBridgeLevel(const LevelDef& d);
+Box<Level> makeFlowLevel(const LevelDef& d);

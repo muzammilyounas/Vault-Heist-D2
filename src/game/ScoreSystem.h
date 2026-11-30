@@ -4,53 +4,35 @@
 #include <string>
 
 // ---------------------------------------------------------------------------
-// ScoreSystem (Section 2.2 / 2.4)
-//   capacity  = ceil(1.5 * optimalSteps) + 2
-//   alarm     = player steps + alarm added by penalties
-//   stars     : 3 = steps <= optimal and no penalties
-//               2 = steps <= 1.25 * optimal and at most 1 penalty
-//               1 = completed within the alarm capacity
-//               0 = alarm full (retry)
-//               using a hint caps the result at 2 stars
-//   score     = max(0, 1000 - 10 * alarm - penaltyPoints + bonus)
-//   bonus     = 10 points per unused alarm slot (rewards efficient play)
+// Heat meter and stars (Sections 2.2 and 2.3).  Heat is a lightweight GAMEPLAY mechanic; it does not measure algorithmic complexity.
+//
+//   route levels (non-negative travel costs):  heat rises with the travel cost of every edge the player uses, and with every
+//                                              mistake.  Heat capacity = ceil(1.5 x reference optimal cost) + 2.
+//   selection levels (MST, traversal, bipartite, flow ...): heat only rises by the predefined mistake penalty.  The capacity is a
+//                                              fixed budget stored in the level file - the route formula is NOT used there.
+//   Bellman-Ford: the algorithmic edge weights are never touched; heat uses the non-negative mistake penalty only.
+//
+//   stars:  3 = valid optimal result without mistakes
+//           2 = (route levels) within 1.25 x the reference cost with at most one mistake;  (other levels) exactly one mistake
+//           1 = valid completion before the heat budget is used up
+//           0 = invalid result or heat budget exhausted (restart allowed)
+//   Letting the game perform steps (Step / Run buttons) is an ASSIST: such a level is capped at 1 star.
 // ---------------------------------------------------------------------------
 struct ScoreState {
-    int optimal = 0;
-    int capacity = 0;
-    int steps = 0;          // player actions that cost an alarm step
-    int alarm = 0;          // steps + penalty alarm
-    int penalties = 0;      // number of penalty events
-    int penaltyPoints = 0;  // points deducted (e.g. 50 per wrong rotation)
-    int bonus = 0;
-    bool hintUsed = false;
-    int undos = 0;
+    bool routeLevel = false;
+    int optimal = 0;              // reference optimal route cost (route levels)
+    int capacity = 10;            // heat capacity
+    int heat = 0;
+    int mistakes = 0;
+    int penalty = 2;              // heat added by one mistake
+    int routeCost = 0;            // total travel cost of the route the player took
+    bool assisted = false;
 
-    static int capacityFor(int optimal);
-    void setOptimal(int opt) { optimal = opt; capacity = capacityFor(opt); }
-    bool alarmFull() const { return alarm >= capacity; }
+    static int routeCapacity(int optimalCost) { return (3 * optimalCost + 1) / 2 + 2; }     // ceil(1.5 * cost) + 2
+    void setRoute(int optimalCost) { routeLevel = true; optimal = optimalCost; capacity = routeCapacity(optimalCost); }
+    void setBudget(int cap, int mistakePenalty) { routeLevel = false; capacity = cap; penalty = mistakePenalty; }
+    void addMistake() { ++mistakes; heat += penalty; }
+    void travel(int cost) { routeCost += cost; heat += cost; }             // cost is never negative
+    bool exhausted() const { return heat >= capacity; }
     int stars(bool completed) const;
-    int score(bool completed) const;
-};
-
-// Local leaderboard for Endless mode (top 10, insertion-sorted, plain file).
-struct LeaderEntry {
-    std::string name;
-    int score = 0;
-    double seconds = 0;
-};
-
-class Leaderboard {
-public:
-    explicit Leaderboard(const std::string& path) : path_(path) {}
-    void load();
-    void save() const;
-    // returns the 1-based rank the entry got, or 0 if it did not make the list
-    int add(const LeaderEntry& e);
-    const List<LeaderEntry>& entries() const { return entries_; }
-    static constexpr int kMax = 10;
-
-private:
-    std::string path_;
-    List<LeaderEntry> entries_;
 };

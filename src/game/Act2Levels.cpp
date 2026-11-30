@@ -1,478 +1,304 @@
-// Act 2 - The Sorted Wing (BST)
-#include "../core/Algo.h"
-#include "../core/Box.h"
-#include "LevelTypes.h"
+// Act 2 - The Getaway: level 2.1 (Dijkstra) and level 2.2 (Bellman-Ford with a negative edge and a negative cycle).
+#include "../core/Containers.h"
+#include "Level.h"
 
 namespace {
 
-BST makeBST(const LevelDef& d, int defNodes) {
-    int n = d.params.getInt("nodes", defNodes);
-    List<int> perm = seededPermutation(1, 99, d.seed);
-    perm.resize(n);
-    return BST::fromKeys(perm);
-}
-
-// ----------------------------------------------------------------------------
-// Shared "walk down the BST" mechanic: the player starts outside the vault,
-// clicks the root, and then must always click the child in the direction of
-// the key. Each room entered is one comparison = one alarm step.
-// ----------------------------------------------------------------------------
-struct Walker {
-    int cur = -1;
-    List<int> trail;
-    void reset() { cur = -1; trail.clear(); }
-};
-
-// returns: 1 moved correctly, 0 ignored (not adjacent), -1 wrong direction
-int walk(const BST& t, Walker& w, int id, int key) {
-    if (w.cur < 0) {
-        if (!t.root() || id != t.root()->id) return 0;
-        w.cur = id;
-        w.trail.push_back(id);
-        return 1;
-    }
-    TreeNode* c = t.find(w.cur);
-    if (!c) return 0;
-    TreeNode* want = key < c->value ? c->left : c->right;
-    if (c->left && c->left->id == id) {
-        if (want != c->left) return -1;
-    } else if (c->right && c->right->id == id) {
-        if (want != c->right) return -1;
-    } else {
-        return 0;
-    }
-    w.cur = id;
-    w.trail.push_back(id);
-    return 1;
-}
-
-int nextOnPath(const BST& t, const Walker& w, int key) {
-    if (w.cur < 0) return t.root() ? t.root()->id : -1;
-    TreeNode* c = t.find(w.cur);
-    TreeNode* nx = key < c->value ? c->left : c->right;
-    return nx ? nx->id : -1;
-}
-
-NodeDecor walkDecor(const Walker& w, int id) {
-    NodeDecor d;
-    for (int x : w.trail) if (x == id) d.mark = Mark::Visited;
-    if (id == w.cur) d.mark = Mark::Current;
-    return d;
-}
-
-// ============================================================================
-// 2.1 Search heist  /  2.5 Boss: The Lazy Architect (sorted = true)
-// ============================================================================
-class BstSearchLevel : public LevelImpl<BstSearchLevel> {
-    BST t;
-    List<int> targets;
-    size_t ti = 0;
-    Walker w;
-    bool boss = false;
-    double shrinkEvery = 0, shrinkDelay = 0, acc = 0;
-
+// ============================================================================================================== 2.1
+class DijkstraLevel : public GraphLevel {
 public:
-    explicit BstSearchLevel(const LevelDef& d) {
+    struct Phase { static constexpr int Settle = 0, Route = 1; };
+
+    explicit DijkstraLevel(const LevelDef& d) {
         def = d;
-        boss = d.params.getBool("sorted", false);
-        if (boss) {
-            // deliveries arrive in sorted order -> corridor of height n
-            int n = d.params.getInt("nodes", 12);
-            t.setLog(&log);
-            for (int i = 1; i <= n; ++i) t.insert(i);        // spec 5.3: keys 1, 2, ..., n -> chain of height n
-            targets = {d.params.getInt("target", n - 1)};
-            shrinkEvery = d.params.getDouble("shrinkEvery", 4.0);
-            shrinkDelay = d.params.getDouble("shrinkDelay", 4.0);
-            timed = true;
-        } else {
-            t = makeBST(d, 10);
-            int rounds = d.params.getInt("targets", 3);
-            // prefer deep rooms as targets
-            List<int> ids = t.preorder();
-            Rng rng(d.seed + 17);
-            int h = t.height();
-            for (int r = 0; r < rounds; ++r) {
-                for (int tries = 0; tries < 200; ++tries) {
-                    int id = ids[rng() % ids.size()];
-                    int k = t.find(id)->value;
-                    bool dup = indexOf(targets, k) >= 0;
-                    if (!dup && t.depthOf(id) + 1 >= (h + 1) / 2) { targets.push_back(k); break; }
-                }
-                if ((int)targets.size() <= r) targets.push_back(t.find(ids[r % ids.size()])->value);
-            }
-        }
-        int opt = 0;
-        for (int k : targets) opt += (int)t.searchPath(k).size();
-        score.setOptimal(opt);
-        relink();
+        setGraph(loadGraph(d.params));
+        src_ = d.params.getInt("source", 0);
+        dst_ = d.params.getInt("target", g_.vertexCount() - 1);
+        score.penalty = d.params.getInt("penalty", 2);
+        ref_ = GraphAlgorithms::dijkstra(g_, src_);
+        Graph rev = g_.reversed();
+        rdist_ = GraphAlgorithms::dijkstra(rev, dst_).dist;              // distance from every vertex TO the target
+        best_ = ref_.dist[dst_];
+        score.setRoute(best_);                                           // heat capacity = ceil(1.5 x optimal cost) + 2
+        dist_.assign(g_.vertexCount(), Graph::kInf);
+        settled_.assign(g_.vertexCount(), 0);
+        dist_[src_] = 0;
+        vm_[src_] = Mark::Frontier;
+        log("Dijkstra starts: distance of " + g_.label(src_) + " is 0");
+        List<int> p = GraphAlgorithms::pathTo(ref_.parent, src_, dst_);
+        reference = "Shortest route " + vertexListText(g_, p) + " costs " + std::to_string(best_) + ".";
     }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
 
+    std::string phaseTitle() const override { return phase_ == Phase::Settle ? "Dijkstra: settle vertices" : "Reconstruct the escape route"; }
     std::string objective() const override {
-        return "Find the room holding treasure " + std::to_string(targets[minOf(ti, targets.size() - 1)]) +
-               (boss ? " before the guards arrive!" : "");
+        if (status == LevelStatus::Won) return "Escaped! You reached the Airfield with the cheapest route.";
+        if (phase_ == Phase::Settle) return "Click the UNSETTLED vertex with the smallest tentative distance. The game relaxes its streets.";
+        return "Drive the escape route from " + g_.label(src_) + " to " + g_.label(dst_) + ": click the next vertex of a shortest path. Every street raises the heat by its cost.";
     }
-    List<std::string> info() const override {
-        List<std::string> v = {
-            "Target " + std::to_string(minOf(ti + 1, targets.size())) + "/" + std::to_string(targets.size()) +
-                ": key " + std::to_string(targets[minOf(ti, targets.size() - 1)]),
-            "Start at the entrance (root). Smaller keys are to the LEFT, larger to the RIGHT.",
-            "Every room you enter is one comparison = +1 alarm."};
-        if (boss) {
-            v.push_back("Vault height: " + std::to_string(t.height()) + " rooms for " + std::to_string(t.count()) +
-                        " keys (a corridor!)");
-            v.push_back("Alarm capacity shrinks by 1 every " + std::to_string((int)shrinkEvery) + " s.");
+    List<std::string> panel() const override {
+        List<std::string> p;
+        std::string t = "Tentative distances:";
+        for (int v = 0; v < g_.vertexCount(); ++v) p.push_back("  " + g_.label(v) + " = " + distText(dist_[v]) + (settled_[v] ? "   (settled)" : ""));
+        p.insert(p.begin(), t);
+        std::string s = "Settled order: ";
+        s += settledOrder_.empty() ? "-" : vertexListText(g_, settledOrder_);
+        p.push_back(s);
+        if (phase_ == Phase::Route) {
+            p.push_back("Route so far: " + vertexListText(g_, route_));
+            p.push_back("Route cost " + std::to_string(score.routeCost) + " (reference " + std::to_string(best_) + ")");
         }
-        return v;
+        p.push_back("Heat capacity = ceil(1.5 x " + std::to_string(best_) + ") + 2 = " + std::to_string(score.capacity));
+        return p;
     }
-    NodeDecor decorate(int id) const override { return walkDecor(w, id); }
+    std::string vertexBadge(int v) const override { return distText(dist_[v]); }
 
-    void clickNode(int id) override {
+    void clickVertex(int v) override {
+        if (status != LevelStatus::Playing) return;
         beginAction();
-        if (status != LevelStatus::Playing) return;
-        int key = targets[ti];
-        int r = walk(t, w, id, key);
-        if (r == 0) { note(w.cur < 0 ? "Enter through the entrance (the root) first." : "You can only move to a child of your current room."); return; }
-        if (r < 0) { penalty(1, 0, "Wrong way - compare the keys again."); return; }
-        TreeNode* n = t.find(id);
-        int res = key < n->value ? -1 : key > n->value ? 1 : 0;
-        Event e;
-        e.type = EventType::COMPARE; e.a = id; e.c = key; e.d = res;
-        log.add(e);
-        step();
-        if (status != LevelStatus::Playing) return;
-        if (res == 0) {
-            addEvent(EventType::HIGHLIGHT_SUBTREE, id, -1, 0, 0, "result");
-            if (++ti == targets.size()) {
-                win(boss ? "You made it - barely. Inserting keys in sorted order turned the vault into a corridor "
-                           "of height n, so every search costs O(n). The Architect's Wing fixes this with "
-                           "self-balancing AVL trees: height stays O(log n)."
-                         : "Every target found with BST search.");
-                return;
-            }
-            note("Treasure " + std::to_string(key) + " stolen! Next target: " + std::to_string(targets[ti]));
-            w.reset();
-        } else if (!(res < 0 ? n->left : n->right)) {
-            lose("Key " + std::to_string(key) + " is not in the vault.");
-        }
+        if (phase_ == Phase::Settle) settleClick(v); else routeClick(v);
     }
-    void update(double dt) override {
-        Level::update(dt);
-        if (!boss || status != LevelStatus::Playing) return;
-        if (elapsed < shrinkDelay) return;
-        acc += dt;
-        while (acc >= shrinkEvery) {
-            acc -= shrinkEvery;
-            if (ghost()) continue;                       // ghost mode: the alarm capacity does not shrink
-            score.capacity--;
-            if (score.alarmFull()) lose("The alarm capacity ran out - the corridor was too long!");
-        }
-    }
-    Hint hint() const override {
-        int nx = nextOnPath(t, w, targets[ti]);
-        return {nx >= 0 ? "Go to room " + std::to_string(t.find(nx)->value) + "." : "", {nx}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        int nx = nextOnPath(t, w, targets[ti]);
-        if (nx < 0) return false;
-        clickNode(nx);
-        return true;
-    }
-};
 
-// ============================================================================
-// 2.2 Stash loot - BST insert
-// ============================================================================
-class BstInsertLevel : public LevelImpl<BstInsertLevel> {
-    BST t;
-    List<int> keys;
-    size_t ki = 0;
-    Walker w;
-
-public:
-    explicit BstInsertLevel(const LevelDef& d) {
-        def = d;
-        t = makeBST(d, 8);
-        int count = d.params.getInt("inserts", 3);
-        List<int> perm = seededPermutation(1, 99, d.seed + 99);
-        BST sim = t;
-        int opt = 0;
-        for (int k : perm) {
-            if ((int)keys.size() == count) break;
-            if (sim.findKey(k)) continue;
-            opt += (int)sim.searchPath(k).size();
-            sim.insert(k);
-            keys.push_back(k);
-        }
-        score.setOptimal(opt);
-        relink();
-    }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
-    std::string objective() const override {
-        return "Stash treasure " + std::to_string(keys[minOf(ki, keys.size() - 1)]) +
-               ": walk down and click the empty slot where it belongs";
-    }
-    List<std::string> info() const override {
-        std::string q;
-        for (size_t i = ki; i < keys.size(); ++i) q += std::to_string(keys[i]) + " ";
-        return {"Loot to stash: " + q,
-                "Walk from the root: go left if the key is smaller, right if larger.",
-                "When the way is blocked by an empty slot, click that dashed slot."};
-    }
-    NodeDecor decorate(int id) const override { return walkDecor(w, id); }
-    List<GhostSlot> ghosts() const override {
-        List<GhostSlot> g;
-        if (w.cur < 0 || status != LevelStatus::Playing) return g;
-        TreeNode* c = t.find(w.cur);
-        if (!c->left) g.push_back({c->id, 0});
-        if (!c->right) g.push_back({c->id, 1});
-        return g;
-    }
-    void clickNode(int id) override {
-        beginAction();
-        if (status != LevelStatus::Playing) return;
-        int key = keys[ki];
-        int r = walk(t, w, id, key);
-        if (r == 0) { note(w.cur < 0 ? "Enter through the root first." : "Move to a child of your current room."); return; }
-        if (r < 0) { penalty(1, 0, "Wrong way - compare the keys again."); return; }
-        TreeNode* n = t.find(id);
-        Event e;
-        e.type = EventType::COMPARE; e.a = id; e.c = key; e.d = key < n->value ? -1 : 1;
-        log.add(e);
-        step();
-    }
-    void clickGhost(int pid, int side) override {
-        beginAction();
-        if (status != LevelStatus::Playing) return;
-        if (pid != w.cur) { note("Walk to that room first."); return; }
-        int key = keys[ki];
-        int want = key < t.find(pid)->value ? 0 : 1;
-        if (side != want) { penalty(1, 0, std::string("Key ") + std::to_string(key) + " belongs on the " + (want ? "right." : "left.")); return; }
-        log.clear();
-        t.insert(key);      // the model places it - must agree with the player's slot
-        w.reset();
-        if (++ki == keys.size()) { win("All loot stashed in sorted order."); return; }
-        note("Stashed! Next: " + std::to_string(keys[ki]));
-    }
-    Hint hint() const override {
-        int nx = nextOnPath(t, w, keys[ki]);
-        if (nx >= 0) return {"Go to room " + std::to_string(t.find(nx)->value) + ".", {nx}};
-        int want = keys[ki] < t.find(w.cur)->value ? 0 : 1;
-        return {std::string("Click the empty ") + (want ? "right" : "left") + " slot of your room.", {w.cur}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        int nx = nextOnPath(t, w, keys[ki]);
-        if (nx >= 0) { clickNode(nx); return true; }
-        clickGhost(w.cur, keys[ki] < t.find(w.cur)->value ? 0 : 1);
-        return true;
-    }
-};
-
-// ============================================================================
-// 2.3 Steal and collapse - BST delete (3 cases)
-// ============================================================================
-class BstDeleteLevel : public LevelImpl<BstDeleteLevel> {
-    BST t;
-    List<int> keys;
-    size_t ki = 0;
-    Walker w;
-    bool choosing = false;
-
-public:
-    explicit BstDeleteLevel(const LevelDef& d) {
-        def = d;
-        t = makeBST(d, 11);
-        List<int> cases = d.params["cases"].asIntList();
-        if (cases.empty()) cases = {3, 1, 2};
-        BST sim = t;
-        Rng rng(d.seed + 5);
-        int opt = 0;
-        for (int c : cases) {
-            List<int> cand;
-            for (int k : sim.sortedKeys()) if (sim.deleteCase(k) == c) cand.push_back(k);
-            if (cand.empty()) for (int k : sim.sortedKeys()) cand.push_back(k);
-            int k = cand[rng() % cand.size()];
-            opt += (int)sim.searchPath(k).size() + 1;
-            sim.remove(k);
-            keys.push_back(k);
-        }
-        score.setOptimal(opt);
-        relink();
-    }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
-    std::string objective() const override {
-        return choosing ? "Which delete case applies to this room?"
-                        : "Find treasure " + std::to_string(keys[minOf(ki, keys.size() - 1)]) + " and remove its room";
-    }
-    List<std::string> info() const override {
-        return {"Leaf: just unlink it.  One child: link the parent straight to the child.",
-                "Two children: copy the inorder SUCCESSOR (min of right subtree) into the room,",
-                "then delete the successor's old room."};
-    }
-    List<std::string> buttons() const override {
-        if (choosing) return {"Leaf", "One child", "Two children"};
-        return {};
-    }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d = walkDecor(w, id);
-        if (choosing && id == w.cur) { d.mark = Mark::Target; d.badge = "delete?"; d.badgeMark = Mark::Target; }
-        return d;
-    }
-    void clickNode(int id) override {
-        beginAction();
-        if (status != LevelStatus::Playing || choosing) return;
-        int key = keys[ki];
-        int r = walk(t, w, id, key);
-        if (r == 0) { note(w.cur < 0 ? "Enter through the root first." : "Move to a child of your current room."); return; }
-        if (r < 0) { penalty(1, 0, "Wrong way - compare the keys again."); return; }
-        TreeNode* n = t.find(id);
-        Event e;
-        e.type = EventType::COMPARE; e.a = id; e.c = key; e.d = key < n->value ? -1 : key > n->value ? 1 : 0;
-        log.add(e);
-        step();
-        if (n->value == key && status == LevelStatus::Playing) { choosing = true; note("Found it. Which case is this?"); }
-    }
-    void pressButton(const std::string& b) override {
-        beginAction();
-        if (!choosing || status != LevelStatus::Playing) return;
-        int pick = b == "Leaf" ? 1 : b == "One child" ? 2 : b == "Two children" ? 3 : 0;
-        if (!pick) return;
-        int real = t.deleteCase(keys[ki]);
-        if (pick != real) { penalty(1, 0, "That is not the right case - look at the room's children."); return; }
-        step();
-        if (status != LevelStatus::Playing) return;
-        t.remove(keys[ki]);        // model emits COMPARE path, successor, SWAP_VALUE, UNLINK
-        choosing = false;
-        w.reset();
-        if (++ki == keys.size()) { win("Three rooms collapsed, vault order intact."); return; }
-        note("Room removed. Next: " + std::to_string(keys[ki]));
-    }
-    Hint hint() const override {
-        if (choosing) {
-            const char* names[] = {"", "Leaf", "One child", "Two children"};
-            return {std::string("The case is: ") + names[t.deleteCase(keys[ki])], {w.cur}};
-        }
-        int nx = nextOnPath(t, w, keys[ki]);
-        return {nx >= 0 ? "Go to room " + std::to_string(t.find(nx)->value) + "." : "", {nx}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        if (choosing) {
-            const char* names[] = {"", "Leaf", "One child", "Two children"};
-            pressButton(names[t.deleteCase(keys[ki])]);
+protected:
+    bool correctMove() override {
+        if (phase_ == Phase::Settle) {
+            int bestV = -1;
+            for (int v = 0; v < g_.vertexCount(); ++v)
+                if (!settled_[v] && dist_[v] < Graph::kInf && (bestV < 0 || dist_[v] < dist_[bestV])) bestV = v;
+            if (bestV < 0) return false;
+            clickVertex(bestV);
             return true;
         }
-        int nx = nextOnPath(t, w, keys[ki]);
-        if (nx < 0) return false;
-        clickNode(nx);
-        return true;
+        int cur = route_.back();
+        for (const Arc& a : g_.adj(cur))
+            if (onShortestStep(cur, a)) { clickVertex(a.to); return true; }
+        return false;
+    }
+
+private:
+    int phase_ = Phase::Settle;
+    PathResult ref_;
+    List<int> rdist_, dist_, parentEdge_;
+    List<char> settled_;
+    List<int> settledOrder_, route_;
+    int best_ = 0;
+
+    bool onShortestStep(int cur, const Arc& a) const {
+        int w = g_.edge(a.edge).weight;
+        return ref_.dist[cur] + w == ref_.dist[a.to] && rdist_[a.to] < Graph::kInf && ref_.dist[a.to] + rdist_[a.to] == best_;
+    }
+
+    void settleClick(int v) {
+        if (settled_[v]) { mistake(g_.label(v) + " is already settled."); return; }
+        int minD = Graph::kInf;
+        for (int u = 0; u < g_.vertexCount(); ++u) if (!settled_[u] && dist_[u] < minD) minD = dist_[u];
+        if (dist_[v] >= Graph::kInf || dist_[v] != minD) {
+            mistake(dist_[v] >= Graph::kInf ? g_.label(v) + " has no known distance yet." : "Not the smallest: the smallest tentative distance is " + std::to_string(minD) + ".");
+            return;
+        }
+        settled_[v] = 1;
+        settledOrder_.push_back(v);
+        vm_[v] = Mark::Visited;
+        std::string txt = "Settle " + g_.label(v) + " (" + std::to_string(dist_[v]) + ").";
+        for (const Arc& a : g_.adj(v)) {
+            if (settled_[a.to]) continue;
+            int nd = dist_[v] + g_.edge(a.edge).weight;
+            if (nd < dist_[a.to]) {
+                dist_[a.to] = nd;
+                vm_[a.to] = Mark::Frontier;
+                txt += " Relax " + g_.label(a.to) + " = " + std::to_string(nd) + ".";
+            }
+        }
+        log(txt);
+        note(txt);
+        if (v == dst_) {
+            phase_ = Phase::Route;
+            route_.clear();
+            route_.push_back(src_);
+            clearMarks();
+            for (int u = 0; u < g_.vertexCount(); ++u) if (settled_[u]) vm_[u] = Mark::Visited;
+            vm_[src_] = Mark::Current;
+            note("The Airfield is settled with distance " + std::to_string(dist_[dst_]) + ". Now drive the route.");
+            log("Target settled: distance " + std::to_string(dist_[dst_]));
+        }
+    }
+
+    void routeClick(int v) {
+        int cur = route_.back();
+        int edge = -1;
+        for (const Arc& a : g_.adj(cur)) if (a.to == v && onShortestStep(cur, a)) { edge = a.edge; break; }
+        if (edge < 0) {
+            mistake(g_.findEdge(cur, v) < 0 ? g_.label(v) + " is not next to " + g_.label(cur) + "." : "That street is not part of a shortest route.");
+            return;
+        }
+        score.travel(g_.edge(edge).weight);
+        route_.push_back(v);
+        em_[edge] = Mark::Accepted;
+        vm_[cur] = Mark::Visited;
+        vm_[v] = Mark::Current;
+        log("Drive " + g_.label(cur) + " -> " + g_.label(v) + " (cost " + std::to_string(g_.edge(edge).weight) + ", heat " + std::to_string(score.heat) + ")");
+        if (v == dst_) {
+            std::string why;
+            bool ok = Validator::shortestPath(g_, route_, score.routeCost, why) && score.routeCost == best_;
+            if (ok && !score.exhausted()) {
+                win("Dijkstra settles the vertex with the smallest tentative distance, which is final because all weights are non-negative; relaxing edges lowers the distances of its neighbours. With a binary heap it runs in O((V+E) log V). Route " + vertexListText(g_, route_) + " costs " + std::to_string(score.routeCost) + ".");
+                return;
+            }
+        }
+        checkHeat();
     }
 };
 
-// ============================================================================
-// 2.4 Range raid - range query with pruning
-// ============================================================================
-class RangeLevel : public LevelImpl<RangeLevel> {
-    BST t;
-    int lo = 0, hi = 0;
-    List<char> visited;
-    List<int> modelVisitOrder;
-
+// ============================================================================================================== 2.2
+class BellmanFordLevel : public Level {
 public:
-    explicit RangeLevel(const LevelDef& d) {
+    struct Phase { static constexpr int Passes = 0, Question = 1, CycleEdge = 2; };
+
+    explicit BellmanFordLevel(const LevelDef& d) {
         def = d;
-        t = makeBST(d, 13);
-        List<int> keys = t.sortedKeys();
-        int n = (int)keys.size();
-        int a = d.params.getInt("fromRank", n / 3), b = d.params.getInt("toRank", n / 3 + 3);
-        a = maxOf(0, minOf(a, n - 1));
-        b = maxOf(a, minOf(b, n - 1));
-        lo = keys[a] - (a > 0 ? maxOf(1, (keys[a] - keys[a - 1]) / 2) : 1);
-        hi = keys[b] + (b + 1 < n ? maxOf(1, (keys[b + 1] - keys[b]) / 2) : 1);
-        // model's pruned visit order = optimal number of rooms entered
-        BST sim = t;
-        EventLog l;
-        sim.setLog(&l);
-        int vis = 0;
-        sim.rangeQuery(lo, hi, &vis);
-        for (auto& e : l.events()) if (e.type == EventType::VISIT) modelVisitOrder.push_back(e.a);
-        visited.assign(t.nextId(), 0);
-        score.setOptimal(vis);
-        relink();
+        score.setBudget(d.params.getInt("heatBudget", 10), d.params.getInt("penalty", 2));
+        rounds_ = d.params["rounds"];
+        startRound(0);
+        reference = "Round 1: no reachable negative cycle. Round 2: a negative cycle is reachable, so shortest distances are undefined.";
     }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
-    List<std::string> buttons() const override { return {"Done"}; }
+
+    const Graph& graph() const override { return g_; }
+    int vertexMark(int v) const override { return sel_[v] ? Mark::Selected : (dist_[v] < Graph::kInf ? Mark::Visited : Mark::None); }
+    int edgeMark(int e) const override { return em_[e]; }
+    int startVertex() const override { return src_; }
+    int goalVertex() const override { return dst_; }
+    int roundNumber() const override { return round_ + 1; }
+    std::string vertexBadge(int v) const override { return distText(dist_[v]); }
+    std::string phaseTitle() const override { return "Bellman-Ford, round " + std::to_string(round_ + 1) + "/" + std::to_string(rounds_.size()); }
     std::string objective() const override {
-        return "Steal every treasure in [" + std::to_string(lo) + ", " + std::to_string(hi) + "], then press Done";
+        if (status == LevelStatus::Won) return "Both tolls checked: negative edges handled, negative cycle found.";
+        if (phase_ == Phase::Passes)
+            return "Pass " + std::to_string(passes_ + 1) + ": click the vertices whose distance WILL improve in this pass (edges are relaxed in order), then press Run pass.";
+        if (phase_ == Phase::Question) return "Is a negative cycle reachable from " + g_.label(src_) + "? (would one more pass still improve a distance?)";
+        return "Click one street that still relaxes in the extra pass: it is part of the negative cycle's effect.";
     }
-    List<std::string> info() const override {
-        int found = 0;
-        for (int id : t.preorder()) if (visited[id] && t.find(id)->value >= lo && t.find(id)->value <= hi) ++found;
-        return {"Values are hidden until you enter a room (enter from a visited room).",
-                "Prune! If a room is < lo, its left subtree cannot hold loot; if > hi, its right cannot.",
-                "Loot collected: " + std::to_string(found)};
+    List<std::string> panel() const override {
+        List<std::string> p;
+        p.push_back("Distances after " + std::to_string(passes_) + " pass(es):");
+        for (int v = 0; v < g_.vertexCount(); ++v) p.push_back("  " + g_.label(v) + " = " + distText(dist_[v]));
+        p.push_back("Edges are relaxed in this order:");
+        std::string line;
+        for (int e = 0; e < g_.edgeCount(); ++e) line += g_.edgeText(e) + "  ";
+        p.push_back("  " + line);
+        p.push_back("At most V-1 = " + std::to_string(g_.vertexCount() - 1) + " passes are needed when there is no negative cycle.");
+        p.push_back("Gameplay heat uses a separate penalty of " + std::to_string(score.penalty) + " per mistake; edge weights are never changed.");
+        return p;
     }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        if (id >= (int)visited.size() || !visited[id]) {
-            d.hideValue = true;
-            d.mark = Mark::Hidden;
-            if (status != LevelStatus::Playing) d.hideValue = false;
-            return d;
-        }
-        int v = t.find(id)->value;
-        d.mark = (v >= lo && v <= hi) ? Mark::Result : Mark::Visited;
-        if (d.mark == Mark::Result) { d.badge = "loot"; d.badgeMark = Mark::Result; }
-        return d;
+    List<std::string> buttons() const override {
+        List<std::string> b;
+        if (status != LevelStatus::Playing) return b;
+        if (phase_ == Phase::Passes) b.push_back("Run pass");
+        else if (phase_ == Phase::Question) { b.push_back("Yes"); b.push_back("No"); }
+        return b;
     }
-    void clickNode(int id) override {
+
+    void clickVertex(int v) override {
+        if (status != LevelStatus::Playing || phase_ != Phase::Passes) return;
         beginAction();
-        if (status != LevelStatus::Playing) return;
-        TreeNode* n = t.find(id);
-        if (!n) return;
-        if (visited[id]) { note("Already searched."); return; }
-        if (n->parent && !visited[n->parent->id]) { note("You can only enter a room next to one you've visited."); return; }
-        visited[id] = 1;
-        step();
-        addEvent(EventType::VISIT, id);
+        sel_[v] = sel_[v] ? 0 : 1;
     }
-    void pressButton(const std::string& b) override {
-        if (b != "Done") return;
+    void clickEdge(int e) override {
+        if (status != LevelStatus::Playing || phase_ != Phase::CycleEdge) return;
         beginAction();
+        if (indexOf(finalRelaxed_, e) < 0) { mistake("That street does not improve any distance in the extra pass."); return; }
+        em_[e] = Mark::Rejected;
+        log("Edge " + g_.edgeText(e) + " still relaxes: negative cycle confirmed");
+        endRound();
+    }
+    void pressButton(const std::string& label) override {
         if (status != LevelStatus::Playing) return;
-        for (int id : t.preorder()) {
-            int v = t.find(id)->value;
-            if (v >= lo && v <= hi && !visited[id]) { penalty(1, 0, "There is still loot in range you haven't found."); return; }
+        beginAction();
+        if (phase_ == Phase::Passes && label == "Run pass") runPass();
+        else if (phase_ == Phase::Question && (label == "Yes" || label == "No")) {
+            if ((label == "Yes") != hasCycle_) {
+                mistake(hasCycle_ ? "Look again: after V-1 passes a distance still improves, so a negative cycle is reachable." : "Distances are stable after V-1 passes, so no negative cycle is reachable from the source.");
+                return;
+            }
+            log("Negative cycle question answered: " + label);
+            if (!hasCycle_) { note("Correct: no reachable negative cycle."); endRound(); return; }
+            phase_ = Phase::CycleEdge;
+            note("Correct! Now find a street that still relaxes.");
+            for (size_t i = 0; i < finalRelaxed_.size(); ++i) em_[finalRelaxed_[i]] = Mark::Frontier;
         }
-        t.rangeQuery(lo, hi);      // model animation: greys out pruned subtrees
-        win("Range raid complete. Grey rooms were safely skipped by pruning.");
     }
-    Hint hint() const override {
-        for (int id : modelVisitOrder)
-            if (!visited[id]) return {"Search room highlighted next.", {id}};
-        return {"All loot found - press Done.", {}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        for (int id : modelVisitOrder)
-            if (!visited[id]) { clickNode(id); return true; }
-        pressButton("Done");
+
+protected:
+    bool correctMove() override {
+        if (phase_ == Phase::Passes) {
+            List<int> d = dist_, p = parent_, pe = parentEdge_;
+            GraphAlgorithms::relaxPass(g_, d, p, pe);
+            for (int v = 0; v < g_.vertexCount(); ++v) sel_[v] = d[v] != dist_[v] ? 1 : 0;
+            pressButton("Run pass");
+            return true;
+        }
+        if (phase_ == Phase::Question) { pressButton(hasCycle_ ? "Yes" : "No"); return true; }
+        clickEdge(finalRelaxed_[0]);
         return true;
+    }
+
+private:
+    Json rounds_;
+    int round_ = 0;
+    Graph g_;
+    int src_ = 0, dst_ = -1;
+    List<int> dist_, parent_, parentEdge_, em_, finalRelaxed_;
+    List<char> sel_;
+    int passes_ = 0, phase_ = Phase::Passes;
+    bool hasCycle_ = false;
+
+    void startRound(int r) {
+        round_ = r;
+        const Json& j = rounds_[r];
+        g_ = loadGraph(j);
+        src_ = j.getInt("source", 0);
+        dst_ = j.getInt("target", -1);
+        dist_.assign(g_.vertexCount(), Graph::kInf);
+        parent_.assign(g_.vertexCount(), -1);
+        parentEdge_.assign(g_.vertexCount(), -1);
+        em_.assign(g_.edgeCount(), Mark::None);
+        sel_.assign(g_.vertexCount(), 0);
+        dist_[src_] = 0;
+        passes_ = 0;
+        phase_ = Phase::Passes;
+        finalRelaxed_.clear();
+        log("Round " + std::to_string(r + 1) + ": Bellman-Ford from " + g_.label(src_));
+    }
+    void runPass() {
+        List<int> d = dist_, p = parent_, pe = parentEdge_;
+        List<int> relaxed;
+        bool changed = GraphAlgorithms::relaxPass(g_, d, p, pe, &relaxed);
+        int wrong = 0;
+        for (int v = 0; v < g_.vertexCount(); ++v) if ((d[v] != dist_[v]) != (sel_[v] != 0)) ++wrong;
+        dist_ = d;
+        parent_ = p;
+        parentEdge_ = pe;
+        ++passes_;
+        for (int e = 0; e < g_.edgeCount(); ++e) em_[e] = Mark::None;
+        for (size_t i = 0; i < relaxed.size(); ++i) em_[relaxed[i]] = Mark::Accepted;
+        sel_.assign(g_.vertexCount(), 0);
+        log("Pass " + std::to_string(passes_) + ": " + std::to_string(relaxed.size()) + " relaxation(s)");
+        if (wrong) mistake("Prediction off by " + std::to_string(wrong) + " vertex(es). The pass was run for you - see the new distances.");
+        else note("Prediction correct!");
+        if (status != LevelStatus::Playing) return;
+        if (!changed || passes_ >= g_.vertexCount() - 1) {
+            List<int> d2 = dist_, p2 = parent_, pe2 = parentEdge_;
+            finalRelaxed_.clear();
+            hasCycle_ = GraphAlgorithms::relaxPass(g_, d2, p2, pe2, &finalRelaxed_);
+            phase_ = Phase::Question;
+            for (int e = 0; e < g_.edgeCount(); ++e) em_[e] = Mark::None;
+        }
+    }
+    void endRound() {
+        if ((size_t)round_ + 1 < rounds_.size()) { startRound(round_ + 1); note("Round cleared! Next toll."); return; }
+        win("Bellman-Ford relaxes every edge V-1 times (O(VE)); negative edge weights are fine because distances only improve along real paths. If a V-th pass still improves a distance, a negative cycle is reachable from the source and shortest paths do not exist. A negative cycle that the source cannot reach does not matter.");
     }
 };
 
-} // namespace
+}  // namespace
 
-Box<Level> createAct2Level(const LevelDef& d) {
-    if (d.type == "bst_search") return makeBox<BstSearchLevel>(d);
-    if (d.type == "bst_insert") return makeBox<BstInsertLevel>(d);
-    if (d.type == "bst_delete") return makeBox<BstDeleteLevel>(d);
-    if (d.type == "bst_range") return makeBox<RangeLevel>(d);
-    return nullptr;
-}
+Box<Level> makeDijkstraLevel(const LevelDef& d) { return makeBox<DijkstraLevel>(d); }
+Box<Level> makeBellmanFordLevel(const LevelDef& d) { return makeBox<BellmanFordLevel>(d); }

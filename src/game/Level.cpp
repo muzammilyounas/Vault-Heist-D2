@@ -1,62 +1,69 @@
-#include "../core/Algo.h"
-#include "../core/Box.h"
 #include "Level.h"
-#include "LevelTypes.h"
 
-void Level::step(int n) {
-    if (status != LevelStatus::Playing) return;
-    score.steps += n;
-    if (!ghost()) score.alarm += n;                 // ghost mode: the guards cannot see you
-    if (score.alarmFull()) lose("The alarm meter is full - the guards caught you!");
+Graph loadGraph(const Json& j) {
+    Graph g;
+    const Json& vs = j["vertices"];
+    for (size_t i = 0; i < vs.size(); ++i) {
+        const Json& v = vs[i];
+        g.addVertex(v.getString("label", std::string(1, (char)('A' + i))), (float)v.getDouble("x", 0), (float)v.getDouble("y", 0));
+    }
+    const Json& es = j["edges"];
+    for (size_t i = 0; i < es.size(); ++i) {
+        const Json& e = es[i];
+        g.addEdge(e.getInt("from", 0), e.getInt("to", 0), e.getInt("weight", 1), e.getInt("capacity", 0), e.getBool("directed", false));
+    }
+    return g;
 }
 
-void Level::penalty(int alarm, int points, const std::string& why) {
-    if (status != LevelStatus::Playing) return;
-    score.penalties++;
-    int added = ghost() ? 0 : alarm;
-    score.alarm += added;
-    score.penaltyPoints += points;
-    message = why + "  (+" + std::to_string(added) + " alarm" + (ghost() ? " - ghost mode" : "") +
-              (points ? ", -" + std::to_string(points) + " points" : std::string()) + ")";
+std::string Level::edgeBadge(int e) const { return std::to_string(graph().edge(e).weight); }
+
+void Level::mistake(const std::string& why) {
+    score.addMistake();
+    message = why;
     messageIsError = true;
-    if (score.alarmFull()) lose("The alarm meter is full - the guards caught you!");
+    log("MISTAKE: " + why + " (heat " + std::to_string(score.heat) + "/" + std::to_string(score.capacity) + ")");
+    checkHeat();
 }
 
-void Level::activateCheat(int code) {
-    if (code == CheatCode::Ghost) cheat.ghostLeft = CheatInfo::kDuration;
-    else if (code == CheatCode::Freeze) cheat.freezeLeft = CheatInfo::kDuration;
-    else if (code == CheatCode::Master) { cheat.master = true; hintsAllowed = true; }   // opens hints / autopilot even in the boss
-    else if (code == CheatCode::Eye) cheat.eye = true;
-    else return;
-    cheat.used = true;
+void Level::checkHeat() {
+    if (score.exhausted() && status == LevelStatus::Playing) {
+        status = LevelStatus::Lost;
+        message = "The heat meter is full - the guards caught you! Restart the level.";
+        messageIsError = true;
+        log("LEVEL LOST: heat budget exhausted");
+    }
 }
 
 void Level::win(const std::string& text) {
-    if (status != LevelStatus::Playing) return;
     status = LevelStatus::Won;
-    if (!text.empty()) winText = text;
-    if (message.empty() || messageIsError) { message = "Vault cracked!"; messageIsError = false; }
-    addEvent(EventType::DONE, -1, -1, 0, 0, "level complete");
+    winText = text;
+    message = "Level cleared!";
+    messageIsError = false;
+    log("LEVEL CLEARED: " + std::to_string(stars()) + " star(s)");
 }
 
-void Level::lose(const std::string& why) {
-    if (status != LevelStatus::Playing) return;
-    status = LevelStatus::Lost;
-    message = why;
-    messageIsError = true;
+bool Level::step() {
+    if (status != LevelStatus::Playing) return false;
+    score.assisted = true;
+    return correctMove();
 }
 
-void Level::addEvent(int t, int a, int b, int c, int d, const std::string& text) {
-    Event e;
-    e.type = t; e.a = a; e.b = b; e.c = c; e.d = d; e.text = text;
-    log.add(e);
+void Level::run() {
+    int guard = 5000;
+    while (status == LevelStatus::Playing && guard-- > 0)
+        if (!step()) break;
 }
 
-Box<Level> createLevel(const LevelDef& def) {
-    Box<Level> l;
-    if ((l = createAct1Level(def))) return l;
-    if ((l = createAct2Level(def))) return l;
-    if ((l = createAct3Level(def))) return l;
-    if ((l = createAct4Level(def))) return l;
-    return nullptr;
+Box<Level> createLevel(const LevelDef& d) {
+    if (d.type == "representation") return makeRepresentationLevel(d);
+    if (d.type == "traversal") return makeTraversalLevel(d);
+    if (d.type == "dijkstra") return makeDijkstraLevel(d);
+    if (d.type == "bellmanford") return makeBellmanFordLevel(d);
+    if (d.type == "kruskal") return makeKruskalLevel(d);
+    if (d.type == "prim") return makePrimLevel(d);
+    if (d.type == "topo") return makeTopoLevel(d);
+    if (d.type == "bipartite") return makeBipartiteLevel(d);
+    if (d.type == "bridges") return makeBridgeLevel(d);
+    if (d.type == "flow") return makeFlowLevel(d);
+    return Box<Level>();
 }

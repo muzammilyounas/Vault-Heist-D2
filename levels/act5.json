@@ -1,0 +1,66 @@
+{
+  "act": 5,
+  "actTitle": "Break Through",
+  "levels": [
+    {
+      "id": "5.1",
+      "title": "Find the Weak Point",
+      "type": "bridges",
+      "mission": "The city's weak points are the streets and districts whose loss would cut the map in two. Find them before the guards seal them.",
+      "concept": "Bridges and articulation points (DFS discovery and low-link values)",
+      "heatBudget": 10,
+      "penalty": 2,
+      "vertices": [
+        { "label": "A", "x": 190, "y": 300 },
+        { "label": "B", "x": 330, "y": 150 },
+        { "label": "C", "x": 330, "y": 450 },
+        { "label": "D", "x": 540, "y": 300 },
+        { "label": "E", "x": 720, "y": 150 },
+        { "label": "F", "x": 720, "y": 450 },
+        { "label": "G", "x": 920, "y": 450 },
+        { "label": "H", "x": 60, "y": 300 }
+      ],
+      "edges": [
+        { "from": 0, "to": 1, "weight": 1 },
+        { "from": 1, "to": 2, "weight": 1 },
+        { "from": 2, "to": 0, "weight": 1 },
+        { "from": 2, "to": 3, "weight": 1 },
+        { "from": 3, "to": 4, "weight": 1 },
+        { "from": 4, "to": 5, "weight": 1 },
+        { "from": 5, "to": 3, "weight": 1 },
+        { "from": 5, "to": 6, "weight": 1 },
+        { "from": 7, "to": 0, "weight": 1 }
+      ]
+    },
+    {
+      "id": "5.2",
+      "title": "Escape Capacity",
+      "type": "flow",
+      "mission": "How many escape vans can leave the Vault District for the Airfield at once? Push flow along shortest augmenting paths until the network is full.",
+      "concept": "Edmonds-Karp maximum flow and the max-flow / min-cut theorem",
+      "source": 0,
+      "target": 5,
+      "heatBudget": 12,
+      "penalty": 2,
+      "vertices": [
+        { "label": "A", "x": 70, "y": 300 },
+        { "label": "B", "x": 300, "y": 130 },
+        { "label": "C", "x": 300, "y": 470 },
+        { "label": "D", "x": 620, "y": 130 },
+        { "label": "E", "x": 620, "y": 470 },
+        { "label": "F", "x": 920, "y": 300 }
+      ],
+      "edges": [
+        { "from": 0, "to": 1, "capacity": 16, "directed": true },
+        { "from": 0, "to": 2, "capacity": 13, "directed": true },
+        { "from": 1, "to": 3, "capacity": 12, "directed": true },
+        { "from": 2, "to": 1, "capacity": 4, "directed": true },
+        { "from": 2, "to": 4, "capacity": 14, "directed": true },
+        { "from": 3, "to": 2, "capacity": 9, "directed": true },
+        { "from": 3, "to": 5, "capacity": 20, "directed": true },
+        { "from": 4, "to": 3, "capacity": 7, "directed": true },
+        { "from": 4, "to": 5, "capacity": 4, "directed": true }
+      ]
+    }
+  ]
+}

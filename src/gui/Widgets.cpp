@@ -2,7 +2,6 @@
 #include "../core/Box.h"
 #include "Widgets.h"
 #include <cmath>
-#include "../model/Serializer.h"
 #include "Theme.h"
 
 bool Fonts::load(const std::string& dir) {
@@ -40,10 +39,23 @@ float textWidth(const sf::Font& f, const std::string& s, unsigned size) {
     return txt.getLocalBounds().width;
 }
 
+// split on spaces, tabs and newlines (hand-written tokenizer)
+static List<std::string> splitWords(const std::string& s) {
+    List<std::string> out;
+    std::string cur;
+    for (char c : s) {
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+            if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+        } else cur += c;
+    }
+    if (!cur.empty()) out.push_back(cur);
+    return out;
+}
+
 List<std::string> wrapText(const sf::Font& f, const std::string& s, unsigned size, float maxWidth) {
     List<std::string> lines;
     std::string line;
-    for (const std::string& word : Serializer::split(s)) {
+    for (const std::string& word : splitWords(s)) {
         std::string cand = line.empty() ? word : line + " " + word;
         if (!line.empty() && textWidth(f, cand, size) > maxWidth) {
             lines.push_back(line);

@@ -9,3 +9,5 @@ savegame.txt
 leaderboard.txt
 # macOS
 .DS_Store
+sfml_headers/
+vault_report.md

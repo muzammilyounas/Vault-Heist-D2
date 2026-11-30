@@ -1,7 +1,8 @@
 #pragma once
 // Minimal from-scratch unit test framework (no STL, no global variables).
-// Each test is a plain function  void name(vt::Ctx& vt_ctx).  Every test file
-// ends with a register function that lists its tests; main() calls them.
+// Each test is a plain function  void name(vt::Ctx& vt_ctx).  Every test file ends with a register function that lists its
+// tests (area, name, a short description of the INPUT); main() runs them.  CHECK_EQ(actual, expected) records both values so the
+// generated test report can show input, expected output and actual output for every test case.
 #include <string>
 #include "../src/core/Algo.h"
 #include "../src/core/Box.h"
@@ -12,32 +13,40 @@ struct Failure {
     std::string msg;
 };
 
-
 struct Ctx {
     long long checks = 0;                 // assertions executed
     void* shared = nullptr;               // opaque per-run data (owned by main)
+    std::string expected, actual;         // values of the CHECK_EQ calls of the running test (for the report)
+    void note(const std::string& e, const std::string& a) {
+        if (expected.size() < 70) { expected += (expected.empty() ? "" : "; ") + e; actual += (actual.empty() ? "" : "; ") + a; }
+    }
 };
 
 typedef void (*TestFn)(Ctx&);
 
 struct TestCase {
-    std::string area, name;
+    std::string area, name, input;
     TestFn fn = nullptr;
 };
 
 struct Runner {
     List<TestCase> tests;
-    void add(const char* area, const char* name, TestFn fn) {
+    void add(const char* area, const char* name, const char* input, TestFn fn) {
         TestCase t;
         t.area = area;
         t.name = name;
+        t.input = input;
         t.fn = fn;
         tests.push_back(t);
     }
 };
 
 inline std::string str(long long v) { return std::to_string(v); }
+inline std::string str(int v) { return std::to_string(v); }
+inline std::string str(size_t v) { return std::to_string(v); }
+inline std::string str(bool v) { return v ? "true" : "false"; }
 inline std::string str(const std::string& v) { return v; }
+inline std::string str(const char* v) { return std::string(v); }
 inline std::string str(const List<int>& v) {
     std::string s = "[";
     for (size_t i = 0; i < v.size(); ++i) s += (i ? "," : "") + std::to_string(v[i]);
@@ -46,8 +55,7 @@ inline std::string str(const List<int>& v) {
 
 } // namespace vt
 
-// TEST(area, name, functionName) { ... }  defines one test function
-#define TEST(area, name, fn) static void fn(vt::Ctx& vt_ctx)
+#define TEST(fn) static void fn(vt::Ctx& vt_ctx)
 
 #define CHECK(cond)                                                                        \
     do {                                                                                   \
@@ -61,16 +69,17 @@ inline std::string str(const List<int>& v) {
         ++vt_ctx.checks;                                                                   \
         auto _va = (a);                                                                    \
         auto _vb = (b);                                                                    \
+        vt_ctx.note(vt::str(_vb), vt::str(_va));                                           \
         if (!(_va == _vb))                                                                 \
             throw vt::Failure{std::string(__FILE__) + ":" + std::to_string(__LINE__) +     \
                               "  " #a " == " #b "  (" + vt::str(_va) + " vs " + vt::str(_vb) + ")"}; \
     } while (0)
 
-#define CHECK_THROWS(expr)                                                                 \
+// CHECK_VALID(call) : a Validator-style call `bool f(..., std::string& why)` must return true
+#define CHECK_OK(call)                                                                     \
     do {                                                                                   \
         ++vt_ctx.checks;                                                                   \
-        bool _thrown = false;                                                              \
-        try { expr; } catch (...) { _thrown = true; }                                      \
-        if (!_thrown) throw vt::Failure{std::string(__FILE__) + ":" + std::to_string(__LINE__) + \
-                                        "  expected exception from " #expr};               \
+        std::string why;                                                                   \
+        if (!(call)) throw vt::Failure{std::string(__FILE__) + ":" + std::to_string(__LINE__) + \
+                                       "  validation failed: " + why};                      \
     } while (0)

@@ -5,28 +5,23 @@
 #include "Level.h"
 
 // ---------------------------------------------------------------------------
-// LevelManager - loads level definitions from JSON files in the levels folder
-// (every *.json file is read; see docs/ADDING_LEVELS.md), keeps them ordered
-// by act and position, and creates playable Level objects.
+// LevelManager - loads the ten predefined missions (their graphs, instructions and reference outcomes) from the JSON files
+// levels/act1.json ... act5.json, keeps them ordered by act and position, and creates playable Level objects.
 // ---------------------------------------------------------------------------
 class LevelManager {
 public:
-    // Loads all *.json files in dir. Returns false and fills error on failure.
     bool loadFolder(const std::string& dir, std::string& error);
     bool loadFile(const std::string& path, std::string& error);
 
     const List<LevelDef>& campaign() const { return campaign_; }
     const LevelDef* find(const std::string& id) const;
     const LevelDef* next(const std::string& id) const;     // nullptr after the last level
-    const LevelDef* endless() const { return endless_.empty() ? nullptr : &endless_[0]; }
+    int indexOf(const std::string& id) const;              // position in the campaign, -1 if unknown
     List<int> acts() const;
     std::string actTitle(int act) const;
     List<const LevelDef*> levelsOfAct(int act) const;
-
     Box<Level> create(const std::string& id) const;
 
 private:
     List<LevelDef> campaign_;
-    List<LevelDef> endless_;
-    void sortCampaign();
 };

@@ -1,22 +1,97 @@
 {
   "act": 2,
-  "actTitle": "The Sorted Wing",
+  "actTitle": "Run for It",
   "levels": [
-    { "id": "2.1", "title": "Search Heist", "type": "bst_search", "seed": 1201, "nodes": 12, "targets": 3,
-      "mission": "Navigate left and right to reach each target treasure.",
-      "concept": "BST search - the alarm counts comparisons" },
-    { "id": "2.2", "title": "Stash the Loot", "type": "bst_insert", "seed": 1202, "nodes": 9, "inserts": 3,
-      "mission": "Choose the path; the new room appears at the correct leaf.",
-      "concept": "BST insert" },
-    { "id": "2.3", "title": "Steal and Collapse", "type": "bst_delete", "seed": 1203, "nodes": 12, "cases": [3, 1, 2],
-      "mission": "Remove rooms without breaking the sorted order.",
-      "concept": "Delete: leaf, one child, two children (inorder successor)" },
-    { "id": "2.4", "title": "Range Raid", "type": "bst_range", "seed": 1204, "nodes": 14, "fromRank": 4, "toRank": 8,
-      "mission": "Grab every treasure in a value range while entering as few rooms as possible.",
-      "concept": "Range query [lo, hi] with pruning" },
-    { "id": "2.5", "title": "Boss: The Lazy Architect", "type": "bst_search", "seed": 1205, "sorted": true,
-      "nodes": 12, "target": 11, "shrinkEvery": 4.0, "shrinkDelay": 5.0,
-      "mission": "Deliveries arrived in sorted order. Search the corridor before the alarm capacity runs out.",
-      "concept": "Degeneration: height n, O(n) search" }
+    {
+      "id": "2.1",
+      "title": "Fastest Escape",
+      "type": "dijkstra",
+      "mission": "Reach the Airfield before the guards do. Settle districts in Dijkstra order, then drive the cheapest route.",
+      "concept": "Dijkstra's algorithm (non-negative weights)",
+      "source": 0,
+      "target": 7,
+      "penalty": 2,
+      "vertices": [
+        { "label": "A", "x": 70, "y": 300 },
+        { "label": "B", "x": 230, "y": 150 },
+        { "label": "C", "x": 230, "y": 450 },
+        { "label": "D", "x": 430, "y": 150 },
+        { "label": "E", "x": 430, "y": 450 },
+        { "label": "F", "x": 630, "y": 300 },
+        { "label": "G", "x": 790, "y": 150 },
+        { "label": "H", "x": 930, "y": 300 }
+      ],
+      "edges": [
+        { "from": 0, "to": 1, "weight": 4 },
+        { "from": 0, "to": 2, "weight": 2 },
+        { "from": 1, "to": 2, "weight": 1 },
+        { "from": 1, "to": 3, "weight": 5 },
+        { "from": 2, "to": 3, "weight": 8 },
+        { "from": 2, "to": 4, "weight": 10 },
+        { "from": 3, "to": 4, "weight": 2 },
+        { "from": 3, "to": 5, "weight": 6 },
+        { "from": 4, "to": 5, "weight": 3 },
+        { "from": 4, "to": 6, "weight": 7 },
+        { "from": 5, "to": 6, "weight": 2 },
+        { "from": 6, "to": 7, "weight": 4 },
+        { "from": 5, "to": 7, "weight": 8 }
+      ]
+    },
+    {
+      "id": "2.2",
+      "title": "Toll Trap",
+      "type": "bellmanford",
+      "mission": "Some streets pay you back: tolls can be negative. Run relaxation passes and find out whether a negative-cost loop is reachable.",
+      "concept": "Bellman-Ford with negative edges and negative-cycle detection",
+      "rounds": [
+        {
+          "vertices": [
+            { "label": "A", "x": 70, "y": 300 },
+            { "label": "B", "x": 260, "y": 140 },
+            { "label": "C", "x": 260, "y": 460 },
+            { "label": "D", "x": 480, "y": 300 },
+            { "label": "E", "x": 700, "y": 140 },
+            { "label": "F", "x": 700, "y": 470 },
+            { "label": "G", "x": 900, "y": 470 }
+          ],
+          "edges": [
+            { "from": 0, "to": 1, "weight": 6, "directed": true },
+            { "from": 0, "to": 2, "weight": 7, "directed": true },
+            { "from": 1, "to": 2, "weight": 8, "directed": true },
+            { "from": 1, "to": 3, "weight": 5, "directed": true },
+            { "from": 1, "to": 4, "weight": -4, "directed": true },
+            { "from": 2, "to": 3, "weight": -3, "directed": true },
+            { "from": 2, "to": 4, "weight": 9, "directed": true },
+            { "from": 3, "to": 1, "weight": -2, "directed": true },
+            { "from": 4, "to": 3, "weight": 7, "directed": true },
+            { "from": 5, "to": 6, "weight": -2, "directed": true },
+            { "from": 6, "to": 5, "weight": -1, "directed": true }
+          ],
+          "source": 0,
+          "target": 4
+        },
+        {
+          "vertices": [
+            { "label": "A", "x": 90, "y": 300 },
+            { "label": "B", "x": 330, "y": 140 },
+            { "label": "C", "x": 600, "y": 300 },
+            { "label": "D", "x": 330, "y": 460 },
+            { "label": "E", "x": 880, "y": 300 }
+          ],
+          "edges": [
+            { "from": 0, "to": 1, "weight": 2, "directed": true },
+            { "from": 1, "to": 2, "weight": -4, "directed": true },
+            { "from": 2, "to": 3, "weight": 2, "directed": true },
+            { "from": 3, "to": 1, "weight": 1, "directed": true },
+            { "from": 3, "to": 4, "weight": 3, "directed": true },
+            { "from": 0, "to": 4, "weight": 10, "directed": true }
+          ],
+          "source": 0,
+          "target": 4
+        }
+      ],
+      "heatBudget": 10,
+      "penalty": 2
+    }
   ]
 }

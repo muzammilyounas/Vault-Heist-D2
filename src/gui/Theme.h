@@ -1,7 +1,7 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include <string>
-#include "../game/Level.h"
+#include "../model/Marks.h"
 
 // ---------------------------------------------------------------------------
 // Theme: cartoon night-robber colours (static functions: no global variables) + the colour code from Section 6.3.
@@ -30,58 +30,49 @@ struct Theme {
     static sf::Color Visit() { return sf::Color(84, 176, 255); }
     static sf::Color Skipped() { return sf::Color(104, 106, 122); }
     static sf::Color Target() { return sf::Color(255, 200, 61); }
-    // text colour that reads on top of a room / cell of this mark
-    static sf::Color onMark(int m) { return (m == Mark::Hidden || m == Mark::Skipped) ? Text() : Ink(); }
+    // text colour that reads on top of a vertex of this mark
+    static sf::Color onMark(int m) { return (m == Mark::Rejected || m == Mark::Selected) ? Text() : Ink(); }
 
+    // Section 6.3 colour code: grey unused, gold current, blue frontier, teal visited, green accepted, red rejected.
+    // Selected (purple) and the two colour groups (orange / sky) are extra roles for the player-driven missions.
     static sf::Color markColor(int m) {
         switch (m) {
-            case Mark::Visited: return sf::Color(120, 160, 230);
-            case Mark::Current: return Visit();
-            case Mark::Target: return Target();
-            case Mark::Skipped: return Skipped();
-            case Mark::Selected: return sf::Color(196, 140, 255);
-            case Mark::Done: return sf::Color(96, 204, 116);
-            case Mark::Wrong: return Violation();
-            case Mark::Result: return Target();
-            case Mark::Balanced: return Balanced();
-            case Mark::Warning: return Warning();
-            case Mark::Violation: return Violation();
-            case Mark::Hidden: return sf::Color(96, 66, 72);
-            default: return Room();
+            case Mark::Current: return Gold();
+            case Mark::Frontier: return sf::Color(84, 164, 255);
+            case Mark::Visited: return sf::Color(64, 176, 168);
+            case Mark::Accepted: return sf::Color(96, 204, 116);
+            case Mark::Rejected: return sf::Color(236, 76, 70);
+            case Mark::Selected: return sf::Color(184, 132, 244);
+            case Mark::GroupA: return sf::Color(255, 150, 60);
+            case Mark::GroupB: return sf::Color(120, 210, 250);
+            default: return sf::Color(150, 154, 168);
         }
     }
-    // glyph drawn at the top-right of a room (non-colour signal)
+    // second, non-colour cue: a glyph chip next to the vertex / edge label (the symbols font has all of these)
     static std::string markGlyph(int m) {
         switch (m) {
-            case Mark::Visited: return "\xE2\x9C\x93";     // check mark
-            case Mark::Current: return "\xE2\x96\xB6";     // play triangle
-            case Mark::Target: return "\xE2\x98\x85";      // star
-            case Mark::Skipped: return "\xE2\x80\x93";     // dash
-            case Mark::Selected: return "\xE2\x97\x86";    // diamond
-            case Mark::Done: return "\xE2\x9C\x93";
-            case Mark::Wrong: return "\xE2\x9C\x97";       // cross
-            case Mark::Result: return "$";
-            case Mark::Balanced: return "=";
-            case Mark::Warning: return "~";
-            case Mark::Violation: return "!";
-            case Mark::Hidden: return "?";
+            case Mark::Current: return "\xE2\x96\xB6";    // play triangle
+            case Mark::Frontier: return "\xE2\x97\x8B";   // hollow circle
+            case Mark::Visited: return "\xE2\x97\x8F";    // filled circle
+            case Mark::Accepted: return "\xE2\x9C\x93";   // check mark
+            case Mark::Rejected: return "\xE2\x9C\x97";   // cross
+            case Mark::Selected: return "\xE2\x97\x86";   // diamond
+            case Mark::GroupA: return "A";
+            case Mark::GroupB: return "B";
             default: return "";
         }
     }
     static const char* markWord(int m) {
         switch (m) {
-            case Mark::Visited: return "visited";
+            case Mark::None: return "unused";
             case Mark::Current: return "current";
-            case Mark::Target: return "target";
-            case Mark::Skipped: return "skipped";
+            case Mark::Frontier: return "frontier";
+            case Mark::Visited: return "visited";
+            case Mark::Accepted: return "accepted";
+            case Mark::Rejected: return "rejected";
             case Mark::Selected: return "selected";
-            case Mark::Done: return "done";
-            case Mark::Wrong: return "wrong";
-            case Mark::Result: return "loot";
-            case Mark::Balanced: return "balanced";
-            case Mark::Warning: return "bf +/-1";
-            case Mark::Violation: return "violation";
-            case Mark::Hidden: return "hidden";
+            case Mark::GroupA: return "group A";
+            case Mark::GroupB: return "group B";
             default: return "";
         }
     }

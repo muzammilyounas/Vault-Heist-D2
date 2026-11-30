@@ -1,23 +1,108 @@
 {
   "act": 4,
-  "actTitle": "The Heap Fortress",
+  "actTitle": "Plan the Heist",
   "levels": [
-    { "id": "4.1", "title": "Activate the Vault", "type": "heap", "mode": "build", "seed": 1401, "size": 9, "input": "sorted",
-      "mission": "Organise the treasure into a valid Max Heap.",
-      "concept": "Complete binary tree, Max Heap property, bottom-up construction" },
-    { "id": "4.2", "title": "Repair the Security Locks", "type": "heap", "mode": "repair", "seed": 1402, "size": 10, "rounds": 2,
-      "mission": "Someone tampered with the heap. Restore it.",
-      "concept": "Heapify: sift-up and sift-down" },
-    { "id": "4.3", "title": "Extract the Greatest Treasure", "type": "heap", "mode": "extract", "seed": 1403, "size": 9,
-      "input": "dups", "extractions": 3,
-      "mission": "Repeatedly remove the highest-value treasure.",
-      "concept": "Extract-max: root/last swap, shrink, heapify" },
-    { "id": "4.4", "title": "Race Against the Guards", "type": "heap", "mode": "race", "seed": 1404, "size": 7,
-      "input": "reverse", "tick": 8.0,
-      "mission": "Finish Heap Sort before the guards arrive.",
-      "concept": "Heap Sort steps and O(n log n) complexity" },
-    { "id": "4.5", "title": "Final Vault Boss", "type": "heap", "mode": "boss", "seed": 1405, "size": 8, "input": "random",
-      "mission": "Sort a brand-new array on your own. The door opens only for ascending order.",
-      "concept": "Complete Heap Sort workflow" }
+    {
+      "id": "4.1",
+      "title": "Schedule the Heist",
+      "type": "topo",
+      "mission": "Every job needs other jobs done first. Schedule the crew's tasks - and spot the plan that can never work.",
+      "concept": "Topological sort (Kahn's algorithm) and directed-cycle detection",
+      "rounds": [
+        {
+          "vertices": [
+            { "label": "A", "x": 100, "y": 170 },
+            { "label": "B", "x": 100, "y": 430 },
+            { "label": "C", "x": 330, "y": 170 },
+            { "label": "D", "x": 330, "y": 430 },
+            { "label": "E", "x": 560, "y": 230 },
+            { "label": "F", "x": 560, "y": 470 },
+            { "label": "G", "x": 820, "y": 330 }
+          ],
+          "edges": [
+            { "from": 0, "to": 2, "weight": 1, "directed": true },
+            { "from": 1, "to": 2, "weight": 1, "directed": true },
+            { "from": 1, "to": 3, "weight": 1, "directed": true },
+            { "from": 2, "to": 4, "weight": 1, "directed": true },
+            { "from": 3, "to": 4, "weight": 1, "directed": true },
+            { "from": 3, "to": 5, "weight": 1, "directed": true },
+            { "from": 4, "to": 6, "weight": 1, "directed": true },
+            { "from": 5, "to": 6, "weight": 1, "directed": true }
+          ]
+        },
+        {
+          "vertices": [
+            { "label": "A", "x": 250, "y": 300 },
+            { "label": "B", "x": 450, "y": 150 },
+            { "label": "C", "x": 650, "y": 300 },
+            { "label": "D", "x": 450, "y": 450 },
+            { "label": "E", "x": 840, "y": 480 },
+            { "label": "F", "x": 70, "y": 300 }
+          ],
+          "edges": [
+            { "from": 5, "to": 0, "weight": 1, "directed": true },
+            { "from": 0, "to": 1, "weight": 1, "directed": true },
+            { "from": 1, "to": 2, "weight": 1, "directed": true },
+            { "from": 2, "to": 3, "weight": 1, "directed": true },
+            { "from": 3, "to": 1, "weight": 1, "directed": true },
+            { "from": 3, "to": 4, "weight": 1, "directed": true }
+          ]
+        }
+      ],
+      "heatBudget": 10,
+      "penalty": 2
+    },
+    {
+      "id": "4.2",
+      "title": "Crew Assignment",
+      "type": "bipartite",
+      "mission": "Split the crew into two teams so that no two people who clash work together. Some crews simply cannot be split.",
+      "concept": "Bipartite check by two-colouring (BFS)",
+      "rounds": [
+        {
+          "vertices": [
+            { "label": "A", "x": 480, "y": 90 },
+            { "label": "B", "x": 662, "y": 195 },
+            { "label": "C", "x": 662, "y": 405 },
+            { "label": "D", "x": 480, "y": 510 },
+            { "label": "E", "x": 298, "y": 405 },
+            { "label": "F", "x": 298, "y": 195 },
+            { "label": "G", "x": 880, "y": 130 }
+          ],
+          "edges": [
+            { "from": 0, "to": 1, "weight": 1 },
+            { "from": 1, "to": 2, "weight": 1 },
+            { "from": 2, "to": 3, "weight": 1 },
+            { "from": 3, "to": 4, "weight": 1 },
+            { "from": 4, "to": 5, "weight": 1 },
+            { "from": 5, "to": 0, "weight": 1 },
+            { "from": 0, "to": 3, "weight": 1 },
+            { "from": 1, "to": 6, "weight": 1 }
+          ]
+        },
+        {
+          "vertices": [
+            { "label": "A", "x": 480, "y": 110 },
+            { "label": "B", "x": 670, "y": 248 },
+            { "label": "C", "x": 598, "y": 472 },
+            { "label": "D", "x": 362, "y": 472 },
+            { "label": "E", "x": 290, "y": 248 },
+            { "label": "F", "x": 780, "y": 100 },
+            { "label": "G", "x": 200, "y": 540 }
+          ],
+          "edges": [
+            { "from": 0, "to": 1, "weight": 1 },
+            { "from": 1, "to": 2, "weight": 1 },
+            { "from": 2, "to": 3, "weight": 1 },
+            { "from": 3, "to": 4, "weight": 1 },
+            { "from": 4, "to": 0, "weight": 1 },
+            { "from": 0, "to": 5, "weight": 1 },
+            { "from": 3, "to": 6, "weight": 1 }
+          ]
+        }
+      ],
+      "heatBudget": 10,
+      "penalty": 2
+    }
   ]
 }

@@ -1,472 +1,396 @@
-// Act 1 - The Blueprint Wing (general binary tree)
-#include "../core/Algo.h"
-#include "../core/Box.h"
-#include "LevelTypes.h"
-#include "../model/Validator.h"
-
-List<int> seededPermutation(int lo, int hi, unsigned seed) {
-    List<int> v;
-    for (int x = lo; x <= hi; ++x) v.push_back(x);
-    Rng rng(seed);
-    for (int i = (int)v.size() - 1; i > 0; --i) {          // Fisher-Yates
-        int j = (int)(rng() % (unsigned)(i + 1));
-        swapVals(v[i], v[j]);
-    }
-    return v;
-}
-
-std::string joinInts(const List<int>& v, const std::string& sep) {
-    std::string s;
-    for (size_t i = 0; i < v.size(); ++i) s += (i ? sep : "") + std::to_string(v[i]);
-    return s;
-}
+// Act 1 - Map the City: level 1.1 (graph representations) and level 1.2 (BFS, DFS, components, cycle detection).
+#include "../core/Containers.h"
+#include "Level.h"
 
 namespace {
 
-BinaryTree makeTree(const LevelDef& d, int defNodes, unsigned salt = 0) {
-    int n = d.params.getInt("nodes", defNodes);
-    return BinaryTree::randomTree(n, d.seed + salt * 7919u, 1, 99);
-}
+// ============================================================================================================== 1.1
+class RepresentationLevel : public GraphLevel {
+public:
+    struct Q { static constexpr int Degree = 0, Neighbours = 1, Cell = 2, EdgeCount = 3; };
+    struct Question {
+        int kind = 0, a = 0, b = 0;
+        int number = 0;                // answer of a Degree / EdgeCount / Cell question (Cell: 1 = yes)
+        List<int> set;                 // answer of a Neighbours question
+    };
 
-// ============================================================================
-// 1.1  Guard patrol - traversals
-// ============================================================================
-class TraversalLevel : public LevelImpl<TraversalLevel> {
-    BinaryTree t;
-    List<std::string> orders;
-    size_t round = 0, pos = 0;
-    List<int> expected, clicked;
-
-    void startRound() {
-        expected = t.traversal(orders[round]);
-        pos = 0;
-        clicked.clear();
+    explicit RepresentationLevel(const LevelDef& d) {
+        def = d;
+        setGraph(loadGraph(d.params));
+        src_ = d.params.getInt("source", 0);
+        dst_ = d.params.getInt("target", -1);
+        score.setBudget(d.params.getInt("heatBudget", 10), d.params.getInt("penalty", 2));
+        sel_.assign(g_.vertexCount(), 0);
+        build((unsigned)d.params.getInt("seed", 1));
+        showQuestion();
+        reference = "Adjacency list, adjacency matrix and edge list describe the same city map.";
     }
 
+    std::string objective() const override {
+        if (status == LevelStatus::Won) return "Map complete: every question answered.";
+        const Question& q = qs_[cur_];
+        std::string n = "Question " + std::to_string(cur_ + 1) + "/" + std::to_string(qs_.size()) + ": ";
+        if (q.kind == Q::Degree) return n + "what is the degree of " + g_.label(q.a) + "? (number of streets at that district)";
+        if (q.kind == Q::Neighbours) return n + "click all neighbours of " + g_.label(q.a) + ", then press Confirm.";
+        if (q.kind == Q::Cell) return n + "is the matrix entry [" + g_.label(q.a) + "][" + g_.label(q.b) + "] equal to 1? (is there a street " + g_.label(q.a) + " to " + g_.label(q.b) + "?)";
+        return n + "how many entries does the edge list contain?";
+    }
+    std::string phaseTitle() const override { return "Adjacency list, matrix and edge list"; }
+    List<std::string> panel() const override {
+        List<std::string> p;
+        p.push_back("Adjacency list");
+        for (int v = 0; v < g_.vertexCount(); ++v) p.push_back("  " + g_.adjacencyListText(v));
+        p.push_back("Adjacency matrix");
+        std::string head = "     ";
+        for (int v = 0; v < g_.vertexCount(); ++v) head += g_.label(v) + "  ";
+        p.push_back(head);
+        List<List<int>> m = g_.adjacencyMatrix();
+        for (int u = 0; u < g_.vertexCount(); ++u) {
+            std::string row = "  " + g_.label(u) + "  ";
+            for (int v = 0; v < g_.vertexCount(); ++v) row += std::to_string(m[u][v]) + "  ";
+            p.push_back(row);
+        }
+        p.push_back("Edge list");
+        std::string line;
+        int per = 0;
+        for (int e = 0; e < g_.edgeCount(); ++e) {
+            line += (per ? "   " : "  ") + g_.label(g_.edge(e).from) + "-" + g_.label(g_.edge(e).to);
+            if (++per == 4) { p.push_back(line); line.clear(); per = 0; }
+        }
+        if (!line.empty()) p.push_back(line);
+        return p;
+    }
+    std::string edgeBadge(int e) const override { (void)e; return ""; }
+    List<std::string> buttons() const override {
+        List<std::string> b;
+        if (status != LevelStatus::Playing) return b;
+        int k = qs_[cur_].kind;
+        if (k == Q::Degree || k == Q::EdgeCount) for (int i = 0; i <= 9; ++i) b.push_back(std::to_string(i));
+        else if (k == Q::Cell) { b.push_back("Yes"); b.push_back("No"); }
+        else b.push_back("Confirm");
+        return b;
+    }
+
+    void clickVertex(int v) override {
+        if (status != LevelStatus::Playing) return;
+        beginAction();
+        if (qs_[cur_].kind != Q::Neighbours) { note("This question is answered with the buttons."); return; }
+        sel_[v] = sel_[v] ? 0 : 1;
+        vm_[v] = sel_[v] ? Mark::Selected : Mark::None;
+    }
+
+    void pressButton(const std::string& label) override {
+        if (status != LevelStatus::Playing) return;
+        beginAction();
+        const Question& q = qs_[cur_];
+        bool ok = false;
+        std::string wrong;
+        if (q.kind == Q::Neighbours) {
+            if (label != "Confirm") return;
+            int miss = 0, extra = 0;
+            for (int v = 0; v < g_.vertexCount(); ++v) {
+                bool want = indexOf(q.set, v) >= 0;
+                if (want && !sel_[v]) ++miss;
+                if (!want && sel_[v]) ++extra;
+            }
+            ok = miss == 0 && extra == 0;
+            wrong = std::to_string(miss) + " neighbour(s) missing, " + std::to_string(extra) + " wrong.";
+        } else if (q.kind == Q::Cell) {
+            ok = (label == "Yes") == (q.number == 1);
+            if (label != "Yes" && label != "No") return;
+            wrong = "Look at row " + g_.label(q.a) + " of the matrix.";
+        } else {
+            ok = label == std::to_string(q.number);
+            wrong = "That is not the right number.";
+        }
+        if (!ok) { mistake(wrong); return; }
+        log("Question " + std::to_string(cur_ + 1) + " answered correctly: " + (q.kind == Q::Neighbours ? "neighbours of " + g_.label(q.a) : label));
+        note("Correct!");
+        ++cur_;
+        if ((size_t)cur_ >= qs_.size()) {
+            clearMarks();
+            win("Every representation stores the same graph. The adjacency list needs O(V+E) space and lists a vertex's neighbours directly; the matrix needs O(V^2) space but answers 'is there a street u-v?' in O(1); the edge list needs O(E) space and is what Kruskal sorts.");
+            return;
+        }
+        showQuestion();
+    }
+
+protected:
+    bool correctMove() override {
+        const Question& q = qs_[cur_];
+        if (q.kind == Q::Neighbours) {
+            for (int v = 0; v < g_.vertexCount(); ++v) { sel_[v] = indexOf(q.set, v) >= 0 ? 1 : 0; vm_[v] = sel_[v] ? Mark::Selected : Mark::None; }
+            pressButton("Confirm");
+        } else if (q.kind == Q::Cell) pressButton(q.number == 1 ? "Yes" : "No");
+        else pressButton(std::to_string(q.number));
+        return true;
+    }
+
+private:
+    List<Question> qs_;
+    int cur_ = 0;
+    List<char> sel_;
+
+    void showQuestion() {
+        clearMarks();
+        sel_.assign(g_.vertexCount(), 0);
+        const Question& q = qs_[cur_];
+        vm_[q.a] = Mark::Current;
+        if (q.kind == Q::Cell) vm_[q.b] = Mark::Current;
+    }
+
+    void build(unsigned seed) {
+        Rng rng(seed);
+        int n = g_.vertexCount();
+        // a connected street exists / does not exist for the matrix questions
+        int yesU = 0, yesV = 0, noU = 0, noV = 1;
+        int pick = rng.range(0, g_.edgeCount() - 1);                      // an existing street for the "yes" matrix question
+        yesU = g_.edge(pick).from;
+        yesV = g_.edge(pick).to;
+        for (int tries = 0; tries < 100; ++tries) {
+            int u = rng.range(0, n - 1), v = rng.range(0, n - 1);
+            if (u != v && !g_.hasArc(u, v)) { noU = u; noV = v; break; }
+        }
+        int best = 0;
+        for (int v = 1; v < n; ++v) if (g_.degree(v) > g_.degree(best)) best = v;
+        int kinds[6] = {Q::Degree, Q::Neighbours, Q::Cell, Q::EdgeCount, Q::Neighbours, Q::Cell};
+        int used = -1;
+        for (int i = 0; i < 6; ++i) {
+            Question q;
+            q.kind = kinds[i];
+            if (q.kind == Q::Cell) {
+                q.a = i == 2 ? yesU : noU;
+                q.b = i == 2 ? yesV : noV;
+                q.number = g_.hasArc(q.a, q.b) ? 1 : 0;
+            } else if (q.kind == Q::EdgeCount) {
+                q.number = g_.edgeCount();
+            } else {
+                int v = i == 0 ? best : rng.range(0, n - 1);
+                while (v == used) v = rng.range(0, n - 1);
+                used = v;
+                q.a = v;
+                q.number = g_.degree(v);
+                q.set = g_.neighbours(v);
+            }
+            qs_.push_back(q);
+        }
+    }
+};
+
+// ============================================================================================================== 1.2
+class TraversalLevel : public GraphLevel {
 public:
+    struct Phase { static constexpr int Bfs = 0, Dfs = 1, Components = 2, Cycle = 3; };
+
     explicit TraversalLevel(const LevelDef& d) {
         def = d;
-        t = makeTree(d, 7);
-        orders = d.params["orders"].asStringList();
-        if (orders.empty()) orders = {"preorder"};
-        startRound();
-        score.setOptimal(t.count() * (int)orders.size());
-        relink();
-    }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
-
-    std::string objective() const override {
-        return "Round " + std::to_string(round + 1) + "/" + std::to_string(orders.size()) +
-               ": click the rooms in " + orders[minOf(round, orders.size() - 1)] + " order";
-    }
-    List<std::string> info() const override {
-        return {"Patrol rule: " + orders[minOf(round, orders.size() - 1)],
-                "preorder = room, left, right",
-                "inorder = left, room, right",
-                "postorder = left, right, room",
-                "levelorder = top to bottom, left to right",
-                "Your route so far: " + joinInts(t.valuesOf(clicked))};
-    }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        for (size_t i = 0; i < clicked.size(); ++i)
-            if (clicked[i] == id) { d.mark = Mark::Visited; d.badge = "#" + std::to_string(i + 1); }
-        return d;
-    }
-    void clickNode(int id) override {
-        beginAction();
-        if (status != LevelStatus::Playing || pos >= expected.size()) return;
-        for (int c : clicked) if (c == id) { note("The guards already passed that room."); return; }
-        if (id != expected[pos]) { penalty(1, 0, "Wrong room - that is not where the patrol goes next."); return; }
-        step();
-        addEvent(EventType::VISIT, id);
-        clicked.push_back(id);
-        if (++pos == expected.size()) {
-            if (++round == orders.size()) { win("You predicted every patrol route."); return; }
-            note("Route predicted! Next patrol: " + orders[round]);
-            startRound();
-        }
-    }
-    Hint hint() const override {
-        if (pos >= expected.size()) return {"", {}};
-        return {"The patrol goes to room " + std::to_string(t.find(expected[pos])->value) + " next.", {expected[pos]}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        clickNode(expected[pos]);
-        return true;
-    }
-};
-
-// ============================================================================
-// 1.2  Decode the blueprint - reconstruction from traversals
-// ============================================================================
-class ReconstructLevel : public LevelImpl<ReconstructLevel> {
-    List<std::string> modes;
-    size_t round = 0;
-    BinaryTree hidden, built;          // built = model reconstruction (the slots)
-    List<int> pre, in, post, tokensLeft;
-    List<char> filled;
-
-    void startRound() {
-        hidden = makeTree(def, 7, (unsigned)round + 1);
-        pre = hidden.valuesOf(hidden.preorder());
-        in = hidden.valuesOf(hidden.inorder());
-        post = hidden.valuesOf(hidden.postorder());
-        built = modes[round] == "post_in" ? BinaryTree::buildFromPostIn(post, in) : BinaryTree::buildFromPreIn(pre, in);
-        built.setLog(&log);
-        filled.assign(built.nextId() + 1, 0);
-        tokensLeft = in;
-        Rng rng(def.seed + 31u * (unsigned)round);
-        for (int i = (int)tokensLeft.size() - 1; i > 0; --i) swapVals(tokensLeft[i], tokensLeft[rng() % (i + 1)]);
+        setGraph(loadGraph(d.params));
+        src_ = d.params.getInt("source", 0);
+        dst_ = d.params.getInt("target", -1);
+        score.setBudget(d.params.getInt("heatBudget", 10), d.params.getInt("penalty", 2));
+        comps_ = GraphAlgorithms::components(g_);
+        bridges_ = GraphAlgorithms::bridges(g_);
+        refCycle_ = GraphAlgorithms::findCycleUndirected(g_);
+        startBfs();
+        reference = "BFS order from " + g_.label(src_) + ": " + vertexListText(g_, GraphAlgorithms::bfs(g_, src_).order) +
+                    "; components: " + std::to_string(comps_.count) + "; a cycle exists: " + (refCycle_.hasCycle ? "yes (" + vertexListText(g_, refCycle_.vertices) + ")" : "no");
     }
 
-public:
-    explicit ReconstructLevel(const LevelDef& d) {
-        def = d;
-        modes = d.params["modes"].asStringList();
-        if (modes.empty()) modes = {"pre_in"};
-        int n = d.params.getInt("nodes", 7);
-        score.setOptimal(n * (int)modes.size());
-        startRound();
-    }
-    void relink() override { built.setLog(&log); hidden.setLog(nullptr); }
-    const BinaryTree* tree() const override { return &built; }
-    List<int> tokens() const override { return tokensLeft; }
-
-    std::string objective() const override {
-        return "Blueprint " + std::to_string(round + 1) + "/" + std::to_string(modes.size()) +
-               ": drag each value token into its room";
-    }
-    List<std::string> info() const override {
-        List<std::string> v;
-        if (modes[minOf(round, modes.size() - 1)] == "post_in") v.push_back("Postorder: " + joinInts(post));
-        else v.push_back("Preorder:  " + joinInts(pre));
-        v.push_back("Inorder:   " + joinInts(in));
-        v.push_back("Tip: the first preorder (last postorder) value is the root;");
-        v.push_back("     it splits the inorder list into left and right subtrees.");
-        return v;
-    }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        if (id >= 0 && id < (int)filled.size() && filled[id]) d.mark = Mark::Done;
-        else { d.hideValue = true; d.mark = Mark::Hidden; }
-        return d;
-    }
-    void dropToken(int ti, int slot) override {
-        beginAction();
-        if (status != LevelStatus::Playing || ti < 0 || ti >= (int)tokensLeft.size()) return;
-        TreeNode* n = built.find(slot);
-        if (!n) return;
-        if (filled[slot]) { note("That room is already decoded."); return; }
-        int v = tokensLeft[ti];
-        if (n->value != v) { penalty(1, 0, "Value " + std::to_string(v) + " does not belong in that room."); return; }
-        filled[slot] = 1;
-        tokensLeft.erase(tokensLeft.begin() + ti);
-        step();
-        addEvent(EventType::INSERT, slot, n->parent ? n->parent->id : -1, n->parent ? (n->parent->left == n ? 0 : 1) : -1);
-        if (tokensLeft.empty()) {
-            if (!built.isSameTree(hidden)) { lose("Internal error: reconstruction mismatch"); return; }
-            if (++round == modes.size()) { win("The blueprint is decoded - the vault layout is yours."); return; }
-            note("Blueprint decoded! Next one uses " + std::string(modes[round] == "post_in" ? "postorder" : "preorder") + " + inorder.");
-            startRound();
-        }
-    }
-    Hint hint() const override {
-        for (int id : built.preorder())
-            if (!filled[id]) return {"Room highlighted holds value " + std::to_string(built.find(id)->value) + ".", {id}};
-        return {"", {}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        for (int id : built.preorder()) {
-            if (filled[id]) continue;
-            int v = built.find(id)->value;
-            for (size_t i = 0; i < tokensLeft.size(); ++i)
-                if (tokensLeft[i] == v) { dropToken((int)i, id); return true; }
-        }
-        return false;
-    }
-};
-
-// ============================================================================
-// 1.3  The alarm spreads from the leaves upward - heights + diameter
-// ============================================================================
-class HeightLevel : public LevelImpl<HeightLevel> {
-    BinaryTree t;
-    List<char> answered;
-    int sel = -1, phase = 0;
-
-    bool childrenDone(const TreeNode* n) const {
-        return (!n->left || answered[n->left->id]) && (!n->right || answered[n->right->id]);
-    }
-
-public:
-    explicit HeightLevel(const LevelDef& d) {
-        def = d;
-        t = makeTree(d, 8);
-        answered.assign(t.nextId(), 0);
-        score.setOptimal(t.count() + 1);
-        relink();
-    }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
-    int selected() const override { return sel; }
-    bool wantsNumber() const override { return status == LevelStatus::Playing && (phase == 1 || sel >= 0); }
-    std::string numberPrompt() const override {
-        return phase == 1 ? "Diameter (edges):" : "Height of selected room:";
+    std::string phaseTitle() const override {
+        if (phase_ == Phase::Bfs) return "Breadth-first search";
+        if (phase_ == Phase::Dfs) return "Depth-first search";
+        if (phase_ == Phase::Components) return "Connected components";
+        return "Cycle detection";
     }
     std::string objective() const override {
-        return phase == 0 ? "Click a room whose children are done, type its height, press Enter"
-                          : "All heights known - now enter the vault's diameter";
+        if (status == LevelStatus::Won) return "Districts scouted: BFS, DFS, components and a cycle found.";
+        if (phase_ == Phase::Bfs) return "BFS from " + g_.label(src_) + ": click the vertex that BFS visits next (the FRONT of the queue).";
+        if (phase_ == Phase::Dfs) return "DFS from " + g_.label(src_) + ": click an unvisited neighbour of the vertex on top of the stack.";
+        if (phase_ == Phase::Components) return "How many connected components does the district map have?";
+        return "Click a street that lies on a cycle.";
     }
-    List<std::string> info() const override {
-        return {"Height = number of rooms on the longest path down (a leaf has height 1).",
-                "Height(room) = 1 + max(height(left), height(right)) - postorder!",
-                "Diameter = number of corridors (edges) on the longest path between two rooms."};
-    }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        if (id == sel) d.mark = Mark::Selected;
-        if (id < (int)answered.size() && answered[id]) {
-            d.mark = Mark::Done;
-            d.badge = "h=" + std::to_string(t.heightOfId(id));
-            d.badgeMark = Mark::Done;
-        }
-        return d;
-    }
-    void clickNode(int id) override {
-        beginAction();
-        if (status != LevelStatus::Playing || phase != 0) return;
-        TreeNode* n = t.find(id);
-        if (!n) return;
-        if (answered[id]) { note("You already measured that room."); return; }
-        if (!childrenDone(n)) { note("The alarm spreads from the leaves: measure the rooms below first."); return; }
-        sel = id;
-        note("Type the height of room " + std::to_string(n->value) + " and press Enter.");
-    }
-    void enterNumber(int v) override {
-        beginAction();
-        if (status != LevelStatus::Playing) return;
-        if (phase == 0) {
-            if (sel < 0) { note("Select a room first."); return; }
-            int h = t.heightOfId(sel);
-            if (v != h) { penalty(1, 0, "Wrong height for that room."); return; }
-            answered[sel] = 1;
-            step();
-            addEvent(EventType::UPDATE_HEIGHT, sel, -1, 0, h);
-            sel = -1;
-            bool all = true;
-            for (int id : t.preorder()) if (!answered[id]) all = false;
-            if (all) { phase = 1; note("Every room measured. What is the diameter (in corridors)?"); }
+    List<std::string> panel() const override {
+        List<std::string> p;
+        if (phase_ == Phase::Bfs) {
+            p.push_back("Queue (front first): " + queueText());
+            p.push_back("Visit order: " + (order_.empty() ? std::string("-") : vertexListText(g_, order_)));
+            p.push_back("Layer of each vertex: " + layers());
+        } else if (phase_ == Phase::Dfs) {
+            p.push_back("Stack (bottom ... top): " + stackText());
+            p.push_back("Visit order: " + (order_.empty() ? std::string("-") : vertexListText(g_, order_)));
+            p.push_back("When the top vertex has no unvisited neighbour it is popped automatically (backtracking).");
+        } else if (phase_ == Phase::Components) {
+            p.push_back("BFS and DFS only reached the component of " + g_.label(src_) + ".");
+            p.push_back("Count the separate groups of connected districts.");
         } else {
-            if (v != t.diameter()) { penalty(1, 0, "That is not the diameter."); return; }
-            step();
-            win("Diameter " + std::to_string(t.diameter()) + " - you know exactly how far the alarm can travel.");
+            p.push_back("A cycle is a closed loop of streets. A street on a cycle is not a bridge:");
+            p.push_back("removing it keeps its districts connected.");
         }
+        return p;
     }
-    Hint hint() const override {
-        if (phase == 1) return {"The diameter is " + std::to_string(t.diameter()) + " edges.", {}};
-        for (int id : t.postorder())
-            if (!answered[id])
-                return {"Room " + std::to_string(t.find(id)->value) + " has height " + std::to_string(t.heightOfId(id)) + ".", {id}};
-        return {"", {}};
+    std::string edgeBadge(int e) const override { (void)e; return ""; }
+    List<std::string> buttons() const override {
+        List<std::string> b;
+        if (status == LevelStatus::Playing && phase_ == Phase::Components) for (int i = 1; i <= 5; ++i) b.push_back(std::to_string(i));
+        return b;
     }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        if (phase == 1) { enterNumber(t.diameter()); return true; }
-        for (int id : t.postorder())
-            if (!answered[id]) { clickNode(id); enterNumber(t.heightOfId(id)); return true; }
+
+    void clickVertex(int v) override {
+        if (status != LevelStatus::Playing) return;
+        beginAction();
+        if (phase_ == Phase::Bfs) bfsClick(v);
+        else if (phase_ == Phase::Dfs) dfsClick(v);
+        else note("This step is answered with the buttons or by clicking a street.");
+    }
+    void clickEdge(int e) override {
+        if (status != LevelStatus::Playing || phase_ != Phase::Cycle) return;
+        beginAction();
+        bool onCycle = refCycle_.hasCycle;
+        for (size_t i = 0; i < bridges_.bridges.size(); ++i) if (bridges_.bridges[i] == e) onCycle = false;
+        if (!onCycle) { mistake("That street is a bridge: no cycle passes through it."); return; }
+        em_[e] = Mark::Accepted;
+        log("Cycle street " + g_.edgeText(e) + " found");
+        win("A graph has an undirected cycle exactly when DFS meets an already visited vertex through an edge that is not the one it came by. BFS and DFS both run in O(V+E) with adjacency lists and find all vertices of one component; repeating them from every unvisited vertex counts the components.");
+    }
+    void pressButton(const std::string& label) override {
+        if (status != LevelStatus::Playing || phase_ != Phase::Components) return;
+        beginAction();
+        if (label != std::to_string(comps_.count)) { mistake("Count again: every group of districts that cannot reach each other is one component."); return; }
+        log("Components answered: " + label);
+        note("Correct: " + label + " components.");
+        phase_ = Phase::Cycle;
+        clearMarks();
+        for (int v = 0; v < g_.vertexCount(); ++v) vm_[v] = Mark::Visited;
+    }
+
+protected:
+    bool correctMove() override {
+        if (phase_ == Phase::Bfs) { clickVertex(queue_.front()); return true; }
+        if (phase_ == Phase::Dfs) {
+            int top = stack_.top();
+            for (const Arc& a : g_.adj(top)) if (!seen_[a.to]) { clickVertex(a.to); return true; }
+            return false;
+        }
+        if (phase_ == Phase::Components) { pressButton(std::to_string(comps_.count)); return true; }
+        for (int e = 0; e < g_.edgeCount(); ++e) {
+            bool br = false;
+            for (size_t i = 0; i < bridges_.bridges.size(); ++i) if (bridges_.bridges[i] == e) br = true;
+            if (!br) { clickEdge(e); return true; }
+        }
         return false;
     }
-};
 
-// ============================================================================
-// 1.4  Where two escape routes meet - LCA and path
-// ============================================================================
-class LcaLevel : public LevelImpl<LcaLevel> {
-    BinaryTree t;
-    int rounds = 2, round = 0, phase = 0, a = -1, b = -1, lcaId = -1;
-    List<int> path;
-    size_t pathPos = 0;
-    List<int> pairs;      // a0 b0 a1 b1 ...
+private:
+    int phase_ = Phase::Bfs;
+    Queue<int> queue_;
+    Stack<int> stack_;
+    List<char> seen_;
+    List<int> order_, depth_;
+    ComponentResult comps_;
+    BridgeResult bridges_;
+    CycleResult refCycle_;
 
-    void startRound() {
-        a = pairs[2 * round];
-        b = pairs[2 * round + 1];
-        lcaId = t.lca(a, b);
-        path = t.pathBetween(a, b);
-        phase = 0;
-        pathPos = 0;
+    std::string queueText() const {
+        std::string s = "[";
+        for (size_t i = 0; i < queue_.size(); ++i) s += (i ? ", " : "") + g_.label(queue_.at(i));
+        return s + "]";
+    }
+    std::string stackText() const {
+        std::string s = "[";
+        for (size_t i = 0; i < stack_.size(); ++i) s += (i ? ", " : "") + g_.label(stack_.at(i));
+        return s + "]";
+    }
+    std::string layers() const {
+        std::string s;
+        for (int v = 0; v < g_.vertexCount(); ++v) if (depth_[v] >= 0) s += g_.label(v) + "=" + std::to_string(depth_[v]) + " ";
+        return s.empty() ? "-" : s;
     }
 
-public:
-    explicit LcaLevel(const LevelDef& d) {
-        def = d;
-        t = makeTree(d, 10);
-        rounds = d.params.getInt("rounds", 2);
-        // choose pairs whose path is at least 3 edges long (interesting meeting points)
-        List<int> ids = t.preorder();
-        Rng rng(d.seed);
-        int opt = 0;
-        for (int r = 0; r < rounds; ++r) {
-            int x = -1, y = -1;
-            for (int tries = 0; tries < 500; ++tries) {
-                x = ids[rng() % ids.size()];
-                y = ids[rng() % ids.size()];
-                if (x != y && t.pathBetween(x, y).size() >= 4 && t.lca(x, y) != x && t.lca(x, y) != y) break;
-            }
-            if (x == y) y = ids.back() == x ? ids.front() : ids.back();
-            pairs.push_back(x);
-            pairs.push_back(y);
-            opt += 1 + (int)t.pathBetween(x, y).size();
-        }
-        score.setOptimal(opt);
-        startRound();
-        relink();
+    void startBfs() {
+        phase_ = Phase::Bfs;
+        clearMarks();
+        seen_.assign(g_.vertexCount(), 0);
+        depth_.assign(g_.vertexCount(), -1);
+        order_.clear();
+        queue_.clear();
+        seen_[src_] = 1;
+        depth_[src_] = 0;
+        queue_.push(src_);
+        vm_[src_] = Mark::Frontier;
+        log("BFS starts at " + g_.label(src_));
     }
-    void relink() override { t.setLog(&log); }
-    const BinaryTree* tree() const override { return &t; }
-    std::string objective() const override {
-        return phase == 0 ? "Click the room where the routes from A and B first meet (their LCA)"
-                          : "Trace the escape path from A to B, one room at a time (start at A)";
-    }
-    List<std::string> info() const override {
-        std::string pl = phase == 1 ? std::to_string(pathPos ? pathPos - 1 : 0) : "-";
-        return {"Pair " + std::to_string(round + 1) + "/" + std::to_string(rounds) + ":  A = " +
-                    std::to_string(t.find(a)->value) + "   B = " + std::to_string(t.find(b)->value),
-                "LCA = the deepest room that has both A and B below it (or is one of them).",
-                "Path length so far: " + pl + " corridors"};
-    }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        if (id == a) { d.mark = Mark::Target; d.badge = "A"; d.badgeMark = Mark::Target; }
-        if (id == b) { d.mark = Mark::Target; d.badge = "B"; d.badgeMark = Mark::Target; }
-        if (phase == 1 && id == lcaId) { d.badge += d.badge.empty() ? "LCA" : "/LCA"; d.badgeMark = Mark::Result; }
-        for (size_t i = 0; i < pathPos; ++i) if (path[i] == id) d.mark = Mark::Visited;
-        return d;
-    }
-    void clickNode(int id) override {
-        beginAction();
-        if (status != LevelStatus::Playing) return;
-        if (phase == 0) {
-            if (id != lcaId) { penalty(1, 0, "Those routes do not meet there first."); return; }
-            step();
-            addEvent(EventType::HIGHLIGHT_SUBTREE, id, -1, 0, 0, "result");
-            phase = 1;
-            note("Correct meeting room! Now trace the path from A to B.");
+    void bfsClick(int v) {
+        if (queue_.empty() || v != queue_.front()) {
+            mistake("Not that one: BFS takes the vertex at the FRONT of the queue (" + (queue_.empty() ? std::string("-") : g_.label(queue_.front())) + ").");
             return;
         }
-        if (id != path[pathPos]) { penalty(1, 0, "That room is not on the escape path."); return; }
-        step();
-        addEvent(EventType::VISIT, id);
-        if (++pathPos == path.size()) {
-            std::string len = std::to_string(path.size() - 1);
-            if (++round == (int)rounds) { win("Escape routes mapped. Last path length: " + len + " corridors."); return; }
-            note("Path traced: " + len + " corridors. Next pair!");
-            startRound();
+        int u = queue_.pop();
+        order_.push_back(u);
+        vm_[u] = Mark::Visited;
+        for (const Arc& a : g_.adj(u)) {
+            if (seen_[a.to]) continue;
+            seen_[a.to] = 1;
+            depth_[a.to] = depth_[u] + 1;
+            queue_.push(a.to);
+            vm_[a.to] = Mark::Frontier;
+            em_[a.edge] = Mark::Accepted;
+        }
+        log("BFS visits " + g_.label(u) + "; queue " + queueText());
+        if (queue_.empty()) {
+            note("BFS finished. Now DFS from " + g_.label(src_) + ".");
+            startDfs();
         }
     }
-    Hint hint() const override {
-        if (phase == 0) return {"The routes meet at room " + std::to_string(t.find(lcaId)->value) + ".", {lcaId}};
-        return {"Next room on the path: " + std::to_string(t.find(path[pathPos])->value), {path[pathPos]}};
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        clickNode(phase == 0 ? lcaId : path[pathPos]);
-        return true;
-    }
-};
 
-// ============================================================================
-// 1.5  Mirror the vault
-// ============================================================================
-class MirrorLevel : public LevelImpl<MirrorLevel> {
-    BinaryTree original, t;
-    List<char> swapped;
-
-    bool internal(const TreeNode* n) const { return n && (n->left || n->right); }
-    bool needsSwap(const TreeNode* n) const { return internal(n) && !swapped[n->id]; }
-
-public:
-    explicit MirrorLevel(const LevelDef& d) {
-        def = d;
-        original = makeTree(d, 9);
-        t = original;
-        swapped.assign(t.nextId(), 0);
-        int internalCount = 0;
-        for (int id : t.preorder()) if (internal(t.find(id))) ++internalCount;
-        score.setOptimal(internalCount);
-        relink();
+    void startDfs() {
+        phase_ = Phase::Dfs;
+        clearMarks();
+        seen_.assign(g_.vertexCount(), 0);
+        order_.clear();
+        stack_.clear();
+        seen_[src_] = 1;
+        order_.push_back(src_);
+        stack_.push(src_);
+        vm_[src_] = Mark::Current;
+        log("DFS starts at " + g_.label(src_));
+        backtrack();
     }
-    void relink() override { t.setLog(&log); original.setLog(nullptr); }
-    const BinaryTree* tree() const override { return &t; }
-    List<std::string> buttons() const override { return {"Auto Mirror"}; }
-    std::string objective() const override { return "Mirror the vault: swap each room's children, bottom-up"; }
-    List<std::string> info() const override {
-        return {"mirror(room) = mirror(left); mirror(right); swap(left, right)",
-                "Only rooms with children need a swap. Work from the bottom up.",
-                "Original inorder: " + joinInts(original.valuesOf(original.inorder())),
-                "Mirror inorder must be the reverse of it."};
+    bool hasUnseenNeighbour(int u) const {
+        for (const Arc& a : g_.adj(u)) if (!seen_[a.to]) return true;
+        return false;
     }
-    NodeDecor decorate(int id) const override {
-        NodeDecor d;
-        if (id < (int)swapped.size() && swapped[id]) { d.mark = Mark::Done; d.badge = "swapped"; d.badgeMark = Mark::Done; }
-        return d;
+    void backtrack() {                                           // pop vertices that have nothing left to explore
+        while (!stack_.empty() && !hasUnseenNeighbour(stack_.top())) {
+            vm_[stack_.top()] = Mark::Visited;
+            stack_.pop();
+        }
+        if (!stack_.empty()) { vm_[stack_.top()] = Mark::Current; return; }
+        phase_ = Phase::Components;
+        clearMarks();
+        for (int v = 0; v < g_.vertexCount(); ++v) vm_[v] = Mark::Visited;
+        log("DFS finished");
     }
-    void clickNode(int id) override {
-        beginAction();
-        if (status != LevelStatus::Playing) return;
-        TreeNode* n = t.find(id);
-        if (!n) return;
-        if (!internal(n)) { penalty(1, 0, "A room without children has nothing to swap."); return; }
-        if (swapped[id]) { penalty(1, 0, "Those children were already swapped."); return; }
-        if (needsSwap(n->left) || needsSwap(n->right)) {
-            penalty(1, 0, "Work bottom-up: mirror the rooms below first.");
+    void dfsClick(int v) {
+        int top = stack_.top();
+        bool ok = false;
+        int edge = -1;
+        for (const Arc& a : g_.adj(top)) if (a.to == v && !seen_[v]) { ok = true; edge = a.edge; break; }
+        if (!ok) {
+            mistake(seen_[v] ? g_.label(v) + " is already visited." : g_.label(v) + " is not a neighbour of " + g_.label(top) + " (top of the stack).");
             return;
         }
-        t.swapChildren(id);
-        swapped[id] = 1;
-        step();
-        if (t.isMirrorOf(original)) win("The vault is a perfect mirror image - the guards are lost.");
-    }
-    void pressButton(const std::string& b) override {
-        if (b != "Auto Mirror") return;
-        useHint();
-        while (status == LevelStatus::Playing && autoStepNoClear()) {}
-    }
-    Hint hint() const override {
-        for (int id : t.postorder())
-            if (needsSwap(t.find(id))) return {"Swap the children of room " + std::to_string(t.find(id)->value) + ".", {id}};
-        return {"", {}};
-    }
-    bool autoStepNoClear() {
-        for (int id : t.postorder())
-            if (needsSwap(t.find(id))) {
-                EventLog keep = log;
-                clickNode(id);
-                for (auto& e : log.events()) keep.add(e);
-                log = keep;
-                return true;
-            }
-        return false;
-    }
-    bool autoStep() override {
-        if (status != LevelStatus::Playing) return false;
-        for (int id : t.postorder())
-            if (needsSwap(t.find(id))) { clickNode(id); return true; }
-        return false;
+        seen_[v] = 1;
+        order_.push_back(v);
+        stack_.push(v);
+        vm_[top] = Mark::Frontier;
+        vm_[v] = Mark::Current;
+        em_[edge] = Mark::Accepted;
+        log("DFS goes " + g_.label(top) + " -> " + g_.label(v) + "; stack " + stackText());
+        backtrack();
     }
 };
 
-} // namespace
+}  // namespace
 
-Box<Level> createAct1Level(const LevelDef& d) {
-    if (d.type == "traversal") return makeBox<TraversalLevel>(d);
-    if (d.type == "reconstruct") return makeBox<ReconstructLevel>(d);
-    if (d.type == "heights") return makeBox<HeightLevel>(d);
-    if (d.type == "lca") return makeBox<LcaLevel>(d);
-    if (d.type == "mirror") return makeBox<MirrorLevel>(d);
-    return nullptr;
-}
+Box<Level> makeRepresentationLevel(const LevelDef& d) { return makeBox<RepresentationLevel>(d); }
+Box<Level> makeTraversalLevel(const LevelDef& d) { return makeBox<TraversalLevel>(d); }

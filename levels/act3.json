@@ -1,29 +1,69 @@
 {
   "act": 3,
-  "actTitle": "The Architect's Wing",
+  "actTitle": "Dig In",
   "levels": [
-    { "id": "3.1", "title": "Read the Badges", "type": "avl_badges", "seed": 1301, "nodes": 11, "minUnbalanced": 3,
-      "mission": "Spot every room whose balance factor is out of range.",
-      "concept": "Balance factor = height(left) - height(right)" },
-    { "id": "3.2", "title": "Manual Repair: Single", "type": "avl_rotate", "seed": 1302, "nodes": 6,
-      "cases": ["LL", "RR", "LL", "RR"],
-      "mission": "Pick the pivot and rotate it by dragging.",
-      "concept": "LL and RR single rotations" },
-    { "id": "3.3", "title": "Manual Repair: Double", "type": "avl_rotate", "seed": 1303, "nodes": 6, "double": true,
-      "cases": ["LR", "RL", "LR", "RL"],
-      "mission": "Identify the case, then perform both rotations.",
-      "concept": "LR and RL double rotations" },
-    { "id": "3.4", "title": "Auto Mode and Prediction", "type": "avl_predict", "seed": 1304, "nodes": 5,
-      "cases": ["None", "LL", "RR", "LR", "RL", "None", "RR"],
-      "mission": "The vault repairs itself. Predict each rotation before it happens.",
-      "concept": "AVL insert with rebalancing" },
-    { "id": "3.5", "title": "Boss: Order-Statistic Heist", "type": "avl_kth", "seed": 1305, "nodes": 15,
-      "ks": [3, 9, 1], "deliveries": [7, 61],
-      "mission": "Steal the k-th most valuable treasure in O(log n) steps.",
-      "concept": "subtreeSize, kth, rank" },
-    { "id": "E", "title": "Endless Survival", "type": "endless", "endless": true, "seed": 4242, "nodes": 5,
-      "interval": 6.0, "minInterval": 1.5, "ramp": 0.93,
-      "mission": "A stream of inserts and deletes. Keep the vault balanced as long as you can.",
-      "concept": "Mixed inserts and deletes, manual rotations" }
+    {
+      "id": "3.1",
+      "title": "Build the Tunnel",
+      "type": "kruskal",
+      "mission": "Connect every district with tunnels at the lowest total cost: process the streets from cheapest to dearest.",
+      "concept": "Kruskal's algorithm with Union-Find",
+      "heatBudget": 10,
+      "penalty": 2,
+      "vertices": [
+        { "label": "A", "x": 90, "y": 300 },
+        { "label": "B", "x": 280, "y": 130 },
+        { "label": "C", "x": 540, "y": 110 },
+        { "label": "D", "x": 280, "y": 470 },
+        { "label": "E", "x": 560, "y": 300 },
+        { "label": "F", "x": 620, "y": 520 },
+        { "label": "G", "x": 900, "y": 300 }
+      ],
+      "edges": [
+        { "from": 0, "to": 1, "weight": 7 },
+        { "from": 0, "to": 3, "weight": 5 },
+        { "from": 1, "to": 2, "weight": 8 },
+        { "from": 1, "to": 3, "weight": 9 },
+        { "from": 1, "to": 4, "weight": 7 },
+        { "from": 2, "to": 4, "weight": 5 },
+        { "from": 3, "to": 4, "weight": 15 },
+        { "from": 3, "to": 5, "weight": 6 },
+        { "from": 4, "to": 5, "weight": 8 },
+        { "from": 4, "to": 6, "weight": 9 },
+        { "from": 5, "to": 6, "weight": 11 }
+      ]
+    },
+    {
+      "id": "3.2",
+      "title": "Power the District",
+      "type": "prim",
+      "mission": "Grow the power grid from the Vault District outwards, always using the cheapest cable that reaches a new district.",
+      "concept": "Prim's algorithm",
+      "source": 0,
+      "heatBudget": 10,
+      "penalty": 2,
+      "vertices": [
+        { "label": "A", "x": 90, "y": 300 },
+        { "label": "B", "x": 290, "y": 130 },
+        { "label": "C", "x": 470, "y": 300 },
+        { "label": "D", "x": 290, "y": 470 },
+        { "label": "E", "x": 660, "y": 130 },
+        { "label": "F", "x": 660, "y": 470 },
+        { "label": "G", "x": 900, "y": 300 }
+      ],
+      "edges": [
+        { "from": 0, "to": 1, "weight": 2 },
+        { "from": 0, "to": 2, "weight": 6 },
+        { "from": 1, "to": 2, "weight": 3 },
+        { "from": 1, "to": 3, "weight": 5 },
+        { "from": 2, "to": 3, "weight": 4 },
+        { "from": 2, "to": 4, "weight": 7 },
+        { "from": 3, "to": 4, "weight": 1 },
+        { "from": 3, "to": 5, "weight": 8 },
+        { "from": 4, "to": 6, "weight": 9 },
+        { "from": 5, "to": 6, "weight": 3 },
+        { "from": 4, "to": 5, "weight": 6 }
+      ]
+    }
   ]
 }

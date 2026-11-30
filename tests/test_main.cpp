@@ -1,6 +1,5 @@
 // Test runner. Usage:  vault_tests [report.md]
 // Prints results to stdout and (optionally) writes a Markdown test report with input, expected and actual output per test.
-#include <ctime>
 #include <fstream>
 #include <iostream>
 #include "TestFramework.h"
@@ -17,7 +16,6 @@ struct Row {
     std::string area, name, input, expected, actual;
     bool ok = true;
     std::string msg;
-    double ms = 0;
 };
 
 static std::string cell(const std::string& s) {                    // keep Markdown table cells on one line
@@ -42,7 +40,6 @@ int main(int argc, char** argv) {
     int passed = 0, failed = 0;
     List<Row> rows;
     for (auto& t : runner.tests) {
-        clock_t t0 = clock();
         Row row;
         row.area = t.area;
         row.name = t.name;
@@ -60,7 +57,6 @@ int main(int argc, char** argv) {
         }
         row.expected = ctx.expected;
         row.actual = ctx.actual;
-        row.ms = 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC;
         (row.ok ? passed : failed)++;
         std::cout << (row.ok ? "[PASS] " : "[FAIL] ") << t.area << " :: " << t.name;
         if (!row.ok) std::cout << "\n       " << row.msg;

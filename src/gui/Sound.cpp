@@ -324,7 +324,7 @@ void SoundSystem::toggleMute() {
 #else   // built without audio: every call is a no-op
 
 struct SoundSystem::Impl {};
-SoundSystem::SoundSystem() {}
+SoundSystem::SoundSystem() { impl_ = nullptr; sirenOn_ = false; }          // (touches the fields so the silent build has no unused-field warning)
 SoundSystem::~SoundSystem() {}
 void SoundSystem::start(const std::string&) {}
 bool SoundSystem::musicPlaying() const { return false; }

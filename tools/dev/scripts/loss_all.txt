@@ -1,0 +1,412 @@
+wait 20
+print ===== LOSS TEST 1.1 =====
+open 1.1
+wait 30
+button 0
+info
+button 0
+info
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+button 0
+wait 130
+info
+shot shots/loss_1_1.png
+print ===== LOSS TEST 1.2 =====
+open 1.2
+wait 30
+vertex I
+info
+vertex I
+info
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+vertex I
+wait 130
+info
+shot shots/loss_1_2.png
+print ===== LOSS TEST 2.1 =====
+open 2.1
+wait 30
+vertex H
+info
+vertex H
+info
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+vertex H
+wait 130
+info
+shot shots/loss_2_1.png
+print ===== LOSS TEST 2.2 =====
+open 2.2
+wait 30
+vertex G
+button Run pass
+info
+vertex G
+button Run pass
+info
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+vertex G
+button Run pass
+wait 130
+info
+shot shots/loss_2_2.png
+print ===== LOSS TEST 3.1 =====
+open 3.1
+wait 30
+button Reject
+info
+button Reject
+info
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+button Reject
+wait 130
+info
+shot shots/loss_3_1.png
+print ===== LOSS TEST 3.2 =====
+open 3.2
+wait 30
+edge F G
+info
+edge F G
+info
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+edge F G
+wait 130
+info
+shot shots/loss_3_2.png
+print ===== LOSS TEST 4.1 =====
+open 4.1
+wait 30
+vertex G
+info
+vertex G
+info
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+vertex G
+wait 130
+info
+shot shots/loss_4_1.png
+print ===== LOSS TEST 4.2 =====
+open 4.2
+wait 30
+button Not bipartite
+info
+button Not bipartite
+info
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+button Not bipartite
+wait 130
+info
+shot shots/loss_4_2.png
+print ===== LOSS TEST 5.1 =====
+open 5.1
+wait 30
+button Submit
+info
+button Submit
+info
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+button Submit
+wait 130
+info
+shot shots/loss_5_1.png
+print ===== LOSS TEST 5.2 =====
+open 5.2
+wait 30
+button No more paths
+info
+button No more paths
+info
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+button No more paths
+wait 130
+info
+shot shots/loss_5_2.png
+quit

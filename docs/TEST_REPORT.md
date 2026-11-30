@@ -1,6 +1,6 @@
 # Vault Heist: The Escape Network - Test Report
 
-**Result: 54 passed, 0 failed, 928 assertions.**
+**Result: 54 passed, 0 failed, 925 assertions.**
 
 Every test runs headless (no GUI). "Expected" / "Actual" list the values of the equality checks of the test; tests that
 validate with the independent Validator (invariants such as V-1 edges, topological order, flow conservation) pass only if the
@@ -37,7 +37,7 @@ Validator accepts the result.
 | 27 | Max flow | Classic network (value 23) | 6 vertices, 9 capacity edges | 23; 23 | 23; 23 | PASS |
 | 28 | Max flow | Needs reverse residual edges | 4 vertices, unit capacities | 2 | 2 | PASS |
 | 29 | Max flow | No path from source to sink | sink unreachable | 0 | 0 | PASS |
-| 30 | Randomized | Dijkstra vs Floyd-Warshall, Kruskal vs Prim vs brute force | 60 random graphs | 3; 7; 14; 7; 4; 9; 7; 8; 7; 9; 15; 6; 7; 2; 4; 15; 10; 1; 9; 9; 13; 6; 9 | 3; 7; 14; 7; 4; 9; 7; 8; 7; 9; 15; 6; 7; 2; 4; 15; 10; 1; 9; 9; 13; 6; 9 | PASS |
+| 30 | Randomized | Dijkstra vs Floyd-Warshall, Kruskal vs Prim vs brute force | 60 random graphs | 0; 3; 2; 14; 13; 5; 20; 11; 3; 16; 3; 5; 2; 5; 6; 9; 20; 1; 5; 2; 6; 3 | 0; 3; 2; 14; 13; 5; 20; 11; 3; 16; 3; 5; 2; 5; 6; 9; 20; 1; 5; 2; 6; 3 | PASS |
 | 31 | Randomized | Bridges, topo order, bipartite, flow validated | 60 random rounds | false; false; false; false; false; false; false; false; false; false; false | false; false; false; false; false; false; false; false; false; false; false | PASS |
 | 32 | Evidence | Recorded steps show real state changes | Dijkstra with step recording | 7; [0,3,1,4,7] | 7; [0,3,1,4,7] | PASS |
 | 33 | Campaign | Five acts, ten missions, correct order | levels/act1..5.json | 10; 5; 1.1; 5.2; 2; 1.2 | 10; 5; 1.1; 5.2; 2; 1.2 | PASS |

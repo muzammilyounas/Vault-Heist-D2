@@ -54,6 +54,7 @@ src/game/   Level + Act1..5Levels, LevelManager, ScoreSystem (heat/stars), SaveM
 src/gui/    App (menu, instructions, map, play, result), GraphRenderer, CityScene, widgets, characters  - the only SFML code
 levels/     act1..5.json (graphs with fixed coordinates, parameters)
 tests/      headless tests;  tools/evidence.cpp  execution evidence generator
+tools/dev/  developer-only script driver (built only with -DVH_DEV; plays the real GUI from a script and takes screenshots; not part of the game)
 docs/       TEST_REPORT.md, EXECUTION_EVIDENCE.md, ADDING_LEVELS.md
 ```
 Modules of the brief: Graph, GraphAlgorithms, LevelManager, Renderer (`GraphRenderer`), StatePanel (the panel of each `Level`), ScoreManager (`ScoreSystem`), Validator,

@@ -7,9 +7,6 @@
 #include "Theme.h"
 #include "UiKit.h"
 
-namespace {
-const float kHeatBarHeight = 22.f;
-}
 
 App::App() : save_("savegame.txt") {
     win_.create(sf::VideoMode(kW, kH), "Vault Heist: The Escape Network", sf::Style::Titlebar | sf::Style::Close);
@@ -206,7 +203,16 @@ void App::update(double dt) {
 int App::run() {
     while (win_.isOpen()) {
         sf::Event e;
-        while (win_.pollEvent(e)) if (ok_) handle(e); else if (e.type == sf::Event::Closed) win_.close();
+        while (win_.pollEvent(e)) {
+#ifdef VH_DEV
+            if (dev_.active()) { if (e.type == sf::Event::Closed) win_.close(); continue; }      // a script is playing: the real mouse and keyboard are ignored
+#endif
+            if (ok_) handle(e); else if (e.type == sf::Event::Closed) win_.close();
+        }
+#ifdef VH_DEV
+        if (dev_.active()) { dev_.tick(*this); update(1.0 / 60.0); clock_.restart(); }       // fixed time step: every run looks the same
+        else
+#endif
         update(clock_.restart().asSeconds());
         win_.clear(sf::Color(20, 14, 30));
         if (!ok_) {
@@ -215,6 +221,9 @@ int App::run() {
         }
         sound_.beginFrame();
         draw();
+#ifdef VH_DEV
+        dev_.afterDraw(win_);
+#endif
         sound_.endFrame();
         win_.display();
     }
@@ -226,6 +235,9 @@ int App::run() {
 // ---------------------------------------------------------------------------------------------------------------------------
 void App::draw() {
     sf::Vector2f mouse = win_.mapPixelToCoords(sf::Mouse::getPosition(win_));
+#ifdef VH_DEV
+    if (dev_.active()) mouse = dev_.mouse();
+#endif
     if (screen_ == Scr::Menu) drawMenu(mouse);
     else if (screen_ == Scr::Instructions) drawInstructions(mouse);
     else if (screen_ == Scr::Map) drawMap(mouse);

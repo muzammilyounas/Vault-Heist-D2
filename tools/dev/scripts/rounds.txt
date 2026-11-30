@@ -1,0 +1,51 @@
+# multi-round missions with wrong answers in their later phases
+wait 20
+print ===== 2.2 round 1 question: wrong answer (Yes) until the heat meter is full
+open 2.2
+wait 30
+auto 3
+button Yes
+info
+button Yes
+button Yes
+button Yes
+button Yes
+wait 130
+info
+shot shots/r_2_2_loss.png
+print ===== 2.2 round 2: right answer Yes, then a WRONG street, then the right one
+open 2.2
+wait 30
+auto 8
+button Yes
+edge A B
+info
+shot shots/r_2_2_cycle_wrong.png
+auto 1
+info
+wait 130
+shot shots/r_2_2_result.png
+print ===== 4.1 round 2 (cycle): scheduling instead of Impossible, then Impossible too early in round 1
+open 4.1
+wait 30
+button Impossible
+info
+auto 7
+vertex F
+vertex A
+info
+shot shots/r_4_1_cycle_round.png
+button Impossible
+info
+print ===== 4.2 odd cycle round: wrong submit, then right answer
+open 4.2
+wait 30
+auto 3
+info
+shot shots/r_4_2_round2.png
+vertex A
+button Submit
+info
+button Not bipartite
+info
+quit

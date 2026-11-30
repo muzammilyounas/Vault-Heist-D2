@@ -4,7 +4,7 @@
 
 namespace {
 
-const float kPi = 3.14159265f;
+struct Maths { static constexpr float Pi = 3.14159265f; };      // a named constant instead of a global variable
 
 float scaleOf(sf::FloatRect a) {
     float sx = a.width / 1000.f, sy = a.height / 600.f;
@@ -19,7 +19,7 @@ void thickLine(sf::RenderTarget& t, sf::Vector2f a, sf::Vector2f b, float th, sf
     sf::RectangleShape r(sf::Vector2f(len, th));
     r.setOrigin(0.f, th / 2.f);
     r.setPosition(a);
-    r.setRotation(std::atan2(dy, dx) * 180.f / kPi);
+    r.setRotation(std::atan2(dy, dx) * 180.f / Maths::Pi);
     r.setFillColor(c);
     t.draw(r);
 }

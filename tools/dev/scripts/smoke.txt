@@ -1,0 +1,22 @@
+# smoke test: menu -> instructions -> map -> mission 1.1 -> result
+wait 40
+info
+shot shots/01_menu.png
+button #help
+wait 40
+shot shots/02_instructions.png
+key Escape
+wait 30
+button #start
+wait 40
+info
+shot shots/03_map.png
+button 1.1
+wait 40
+info
+shot shots/04_play_1_1.png
+autoall
+wait 120
+info
+shot shots/05_result_1_1.png
+quit

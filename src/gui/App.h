@@ -6,6 +6,7 @@
 #include "../game/Level.h"
 #include "../game/LevelManager.h"
 #include "../game/SaveManager.h"
+#include "DevScript.h"
 #include "LogoArt.h"
 #include "Sound.h"
 #include "Widgets.h"
@@ -20,11 +21,19 @@ class App {
 public:
     App();
     int run();
+#ifdef VH_DEV
+    bool devStart(const std::string& scriptPath) { win_.setFramerateLimit(0); return dev_.load(scriptPath); }   // uncapped: the script uses fixed 1/60 s steps     // DEV-ONLY test driver (see DevScript.h)
+#endif
 
 private:
     struct Scr { static constexpr int Menu = 0, Instructions = 1, Map = 2, Play = 3, Result = 4; };
     static constexpr int kW = 1280, kH = 780;
+    static constexpr float kHeatBarHeight = 22.f;
 
+#ifdef VH_DEV
+    friend class DevScript;
+    DevScript dev_;
+#endif
     sf::RenderWindow win_;
     Fonts fonts_;
     SoundSystem sound_;

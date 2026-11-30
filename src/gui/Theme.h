@@ -8,20 +8,21 @@
 // Colour is never the only signal: every Mark also has a glyph and a word.
 // ---------------------------------------------------------------------------
 struct Theme {
-    // Warm "inside the vault" look: brick, torch-light, thick dark ink outlines, flat bright fills
-    static sf::Color Background() { return sf::Color(46, 26, 30); }
-    static sf::Color SkyTop() { return sf::Color(34, 18, 24); }
-    static sf::Color Ink() { return sf::Color(22, 13, 13); }             // cartoon outline
+    // D2 look (decided with the user, 2026-11-30): MIDNIGHT INDIGO for the present.  Brown (the warm vault look of D1) now only appears in the flashback.
+    // Gold, cream text and thick dark ink outlines are the signature that ties D2 to D1.
+    static sf::Color Background() { return sf::Color(20, 18, 44); }
+    static sf::Color SkyTop() { return sf::Color(14, 12, 34); }
+    static sf::Color Ink() { return sf::Color(10, 8, 24); }             // cartoon outline
     static sf::Color Moon() { return sf::Color(255, 243, 176); }
-    static sf::Color Panel() { return sf::Color(98, 62, 50); }
-    static sf::Color PanelDeep() { return sf::Color(52, 30, 32, 240); }   // dark inset panels (canvas, array, tooltips)
-    static sf::Color PanelEdge() { return sf::Color(22, 13, 13); }
-    static sf::Color Text() { return sf::Color(253, 245, 226); }
-    static sf::Color Dim() { return sf::Color(226, 200, 164); }
+    static sf::Color Panel() { return sf::Color(58, 50, 112); }
+    static sf::Color PanelDeep() { return sf::Color(26, 24, 62, 242); }   // dark inset panels (canvas, array, tooltips)
+    static sf::Color PanelEdge() { return sf::Color(10, 8, 24); }
+    static sf::Color Text() { return sf::Color(246, 244, 255); }
+    static sf::Color Dim() { return sf::Color(190, 186, 228); }
     static sf::Color Gold() { return sf::Color(255, 200, 61); }
     static sf::Color Red() { return sf::Color(255, 90, 78); }
     static sf::Color Room() { return sf::Color(142, 155, 176); }         // steel safe
-    static sf::Color Edge() { return sf::Color(22, 13, 13); }
+    static sf::Color Edge() { return sf::Color(10, 8, 24); }
     static sf::Color Error() { return sf::Color(255, 104, 92); }
     static sf::Color Ok() { return sf::Color(120, 220, 130); }
     static sf::Color Balanced() { return sf::Color(96, 204, 116); }

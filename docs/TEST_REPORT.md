@@ -1,6 +1,6 @@
 # Vault Heist: The Escape Network - Test Report
 
-**Result: 54 passed, 0 failed, 925 assertions.**
+**Result: 60 passed, 0 failed, 975 assertions.**
 
 Every test runs headless (no GUI). "Expected" / "Actual" list the values of the equality checks of the test; tests that
 validate with the independent Validator (invariants such as V-1 edges, topological order, flow conservation) pass only if the
@@ -40,25 +40,31 @@ Validator accepts the result.
 | 30 | Randomized | Dijkstra vs Floyd-Warshall, Kruskal vs Prim vs brute force | 60 random graphs | 0; 3; 2; 14; 13; 5; 20; 11; 3; 16; 3; 5; 2; 5; 6; 9; 20; 1; 5; 2; 6; 3 | 0; 3; 2; 14; 13; 5; 20; 11; 3; 16; 3; 5; 2; 5; 6; 9; 20; 1; 5; 2; 6; 3 | PASS |
 | 31 | Randomized | Bridges, topo order, bipartite, flow validated | 60 random rounds | false; false; false; false; false; false; false; false; false; false; false | false; false; false; false; false; false; false; false; false; false; false | PASS |
 | 32 | Evidence | Recorded steps show real state changes | Dijkstra with step recording | 7; [0,3,1,4,7] | 7; [0,3,1,4,7] | PASS |
-| 33 | Campaign | Five acts, ten missions, correct order | levels/act1..5.json | 10; 5; 1.1; 5.2; 2; 1.2 | 10; 5; 1.1; 5.2; 2; 1.2 | PASS |
-| 34 | Campaign | Perfect play clears every mission with 3 stars | 10 levels, autoPlay | 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3 | 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3 | PASS |
-| 35 | Campaign | Run (guided) clears every mission but earns 1 star | 10 levels, run() | 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1 | 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1 | PASS |
-| 36 | Campaign | Restart restores the initial state | level 2.1 after 2 steps | 0; 0; Click the UNSETTLED vertex with the smallest tentative distance. The game relaxes... | 0; 0; Click the UNSETTLED vertex with the smallest tentative distance. The game relaxes... | PASS |
-| 37 | Scoring | Heat capacity formula and star rules | ScoreState with route / selection budgets | 17; 13; 3; 2; 1; 1; 1; 0; 10; 3; 2; 1; 0 | 17; 13; 3; 2; 1; 1; 1; 0; 10; 3; 2; 1; 0 | PASS |
-| 38 | Scoring | Dijkstra heat equals route cost, capacity ceil(1.5x)+2 | level 2.1 | true; 19; 31; 19; 19; 3 | true; 19; 31; 19; 19; 3 | PASS |
-| 39 | Scoring | Mistakes cost heat and stars | 2.1: 1 and 2 wrong clicks | 1; 2; 1; 2; 1 | 1; 2; 1; 2; 1 | PASS |
-| 40 | Scoring | Wrong street in the route phase is a mistake | 2.1 route click on a non-neighbour | 1; 2 | 1; 2 | PASS |
-| 41 | Scoring | Exhausted heat budget loses the level | 3.1 rejecting every edge | 2; 0; 0 | 2; 0; 0 | PASS |
-| 42 | Missions | 1.1 representation questions | wrong then right answers | 1; 1; 2 | 1; 1; 2 | PASS |
-| 43 | Missions | 1.2 BFS / DFS follow the real algorithms | BFS order from the algorithm module | 1; 1; 2; 1 | 1; 1; 2; 1 | PASS |
-| 44 | Missions | 2.2 negative weights are never changed | level 2.2, both rounds | 1; 3; 6; 7; 8; 5; -4; -3; 9; -2; 7; -2; -1; 2 | 1; 3; 6; 7; 8; 5; -4; -3; 9; -2; 7; -2; -1; 2 | PASS |
-| 45 | Missions | 2.2 pass prediction and cycle question | wrong prediction, wrong cycle answer | 1; 2 | 1; 2 | PASS |
-| 46 | Missions | 3.1 Kruskal decisions end at MST weight 39 | wrong Reject then perfect play | 1; 1; 39; 39 | 1; 1; 39; 39 | PASS |
-| 47 | Missions | 3.2 Prim rejects non-crossing and non-cheapest edges | edges E-F and A-C | 1; 2; 1 | 1; 2; 1 | PASS |
-| 48 | Missions | 4.1 topological sort rules | C before its prerequisites; Impossible on a DAG | 1; 2; 1 | 1; 2; 1 | PASS |
-| 49 | Missions | 4.2 bipartite rules | Not bipartite on a bipartite graph; empty submit | 1; 2; 1 | 1; 2; 1 | PASS |
-| 50 | Missions | 5.1 bridges submit and assist cap | wrong selection, reveal, correct | 1; true; 1; 1 | 1; true; 1; 1 | PASS |
-| 51 | Missions | 5.2 flow path rules (shortest augmenting path) | A-B-D-F, then a 5-edge path | 1; 2; 2; 12/16; 1 | 1; 2; 2; 12/16; 1 | PASS |
-| 52 | Missions | 5.2 a longer augmenting path is refused | A-B-D-C-E-F | 1; 0/16 | 1; 0/16 | PASS |
-| 53 | Save | Progress file round trip | 3 records, reload | 2; 3; 0; 5 | 2; 3; 0; 5 | PASS |
-| 54 | Evidence | State panel and history change during a run | 2.1 steps | validator accepts | accepted | PASS |
+| 33 | Story | story.json is complete and matches the campaign | levels/story.json + 10 missions | 3; 5; 5; 10 | 3; 5; 5; 10 | PASS |
+| 34 | Story | Lookups by mission id and act number | mission 2.2 / 5.2 / 9.9, act 2 / 5 / 6 | Bellman-Ford; O(V*E^2).; 1; VEX: | Bellman-Ford; O(V*E^2).; 1; VEX: | PASS |
+| 35 | Story | Missing or incomplete story files are reported | no file; 3-panel intro | validator accepts | accepted | PASS |
+| 36 | Campaign | Five acts, ten missions, correct order | levels/act1..5.json | 10; 5; 1.1; 5.2; 2; 1.2 | 10; 5; 1.1; 5.2; 2; 1.2 | PASS |
+| 37 | Campaign | Perfect play clears every mission with 3 stars | 10 levels, autoPlay | 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3 | 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3; 1; 0; 3 | PASS |
+| 38 | Campaign | Run (guided) clears every mission but earns 1 star | 10 levels, run() | 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1 | 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1; 1 | PASS |
+| 39 | Campaign | Restart restores the initial state | level 2.1 after 2 steps | 0; 0; Click the UNSETTLED vertex with the smallest tentative distance. The game relaxes... | 0; 0; Click the UNSETTLED vertex with the smallest tentative distance. The game relaxes... | PASS |
+| 40 | Scoring | Heat capacity formula and star rules | ScoreState with route / selection budgets | 17; 13; 3; 2; 1; 1; 1; 0; 10; 3; 2; 1; 0 | 17; 13; 3; 2; 1; 1; 1; 0; 10; 3; 2; 1; 0 | PASS |
+| 41 | Scoring | Dijkstra heat equals route cost, capacity ceil(1.5x)+2 | level 2.1 | true; 19; 31; 19; 19; 3 | true; 19; 31; 19; 19; 3 | PASS |
+| 42 | Scoring | Mistakes cost heat and stars | 2.1: 1 and 2 wrong clicks | 1; 2; 1; 2; 1 | 1; 2; 1; 2; 1 | PASS |
+| 43 | Scoring | Wrong street in the route phase is a mistake | 2.1 route click on a non-neighbour | 1; 2 | 1; 2 | PASS |
+| 44 | Scoring | Exhausted heat budget loses the level | 3.1 rejecting every edge | 2; 0; 0 | 2; 0; 0 | PASS |
+| 45 | Missions | 1.1 representation questions | wrong then right answers | 1; 1; 2 | 1; 1; 2 | PASS |
+| 46 | Missions | 1.2 BFS / DFS follow the real algorithms | BFS order from the algorithm module | 1; 1; 2; 1 | 1; 1; 2; 1 | PASS |
+| 47 | Missions | 2.2 negative weights are never changed | level 2.2, both rounds | 1; 3; 6; 7; 8; 5; -4; -3; 9; -2; 7; -2; -1; 2 | 1; 3; 6; 7; 8; 5; -4; -3; 9; -2; 7; -2; -1; 2 | PASS |
+| 48 | Missions | 2.2 pass prediction and cycle question | wrong prediction, wrong cycle answer | 1; 2 | 1; 2 | PASS |
+| 49 | Missions | 3.1 Kruskal decisions end at MST weight 39 | wrong Reject then perfect play | 1; 1; 39; 39 | 1; 1; 39; 39 | PASS |
+| 50 | Missions | 3.2 Prim rejects non-crossing and non-cheapest edges | edges E-F and A-C | 1; 2; 1 | 1; 2; 1 | PASS |
+| 51 | Missions | 4.1 topological sort rules | C before its prerequisites; Impossible on a DAG | 1; 2; 1 | 1; 2; 1 | PASS |
+| 52 | Missions | 4.2 bipartite rules | Not bipartite on a bipartite graph; empty submit | 1; 2; 1 | 1; 2; 1 | PASS |
+| 53 | Missions | 5.1 bridges submit and assist cap | wrong selection, reveal, correct | 1; true; 1; 1 | 1; true; 1; 1 | PASS |
+| 54 | Missions | 5.2 flow path rules (shortest augmenting path) | A-B-D-F, then a 5-edge path | 1; 2; 2; 12/16; 1 | 1; 2; 2; 12/16; 1 | PASS |
+| 55 | Missions | 5.2 a longer augmenting path is refused | A-B-D-C-E-F | 1; 0/16 | 1; 0/16 | PASS |
+| 56 | Cheats | Ghost mode freezes heat, smoke bomb resets it, both cap the stars | 3.1 and 2.1 | 0; 0; 0; 2; 1; 1 | 0; 0; 0; 2; 1; 1 | PASS |
+| 57 | Save | Act intro slide is remembered once per act | act 2 seen, reload, reset | validator accepts | accepted | PASS |
+| 58 | Save | Gem shop: buy, equip, save and reload | 6 stars, outfit | 1; 6; 2; 0; 2; 1; 3 | 1; 6; 2; 0; 2; 1; 3 | PASS |
+| 59 | Save | Progress file round trip | 3 records, reload | 2; 3; 0; 5 | 2; 3; 0; 5 | PASS |
+| 60 | Evidence | State panel and history change during a run | 2.1 steps | validator accepts | accepted | PASS |

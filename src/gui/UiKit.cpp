@@ -333,3 +333,19 @@ void Ui::gemAltar(sf::RenderTarget& t, sf::Vector2f b, float s, double time) {
     Cartoon::spiky(t, sf::Vector2f(g.x + 30.f * s, g.y - 28.f * s), (6.f + 7.f * tw) * s, 1.8f * s, 4, C(255, 246, 214), 0.f);
     Cartoon::spiky(t, sf::Vector2f(g.x - 34.f * s, g.y + 18.f * s), (4.f + 6.f * (1.f - tw)) * s, 1.4f * s, 4, C(255, 246, 214), 0.f);
 }
+
+void Ui::plank(sf::RenderTarget& w, const Fonts& f, sf::FloatRect r, const std::string& label, bool hot, bool primary, unsigned size, bool enabled) {
+    if (!enabled) {                                                          // a dimmed plate: nothing to click
+        float rr = r.height / 2.f > 16.f ? 16.f : r.height / 2.f;
+        drawRoundRect(w, r, rr, sf::Color(20, 20, 44), sf::Color(90, 84, 110), 2.f);
+        drawInkText(w, f.ui(), label, r.left + r.width / 2.f, r.top + r.height / 2.f - (float)size * 0.66f, size, sf::Color(120, 116, 150), 0.f, true);
+        return;
+    }
+    float rad = r.height / 2.f > 16.f ? 16.f : r.height / 2.f;
+    drawRoundRect(w, sf::FloatRect(r.left, r.top + 4.f, r.width, r.height), rad, Theme::Ink(), sf::Color::Transparent);
+    sf::Color fill = primary ? (hot ? sf::Color(255, 220, 110) : Theme::Gold()) : (hot ? sf::Color(52, 56, 120) : sf::Color(24, 26, 66));
+    drawRoundRect(w, r, rad, fill, hot || primary ? sf::Color(255, 226, 140) : sf::Color(200, 160, 60), 3.f);
+    drawRoundRect(w, sf::FloatRect(r.left + 8.f, r.top + 4.f, r.width - 16.f, r.height * 0.2f), r.height * 0.1f, sf::Color(255, 255, 255, primary ? 70 : 22), sf::Color::Transparent);
+    drawInkText(w, f.ui(), label, r.left + r.width / 2.f, r.top + r.height / 2.f - (float)size * 0.66f, size, primary ? sf::Color(60, 36, 12) : Theme::Text(), primary ? 0.f : 2.f, true);
+}
+

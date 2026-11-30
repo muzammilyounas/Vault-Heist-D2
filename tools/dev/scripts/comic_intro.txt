@@ -1,0 +1,49 @@
+wait 30
+info
+shot shots/c_menu.png
+button #intro
+wait 20
+info
+wait 60
+shot shots/c_p1_early.png
+wait 110
+shot shots/c_p1_late.png
+info
+key Space
+key Space
+wait 45
+wait 60
+shot shots/c_p2_early.png
+wait 110
+shot shots/c_p2_late.png
+info
+key Space
+key Space
+wait 45
+wait 60
+shot shots/c_p3_early.png
+wait 110
+shot shots/c_p3_late.png
+info
+key Space
+key Space
+wait 45
+wait 60
+shot shots/c_p4_early.png
+wait 110
+shot shots/c_p4_late.png
+info
+key Space
+key Space
+wait 45
+wait 60
+shot shots/c_p5_early.png
+wait 110
+shot shots/c_p5_late.png
+info
+key Space
+key Space
+wait 45
+wait 30
+info
+quit

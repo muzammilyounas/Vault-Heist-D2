@@ -1,0 +1,25 @@
+# the act intro slide plays once per act: first mission of the act yes, retry / second mission no, then again after a restart of the game? (see savegame)
+wait 30
+button #start
+wait 20
+key Escape
+wait 60
+info
+button 1.1
+wait 40
+info
+key Escape
+wait 60
+info
+key Escape
+wait 40
+button 1.1
+wait 40
+info
+award 1.1 2
+key Escape
+wait 30
+button 1.2
+wait 40
+info
+quit

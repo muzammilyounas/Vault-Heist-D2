@@ -1,0 +1,51 @@
+# shop + cheat codes: menu, cheat list, typing codes in a mission, shop purchase / equip
+wait 40
+shot shots/sc_menu.png
+info
+button #cheats
+wait 40
+shot shots/sc_cheatlist.png
+info
+button #back
+wait 30
+type OPENALL
+wait 20
+shot shots/sc_openall.png
+button #start
+wait 30
+info
+open 2.1
+wait 20
+type GHOSTMODE
+wait 10
+vertex A
+info
+type SMOKEBOMB
+info
+shot shots/sc_ghost.png
+autoall
+wait 30
+info
+button #map
+wait 20
+button #back
+wait 20
+award 1.1 3
+award 1.2 3
+award 2.1 3
+button #shop
+wait 60
+shot shots/sc_shop.png
+button #buy1
+wait 30
+button #sw12
+wait 20
+button #buy2
+button #sw23
+wait 40
+shot shots/sc_shop2.png
+info
+button #back
+wait 40
+shot shots/sc_menu2.png
+quit

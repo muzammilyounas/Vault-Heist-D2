@@ -1,0 +1,46 @@
+# the ending: finale comic (5 panels), credits, then the notebook screen
+wait 20
+award 1.1 3
+award 1.2 2
+award 2.1 3
+button #preview
+wait 20
+button #pv8
+wait 200
+shot shots/fin1.png
+key Space
+key Space
+wait 200
+shot shots/fin2.png
+key Space
+key Space
+wait 200
+shot shots/fin3.png
+key Space
+key Space
+wait 200
+shot shots/fin4.png
+key Space
+key Space
+wait 200
+shot shots/fin5.png
+info
+wait 600
+shot shots/credits1.png
+info
+key Escape
+wait 30
+info
+button #back
+wait 20
+button #notebook
+wait 40
+shot shots/nb1.png
+button #nb1
+wait 10
+shot shots/nb2.png
+button #nb5
+wait 10
+shot shots/nb3.png
+info
+quit

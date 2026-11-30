@@ -28,6 +28,7 @@ bool DevScript::load(const std::string& path) {
         cmds_.push_back(c);
     }
     active_ = true;
+    std::cout << std::unitbuf;                                // flush every line at once (so a crash does not swallow the log)
     return true;
 }
 
@@ -55,13 +56,14 @@ void DevScript::afterDraw(sf::RenderWindow& win) {
     shotPath_.clear();
 }
 
-void DevScript::clickAt(App& app, sf::Vector2f p) {
+void DevScript::clickAt(App& app, sf::Vector2f p) {         // p in GAME coordinates: converted to a window pixel, like a real click
     mouse_ = p;
+    sf::Vector2i px = app.win_.mapCoordsToPixel(p);
     sf::Event e;
     e.type = sf::Event::MouseButtonPressed;
     e.mouseButton.button = sf::Mouse::Left;
-    e.mouseButton.x = (int)p.x;
-    e.mouseButton.y = (int)p.y;
+    e.mouseButton.x = px.x;
+    e.mouseButton.y = px.y;
     app.handle(e);
 }
 
@@ -72,13 +74,28 @@ bool DevScript::exec(App& app, const Cmd& c) {
     if (cmd == "quit") { app.win_.close(); pc_ = cmds_.size(); return true; }
     if (cmd == "print") { std::cout << c.rest << "\n"; return false; }
     if (cmd == "info") { info(app); return false; }
-    if (cmd == "click") { clickAt(app, sf::Vector2f((float)num(c, 1), (float)num(c, 2))); return false; }
+    if (cmd == "click") { clickAt(app, sf::Vector2f((float)num(c, 1), (float)num(c, 2))); return false; }         // game coordinates (1280 x 780)
+    if (cmd == "clickpx") {                                                                                         // a raw window pixel (to test resized windows)
+        sf::Event e;
+        e.type = sf::Event::MouseButtonPressed;
+        e.mouseButton.button = sf::Mouse::Left;
+        e.mouseButton.x = num(c, 1);
+        e.mouseButton.y = num(c, 2);
+        mouse_ = app.logical(num(c, 1), num(c, 2));
+        app.handle(e);
+        return false;
+    }
+    if (cmd == "resize") { app.win_.setSize(sf::Vector2u((unsigned)num(c, 1, 1280), (unsigned)num(c, 2, 780))); app.applyView(); return false; }
+    if (cmd == "fullscreen") { app.toggleFullscreen(); return false; }
     if (cmd == "move") { mouse_ = sf::Vector2f((float)num(c, 1), (float)num(c, 2)); return false; }
     if (cmd == "key") {
         std::string k = word(c, 1);
         sf::Event e;
         e.type = sf::Event::KeyPressed;
-        e.key.code = k == "Escape" ? sf::Keyboard::Escape : k == "Space" ? sf::Keyboard::Space : k == "R" ? sf::Keyboard::R : sf::Keyboard::F2;
+        e.key.code = k == "Escape" ? sf::Keyboard::Escape : k == "Space" ? sf::Keyboard::Space : k == "R" ? sf::Keyboard::R :
+                     k == "Right" ? sf::Keyboard::Right : k == "Return" ? sf::Keyboard::Return : k == "M" ? sf::Keyboard::M : sf::Keyboard::Unknown;
+        if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z') e.key.code = (sf::Keyboard::Key)(sf::Keyboard::A + (k[0] - 'A'));        // any capital letter (H = hint ...)
+        if (k.size() >= 2 && k[0] == 'F' && k[1] >= '0' && k[1] <= '9') e.key.code = (sf::Keyboard::Key)(sf::Keyboard::F1 + (std::atoi(k.c_str() + 1) - 1));       // F1 .. F12
         app.handle(e);
         return false;
     }
@@ -94,7 +111,21 @@ bool DevScript::exec(App& app, const Cmd& c) {
         std::cout << "[dev] no button '" << name << "' on this screen\n";
         return false;
     }
+    if (cmd == "type") {                                                  // type letters (cheat codes): TEXT
+        for (size_t i = 0; i < c.rest.size(); ++i) {
+            char ch = c.rest[i];
+            if (ch < 'A' || ch > 'Z') continue;
+            sf::Event e;
+            e.type = sf::Event::KeyPressed;
+            e.key.code = (sf::Keyboard::Key)(sf::Keyboard::A + (ch - 'A'));
+            app.handle(e);
+        }
+        return false;
+    }
     if (cmd == "open") { app.startLevel(word(c, 1)); return false; }
+    if (cmd == "creditsat") { app.creditsAge_ = (double)num(c, 1, 0); return false; }
+    if (cmd == "grade") { app.introGrade_ = num(c, 1, 0) % IntroGrade::Count; return false; }                       // colour grade of the comics
+    if (cmd == "cutscene") { app.startActScene(num(c, 1, 1), ""); return false; }          // play the cutscene of act N (then back to the map)
     if (cmd == "award") { app.save_.record(word(c, 1), num(c, 2, 3)); return false; }
     if (cmd == "vertex" || cmd == "edge") {
         if (!app.level_) { std::cout << "[dev] no mission is open\n"; return false; }
@@ -129,14 +160,15 @@ bool DevScript::exec(App& app, const Cmd& c) {
 
 void DevScript::info(App& app) const {
     std::string scr = app.screen_ == App::Scr::Menu ? "menu" : app.screen_ == App::Scr::Instructions ? "instructions" :
-                      app.screen_ == App::Scr::Map ? "map" : app.screen_ == App::Scr::Play ? "play" : "result";
+                      app.screen_ == App::Scr::Map ? "map" : app.screen_ == App::Scr::Play ? "play" : app.screen_ == App::Scr::Comic ? "comic" : app.screen_ == App::Scr::Preview ? "preview" : app.screen_ == App::Scr::Notebook ? "notebook" : app.screen_ == App::Scr::Credits ? "credits" : app.screen_ == App::Scr::Shop ? "shop" : app.screen_ == App::Scr::Cheats ? "cheats" : "result";
     std::cout << "[info] screen=" << scr;
+    if (app.screen_ == App::Scr::Comic) std::cout << " panel=" << app.comic_.panel() + 1 << "/" << app.comic_.panelCount() << (app.comic_.running() ? "" : " (over)");
     if (app.level_) {
         const Level& L = *app.level_;
         std::string st = L.status == LevelStatus::Playing ? "playing" : L.status == LevelStatus::Won ? "WON" : "LOST";
         std::cout << " mission=" << L.def.id << " status=" << st << " heat=" << L.score.heat << "/" << L.score.capacity
                   << " mistakes=" << L.score.mistakes << " actions=" << L.actions << " stars=" << L.stars()
-                  << (L.score.assisted ? " (assisted)" : "") << (app.running_ ? " RUNNING" : "");
+                  << (L.score.assisted ? " (assisted)" : "") << (L.score.cheated ? " (cheated)" : "") << (app.running_ ? " RUNNING" : "");
         std::cout << "\n  phase: " << L.phaseTitle() << "\n  objective: " << L.objective();
         if (!L.message.empty()) std::cout << "\n  message" << (L.messageIsError ? " (error)" : "") << ": " << L.message;
         List<std::string> p = L.panel();

@@ -13,13 +13,18 @@ class App;
 //     ./tools/dev/run_script.sh tools/dev/scripts/smoke.txt
 // One command per line; a line that starts with '#' is a comment.  N counts frames (60 = one second).
 //   wait N                 pause the script for N frames (screens fade in for about 21 frames)
-//   click X Y              left click at window pixel (X, Y)           move X Y   put the (virtual) mouse there for hover effects
+//   click X Y              left click at game position (X, Y) of the 1280 x 780 space      move X Y   hover there
+//   clickpx X Y            left click at a raw WINDOW pixel (to test resized windows)      resize W H   |   fullscreen   (toggle)
 //   button NAME            click the button whose id or label is NAME  (e.g. #start, 2.1, Submit, Run, Step, Restart)
-//   key NAME               Escape | Space | R | F2
+//   key NAME               Escape | Space | Right | Return | R | M | F1 .. F12
 //   open ID                start mission ID directly (ignores the unlock rule; for testing)
+//   menustyle N | playbg 0/1   main menu look (0 bank, 1 police HQ, 2 sirens) / the act building behind the graph
+//   grade N                colour grade of the flashback / intro comics (0 split, 1 sepia, 2 midnight, 3 noir green, 4 siren red, 5 spot colour)
+//   cutscene N             play the cutscene of act N (afterwards: the map)
 //   vertex LABEL           click the district with that label (through the normal click path)
 //   edge FROM TO           click the street between two districts, e.g. edge A B
 //   auto [N]               the perfect player makes N correct moves (default 1)       autoall   play until the mission is over
+//   type LETTERS           type capital letters as key presses (cheat codes, e.g. type GHOSTMODE)
 //   award ID STARS         record stars for a mission in memory (to see completion on the map; savegame in the work folder only)
 //   shot FILE              save a PNG of the window                    info   print screen / mission / heat / objective / panel as text
 //   print TEXT             echo a line                                 quit   close the game

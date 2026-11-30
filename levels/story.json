@@ -1,0 +1,183 @@
+{
+  "flashback": [
+    "LAST NIGHT, BOB CRACKED A VAULT WHOSE ROOMS GREW LIKE A TREE!",
+    "HE BALANCED ITS TREES, SORTED THE LOOT AND OUTSMARTED THE LAZY ARCHITECT!",
+    "BUT THE VAULT HAD ONE LAST TRICK: A SILENT ALARM!"
+  ],
+  "intro": [
+    "THE NEXT EVENING, BOB WATCHES THE NEWS... ABOUT HIMSELF!",
+    "BUT THEN INSPECTOR VEX TAKES THE MICROPHONE: NOBODY LEAVES THE CITY!",
+    "NOW THE WHOLE CITY IS LOCKED DOWN, AND EVERY STREET HAS A GUARD!",
+    "BOB PEEKS THROUGH THE BLINDS: ROADBLOCKS, SEARCHLIGHTS AND SIRENS!",
+    "BOB HAS A SACK, A MAP AND TEN STREETS TO SURVIVE. THE ESCAPE NETWORK!"
+  ],
+  "finale": [
+    "THE PLANE ROLLS DOWN THE RUNWAY. VEX RUNS AFTER IT, WAVING HIS HAT!",
+    "BOB LEANS OUT OF THE DOOR: 'THANKS FOR THE ROUTES, INSPECTOR!'",
+    "AND THE LOOT? STILL SORTED, SMALLEST TO LARGEST. HEAP SORT NEVER LOSES!",
+    "SOMEWHERE, THE LAZY ARCHITECT IS ALREADY DRAWING A NEW CITY...",
+    "THE END... OR IS IT?"
+  ],
+  "credits": {
+    "title": "THE ESCAPE NETWORK",
+    "lines": [
+      "A GAME BY",
+      "Muzammil Younas",
+      "Tayyab Ahmed",
+      "BUILT WITH C++17 AND SFML",
+      "EVERY ALGORITHM WRITTEN FROM SCRATCH",
+      "MUSIC",
+      "Bob the Robber - What Was That Noise",
+      "THANKS FOR PLAYING!"
+    ]
+  },
+  "acts": [
+    {
+      "act": 1,
+      "cutscene": [
+        "BOB SLIPS OUT OF THE VAULT DISTRICT. FIRST RULE OF RUNNING: KNOW YOUR MAP!"
+      ],
+      "taunt": "VEX: YOU CAN'T HIDE ON A MAP I KNOW BY HEART!"
+    },
+    {
+      "act": 2,
+      "cutscene": [
+        "SIRENS! A POLICE CAR IS ON HIS TAIL. THE CHEAPEST ROUTE IS THE ONLY ROUTE."
+      ],
+      "taunt": "VEX: THAT WAS A WRONG TURN, BOB. THE SIREN SAYS THANK YOU!"
+    },
+    {
+      "act": 3,
+      "cutscene": [
+        "UNDER THE BRIDGE THERE IS AN OLD TUNNEL. BOB DIGS: NO LOOPS, NO WASTE!"
+      ],
+      "taunt": "VEX: A WASTED TUNNEL IS A TUNNEL I CAN FIND!"
+    },
+    {
+      "act": 4,
+      "cutscene": [
+        "THE SITE IS FULL OF JOBS AND CREWS. EVERY JOB NEEDS ANOTHER JOB FIRST!"
+      ],
+      "taunt": "VEX: YOUR CREW IS ARGUING, BOB. I CAN HEAR IT FROM HERE!"
+    },
+    {
+      "act": 5,
+      "cutscene": [
+        "THE AIRFIELD AT DAWN. ONE WEAK POINT CAN SINK THE ESCAPE!"
+      ],
+      "taunt": "VEX: ONE STREET TOO FEW, BOB!"
+    }
+  ],
+  "missions": [
+    {
+      "id": "1.1",
+      "bob": "A district directory! Three ways to write the same city.",
+      "dispatch": "Answer the questions and the directory is yours.",
+      "win": "THREE LISTS, ONE CITY. THE LIST IS SMALL, THE MATRIX IS FAST, THE EDGE LIST IS SIMPLE.",
+      "notebook": {
+        "algorithm": "Graph representations",
+        "rule": "Adjacency list: the neighbours of every district. Matrix: one yes/no cell for every pair. Edge list: just the streets.",
+        "complexity": "Space: list O(V+E), matrix O(V^2), edge list O(E)."
+      }
+    },
+    {
+      "id": "1.2",
+      "bob": "BFS spreads like a ripple. DFS dives down one alley. Let's see who finds what.",
+      "dispatch": "Some districts are cut off. Count them. And watch for loops.",
+      "win": "RIPPLE OR DIVE, BOTH TOUCH EVERY DISTRICT ONCE. A LOOP OF STREETS MEANS A CYCLE!",
+      "notebook": {
+        "algorithm": "BFS, DFS, components and cycles",
+        "rule": "BFS uses a queue (layer by layer), DFS a stack (dive, then backtrack). Start again from every unvisited district to count components. Reaching a visited district by another street closes a cycle; a tree has none.",
+        "complexity": "O(V+E) with adjacency lists."
+      }
+    },
+    {
+      "id": "2.1",
+      "bob": "Always settle the closest unsettled district first. Last night's heap makes it quick.",
+      "dispatch": "Reach the Airfield before the guards do.",
+      "win": "THE CLOSEST DISTRICT IS NEVER BEATEN LATER, BECAUSE NO STREET COSTS LESS THAN ZERO.",
+      "notebook": {
+        "algorithm": "Dijkstra",
+        "rule": "Settle the unsettled district with the smallest tentative distance, then relax its streets. Only valid when every weight is non-negative.",
+        "complexity": "O((V+E) log V) with adjacency lists and a binary heap."
+      }
+    },
+    {
+      "id": "2.2",
+      "bob": "The Lazy Architect built these tollbooths. Some of them PAY you!",
+      "dispatch": "Careful. Dijkstra breaks on negative tolls.",
+      "win": "V-1 PASSES FIX EVERY DISTANCE. IF A V-TH PASS STILL IMPROVES ONE, A NEGATIVE LOOP IS REACHABLE: THE ARCHITECT'S TOLLBOOTHS REFUND FOREVER!",
+      "notebook": {
+        "algorithm": "Bellman-Ford",
+        "rule": "Relax every street V-1 times. If a V-th pass still improves a distance, a negative cycle is reachable from the source. A negative cycle the source cannot reach does not matter.",
+        "complexity": "O(V*E)."
+      }
+    },
+    {
+      "id": "3.1",
+      "bob": "Cheapest tunnel first. Skip any that closes a loop.",
+      "dispatch": "Union-Find tells you if two districts are already connected.",
+      "win": "THE CHEAPEST STREET THAT CLOSES NO LOOP IS ALWAYS SAFE. V-1 STREETS, ONE TREE.",
+      "notebook": {
+        "algorithm": "Kruskal with Union-Find",
+        "rule": "Sort the streets by weight and accept one only if its ends are in different sets. The V-1 accepted streets form a minimum spanning tree.",
+        "complexity": "O(E log E) for the sort; Union-Find (path compression, union by rank) is almost constant per street."
+      }
+    },
+    {
+      "id": "3.2",
+      "bob": "Grow the grid from the Vault District, one cheapest cable at a time.",
+      "dispatch": "Only streets that reach a new district count.",
+      "win": "KRUSKAL GROWS A FOREST, PRIM GROWS ONE TREE. BOTH END AT THE SAME TOTAL COST!",
+      "notebook": {
+        "algorithm": "Prim",
+        "rule": "Grow one tree from a start district and always add the cheapest street that leaves the tree.",
+        "complexity": "O(E log V) with a binary heap."
+      }
+    },
+    {
+      "id": "4.1",
+      "bob": "Start with jobs that nothing waits for.",
+      "dispatch": "If every job waits for another, the plan is broken.",
+      "win": "TAKE A JOB WITH NO WAITING JOBS, REMOVE IT, REPEAT. IF JOBS ARE LEFT, THERE IS A CIRCLE: THE PLAN CAN NEVER WORK!",
+      "notebook": {
+        "algorithm": "Kahn topological sort",
+        "rule": "Repeatedly output a task with in-degree 0 and remove its outgoing streets. If tasks are left over, there is a directed cycle and no order exists.",
+        "complexity": "O(V+E)."
+      }
+    },
+    {
+      "id": "4.2",
+      "bob": "Two teams, and nobody who clashes on the same team.",
+      "dispatch": "Some crews cannot be split at all.",
+      "win": "COLOUR A, THEN B, THEN A. AN ODD CIRCLE OF RIVALS CAN NEVER BE SPLIT IN TWO!",
+      "notebook": {
+        "algorithm": "Bipartite two-colouring",
+        "rule": "Colour with BFS and give every neighbour the opposite colour. Two joined districts with the same colour prove an odd cycle: the graph is not bipartite.",
+        "complexity": "O(V+E)."
+      }
+    },
+    {
+      "id": "5.1",
+      "bob": "Which single street or district, if blocked, cuts the city in two?",
+      "dispatch": "Vex knows. Find them first.",
+      "win": "LOW-LINK VALUES SHOW WHICH STREETS HAVE NO BACKUP. THOSE ARE BRIDGES, AND THEIR DISTRICTS ARE THE WEAK POINTS!",
+      "notebook": {
+        "algorithm": "Bridges and articulation points",
+        "rule": "One DFS gives discovery and low-link numbers. A tree street parent-child is a bridge when low[child] > disc[parent].",
+        "complexity": "O(V+E)."
+      }
+    },
+    {
+      "id": "5.2",
+      "bob": "How many vans can leave per hour? Push loot along the shortest open route.",
+      "dispatch": "Reverse streets count too. You can undo a bad choice.",
+      "win": "THE BIGGEST FLOW EQUALS THE SMALLEST CUT: THE BOTTLENECK IS EXACTLY WHERE VEX WOULD BLOCK!",
+      "notebook": {
+        "algorithm": "Edmonds-Karp maximum flow",
+        "rule": "Augment along shortest residual paths found with BFS, including reverse residual streets. At the end the maximum flow equals the capacity of a minimum cut.",
+        "complexity": "O(V*E^2)."
+      }
+    }
+  ]
+}

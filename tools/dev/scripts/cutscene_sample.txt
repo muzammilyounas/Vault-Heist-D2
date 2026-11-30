@@ -1,0 +1,16 @@
+# act cutscene (dark spotlight style): captions change over one animated scene
+wait 20
+cutscene 1
+wait 50
+info
+shot shots/a1_early.png
+wait 120
+shot shots/a1_mid.png
+key Space
+key Space
+wait 60
+shot shots/a1_cap2.png
+wait 200
+shot shots/a1_late.png
+info
+quit

@@ -1,0 +1,37 @@
+# window: letterboxed view in a resized window, clicks still hit the right button, full screen on and off
+wait 30
+print ===== normal size
+shot shots/w_normal.png
+print ===== resize to a WIDE window (2000 x 800): black bars left and right; click the Start Campaign button where it is drawn now
+resize 2000 800
+wait 10
+shot shots/w_wide.png
+button Instructions
+wait 40
+info
+shot shots/w_wide_instructions.png
+key Escape
+wait 30
+print ===== resize to a TALL window (900 x 1000): bars top and bottom
+resize 900 1000
+wait 10
+shot shots/w_tall.png
+button Instructions
+wait 40
+info
+key Escape
+wait 30
+print ===== full screen on, click a button, Esc leaves full screen first
+fullscreen
+wait 30
+shot shots/w_full.png
+button Instructions
+wait 40
+info
+key Escape
+wait 20
+info
+key Escape
+wait 30
+info
+quit

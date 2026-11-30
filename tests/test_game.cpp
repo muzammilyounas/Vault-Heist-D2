@@ -1,8 +1,14 @@
 // Tests of the game layer: the ten missions, heat meter, stars, validation and save file.  Headless: no GUI involved.
 #include <cstdio>
+#include <fstream>
 #include "TestFramework.h"
 #include "../src/game/LevelManager.h"
 #include "../src/game/SaveManager.h"
+#include "../src/game/StoryManager.h"
+
+#ifndef VH_LEVEL_DIR
+#define VH_LEVEL_DIR "levels"
+#endif
 
 namespace {
 
@@ -131,6 +137,73 @@ TEST(testDijkstraWrongRouteStreetIsMistake) {
     l->clickVertex(7);                                    // the Airfield is not next to the Vault District
     CHECK_EQ(l->score.mistakes, 1);
     CHECK_EQ(l->score.heat, heat + 2);
+}
+
+TEST(testCheatsCapStarsAndFreezeHeat) {
+    Box<Level> l = make(vt_ctx, "3.1");
+    l->activateCheat(CheatCode::Ghost);
+    int before = l->score.heat;
+    for (int i = 0; i < 5; ++i) l->pressButton("Reject");                  // five mistakes while ghost mode is on
+    CHECK_EQ(l->score.heat, before);                                       // ... raise no heat
+    CHECK_EQ(l->status, LevelStatus::Playing);
+    l->tickCheats(31.0);                                                   // ghost mode is over
+    l->pressButton("Reject");
+    CHECK(l->score.heat > before);
+    Box<Level> m = make(vt_ctx, "3.1");
+    while (m->status == LevelStatus::Playing && m->score.heat == 0) m->pressButton("Reject");
+    CHECK(m->score.heat > 0);
+    m->activateCheat(CheatCode::Smoke);
+    CHECK_EQ(m->score.heat, 0);
+    int h = 0;
+    m->pressButton("Reject");
+    h = m->score.heat;
+    m->activateCheat(CheatCode::Smoke);                                    // only once per mission
+    CHECK_EQ(m->score.heat, h);
+    Box<Level> w = make(vt_ctx, "2.1");
+    w->activateCheat(CheatCode::Smoke);
+    play(*w);
+    CHECK_EQ(w->status, LevelStatus::Won);                                 // a cheat never wins the mission by itself, the algorithm must finish ...
+    CHECK_EQ(w->stars(), 1);                                               // ... and the stars are capped
+}
+
+TEST(testShopBuyEquipAndSave) {
+    SaveManager s("/tmp/vh_test_shop.txt");
+    s.reset();
+    CHECK(!s.canBuy(ShopItem::Outfit));                    // no stars, no gems
+    s.record("1.1", 3); s.record("1.2", 3);                // 6 stars = 6 gems
+    CHECK(s.buy(ShopItem::Outfit));
+    CHECK_EQ(s.gems(), 1);
+    CHECK_EQ(s.totalStars(), 6);                           // spending never edits the stars
+    CHECK(!s.buy(ShopItem::Outfit));                       // already owned
+    s.equipOutfit(2);
+    s.equipTorch(3);                                       // the torches are not owned: ignored
+    CHECK_EQ(s.outfit(), 2);
+    CHECK_EQ(s.torch(), 0);
+    CHECK(s.save());
+    SaveManager t("/tmp/vh_test_shop.txt");
+    CHECK(t.load());
+    CHECK(t.owns(ShopItem::Outfit));
+    CHECK_EQ(t.outfit(), 2);
+    CHECK_EQ(t.gems(), 1);
+    CHECK_EQ(t.stars("1.2"), 3);
+    std::remove("/tmp/vh_test_shop.txt");
+}
+
+TEST(testActIntroSeenIsSaved) {
+    SaveManager s("/tmp/vh_test_acts.txt");
+    s.reset();
+    CHECK(!s.actSeen(2));
+    s.markActSeen(2);
+    CHECK(s.actSeen(2));
+    CHECK(!s.actSeen(3));
+    CHECK(s.save());
+    SaveManager t("/tmp/vh_test_acts.txt");
+    CHECK(t.load());
+    CHECK(t.actSeen(2));                                   // the intro slide of act 2 is not shown again after a restart of the game
+    CHECK(!t.actSeen(1));
+    t.reset();
+    CHECK(!t.actSeen(2));                                  // a fresh game shows every intro again
+    std::remove("/tmp/vh_test_acts.txt");
 }
 
 TEST(testHeatExhaustionLosesLevel) {
@@ -295,6 +368,50 @@ TEST(testSaveManagerRoundTrip) {
     std::remove("/tmp/vh_test_save.txt");
 }
 
+// ------------------------------------------------------------------------------------------------------------- story (levels/story.json)
+TEST(testStoryFileIsComplete) {
+    StoryManager st;
+    std::string err;
+    CHECK(st.loadFile(std::string(VH_LEVEL_DIR) + "/story.json", err));
+    CHECK_EQ(err, std::string(""));
+    CHECK_EQ(st.check(levels(vt_ctx)), std::string(""));      // every mission and act has its story, nothing empty or too long
+    CHECK_EQ(st.flashback().size(), (size_t)3);
+    CHECK_EQ(st.intro().size(), (size_t)5);
+    CHECK_EQ(st.finale().size(), (size_t)5);
+    CHECK_EQ(st.missions().size(), (size_t)10);
+}
+
+TEST(testStoryLookups) {
+    StoryManager st;
+    std::string err;
+    CHECK(st.loadFile(std::string(VH_LEVEL_DIR) + "/story.json", err));
+    CHECK(st.mission("2.2") != nullptr);
+    CHECK_EQ(st.mission("2.2")->page.algorithm, std::string("Bellman-Ford"));
+    CHECK_EQ(st.mission("5.2")->page.complexity, std::string("O(V*E^2)."));
+    CHECK(st.mission("9.9") == nullptr);
+    CHECK(st.act(6) == nullptr);
+    CHECK_EQ(st.act(2)->cutscene.size(), (size_t)1);      // one intro slide per act
+    CHECK_EQ(st.act(5)->taunt.substr(0, 4), std::string("VEX:"));
+}
+
+TEST(testStoryCheckCatchesProblems) {
+    StoryManager missing;
+    std::string err;
+    CHECK(!missing.loadFile("/tmp/vh_no_such_story.json", err));
+    CHECK(!err.empty());
+    CHECK(!missing.loaded());
+    CHECK(!missing.check(levels(vt_ctx)).empty());
+    {   // a story with a 3-panel intro and no missions must be reported, not accepted
+        std::ofstream f("/tmp/vh_test_story.json");
+        f << "{\"intro\":[\"A\",\"B\",\"C\"],\"finale\":[],\"credits\":{\"title\":\"T\",\"lines\":[\"x\"]},\"acts\":[],\"missions\":[]}";
+    }
+    StoryManager bad;
+    CHECK(bad.loadFile("/tmp/vh_test_story.json", err));
+    std::string why = bad.check(levels(vt_ctx));
+    CHECK(why.find("intro needs exactly 5") != std::string::npos);
+    std::remove("/tmp/vh_test_story.json");
+}
+
 // ------------------------------------------------------------------------------------------------------------- execution evidence
 TEST(testExecutionRecordShowsState) {
     Box<Level> l = make(vt_ctx, "2.1");
@@ -311,6 +428,9 @@ TEST(testExecutionRecordShowsState) {
 }  // namespace
 
 void registerGameTests(vt::Runner& r) {
+    r.add("Story", "story.json is complete and matches the campaign", "levels/story.json + 10 missions", testStoryFileIsComplete);
+    r.add("Story", "Lookups by mission id and act number", "mission 2.2 / 5.2 / 9.9, act 2 / 5 / 6", testStoryLookups);
+    r.add("Story", "Missing or incomplete story files are reported", "no file; 3-panel intro", testStoryCheckCatchesProblems);
     r.add("Campaign", "Five acts, ten missions, correct order", "levels/act1..5.json", testCampaignShape);
     r.add("Campaign", "Perfect play clears every mission with 3 stars", "10 levels, autoPlay", testEveryLevelPerfectPlayThreeStars);
     r.add("Campaign", "Run (guided) clears every mission but earns 1 star", "10 levels, run()", testEveryLevelRunIsAnAssist);
@@ -331,6 +451,9 @@ void registerGameTests(vt::Runner& r) {
     r.add("Missions", "5.1 bridges submit and assist cap", "wrong selection, reveal, correct", testBridgesSubmitAndAssist);
     r.add("Missions", "5.2 flow path rules (shortest augmenting path)", "A-B-D-F, then a 5-edge path", testFlowPathRules);
     r.add("Missions", "5.2 a longer augmenting path is refused", "A-B-D-C-E-F", testFlowRejectsLongerPath);
+    r.add("Cheats", "Ghost mode freezes heat, smoke bomb resets it, both cap the stars", "3.1 and 2.1", testCheatsCapStarsAndFreezeHeat);
+    r.add("Save", "Act intro slide is remembered once per act", "act 2 seen, reload, reset", testActIntroSeenIsSaved);
+    r.add("Save", "Gem shop: buy, equip, save and reload", "6 stars, outfit", testShopBuyEquipAndSave);
     r.add("Save", "Progress file round trip", "3 records, reload", testSaveManagerRoundTrip);
     r.add("Evidence", "State panel and history change during a run", "2.1 steps", testExecutionRecordShowsState);
 }

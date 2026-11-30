@@ -3,7 +3,7 @@
 
 // ---------------------------------------------------------------------------
 // Sound: small sound effects synthesised at start-up from sine waves and noise, plus the background music file
-// assets/audio/bob_calm_ambience.mp3 (loops forever; if it cannot be opened a synthesised calm pad plays instead). Needs SFML's audio module, which is optional: build with -DVH_AUDIO and link sfml-audio to enable it.
+// assets/audio/bob_what_was_that_noise.mp3 (loops forever; if it cannot be opened a synthesised calm pad plays instead). Every act has its own mood: the same theme is played a little slower or faster and a quiet synthesised drone of a different pitch sits under it (setMood). Needs SFML's audio module, which is optional: build with -DVH_AUDIO and link sfml-audio to enable it.
 // Without VH_AUDIO every call does nothing, so the game builds and runs everywhere (the grader's machine, the GUI test driver).
 // Effect ids are int constants (the course forbids enums).
 // ---------------------------------------------------------------------------
@@ -36,6 +36,8 @@ public:
     void beginFrame() { sirenWant_ = false; }
     void setSiren(bool on) { if (on) sirenWant_ = true; }
     void endFrame();
+    // music mood: 0 menu / map, 1..5 = the act being played (changes the tempo and pitch of the theme and the drone under it; glides smoothly)
+    void setMood(int mood) { mood_ = mood; }
     void toggleMute();
     bool muted() const { return muted_; }
     bool musicPlaying() const;     // true when the background music file is playing
@@ -44,4 +46,6 @@ private:
     struct Impl;
     Impl* impl_ = nullptr;
     bool muted_ = false, sirenWant_ = false, sirenOn_ = false;
+    int mood_ = 0;
+    float curPitch_ = 1.f, curPad_ = 0.f, curPadPitch_ = 1.f;
 };

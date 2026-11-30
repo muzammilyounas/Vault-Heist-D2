@@ -1,0 +1,42 @@
+# the intro on a fresh game: Start Campaign plays it, SKIP / Esc / click behave, later games go straight to the map
+wait 20
+print ===== fresh save: Start Campaign plays the intro
+button #start
+wait 20
+info
+print ===== a click completes the typing, then Space moves on
+wait 60
+click 400 400
+wait 5
+key Space
+wait 5
+key Space
+wait 60
+info
+print ===== click on SKIP leaves the comic and lands on the map
+click 1100 745
+wait 40
+info
+shot shots/cf_after_skip.png
+print ===== Esc on the map goes to the menu; with a star in the save, Start goes straight to the map
+award 1.1 3
+key Escape
+wait 40
+button #start
+wait 40
+info
+print ===== Watch Intro still works, Esc skips it
+key Escape
+wait 40
+button #intro
+wait 30
+key Escape
+wait 40
+info
+print ===== let the intro run by itself to the end (no input)
+key Escape
+wait 40
+button #intro
+wait 3200
+info
+quit

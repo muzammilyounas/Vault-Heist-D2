@@ -20,7 +20,7 @@ add_library(vault_model STATIC src/model/Graph.cpp src/model/GraphAlgorithms.cpp
 add_library(vault_game STATIC
   src/game/Json.cpp src/game/ScoreSystem.cpp src/game/Level.cpp
   src/game/Act1Levels.cpp src/game/Act2Levels.cpp src/game/Act3Levels.cpp src/game/Act4Levels.cpp src/game/Act5Levels.cpp
-  src/game/LevelManager.cpp src/game/SaveManager.cpp)
+  src/game/LevelManager.cpp src/game/SaveManager.cpp src/game/StoryManager.cpp)
 target_link_libraries(vault_game PUBLIC vault_model)
 
 # ---------------------------------------------------------------------------
@@ -40,8 +40,8 @@ find_package(SFML 2.5 COMPONENTS graphics window system QUIET)
 find_package(SFML 2.5 COMPONENTS audio QUIET)   # optional: sound
 if(SFML_FOUND)
   add_executable(VaultHeist
-    src/main.cpp src/gui/App.cpp src/gui/GraphRenderer.cpp src/gui/CityScene.cpp src/gui/Widgets.cpp src/gui/Cartoon.cpp
-    src/gui/UiKit.cpp src/gui/Characters.cpp src/gui/TitleLogo.cpp src/gui/Typography.cpp src/gui/LogoArt.cpp src/gui/Sound.cpp)
+    src/main.cpp src/gui/App.cpp src/gui/ShopScreens.cpp src/gui/Landmarks.cpp src/gui/HowToPlay.cpp src/gui/StoryList.cpp src/gui/PlayScene.cpp src/gui/NotebookCredits.cpp src/gui/GraphRenderer.cpp src/gui/CityScene.cpp src/gui/Widgets.cpp src/gui/Cartoon.cpp
+    src/gui/UiKit.cpp src/gui/Characters.cpp src/gui/TitleLogo.cpp src/gui/Typography.cpp src/gui/LogoArt.cpp src/gui/Sound.cpp src/gui/ComicArt.cpp src/gui/ComicPlayer.cpp src/gui/BobArt.cpp src/gui/StoryScreens.cpp src/gui/ResultPages.cpp src/gui/MenuScreen.cpp src/gui/Patrol.cpp src/gui/Dungeon.cpp src/gui/Scenes.cpp)
   target_link_libraries(VaultHeist PRIVATE vault_game sfml-graphics sfml-window sfml-system)
   if(SFML_AUDIO_FOUND OR TARGET sfml-audio)
     target_link_libraries(VaultHeist PRIVATE sfml-audio)

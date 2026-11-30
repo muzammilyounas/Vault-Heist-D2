@@ -1,0 +1,14 @@
+# the ENDING cheat: typed on the main menu, plays the finale then the credits
+wait 30
+type ENDING
+wait 60
+info
+shot shots/ce1.png
+wait 520
+shot shots/ce2.png
+wait 480
+shot shots/ce3.png
+info
+wait 1500
+info
+quit

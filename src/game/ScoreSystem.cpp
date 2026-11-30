@@ -2,7 +2,7 @@
 
 int ScoreState::stars(bool completed) const {
     if (!completed || exhausted()) return 0;
-    if (assisted) return 1;
+    if (assisted || cheated) return 1;
     if (routeLevel) {
         if (mistakes == 0 && routeCost <= optimal) return 3;
         if (routeCost * 4 <= optimal * 5 && mistakes <= 1) return 2;         // routeCost <= 1.25 x optimal

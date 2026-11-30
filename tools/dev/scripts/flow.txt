@@ -1,15 +1,25 @@
 # fresh save: unlock rule, Step (button + Space key), Restart, Run, Next mission, save file
 wait 20
 button #start
-wait 30
+# a fresh save plays the intro first: skip it
+wait 70
+key Escape
+wait 60
 print ===== fresh map: only 1.1 should be open
 info
 print ===== click a LOCKED mission (2.1): nothing should happen
 button 2.1
 wait 5
 info
+# the padlock popup explains why; close it
+button #lockx
+wait 5
 button 1.1
-wait 30
+# the first visit to Act 1 plays its cutscene: skip it, then the briefing card: Start Mission
+wait 70
+key Escape
+wait 60
+wait 40
 print ===== Step button x2, Space key x1 (assist -> max 1 star)
 button Step
 button Step
@@ -30,7 +40,12 @@ wait 150
 info
 shot shots/flow_run_result.png
 print ===== assisted win records 1 star -> 1.2 must unlock; Next mission
+# the first clear of a mission opens the "new notebook page" popup: Continue
+wait 120
+button #pagex
+wait 10
 button Next mission
+wait 40
 wait 40
 info
 print ===== Escape from play goes to the map
@@ -40,6 +55,7 @@ shot shots/flow_map_after_1.png
 info
 print ===== perfect-play 1.2 then Escape from result
 button 1.2
+wait 20
 wait 20
 autoall
 wait 150

@@ -177,7 +177,7 @@ void Button::draw(sf::RenderTarget& t, const Fonts& f, sf::Vector2f mouse) const
     bool hot = enabled && contains(mouse);
     bool down = hot && sf::Mouse::isButtonPressed(sf::Mouse::Left);
     // pill buttons: jungle green by default, sunny yellow on hover, robber-red for the main action
-    sf::Color fill = !enabled ? sf::Color(96, 78, 72) : highlight ? (hot ? sf::Color(255, 120, 104) : Theme::Red())
+    sf::Color fill = !enabled ? sf::Color(84, 82, 112) : highlight ? (hot ? sf::Color(255, 120, 104) : Theme::Red())
                                                     : hot ? Theme::Gold() : sf::Color(78, 160, 84);
     sf::Color ink = Theme::Ink();
     float rad = minOf(rect.height / 2.f, 16.f);
@@ -217,7 +217,7 @@ float layoutButtons(List<Button>& b, float x, float y, float width, float h, flo
 void Slider::draw(sf::RenderTarget& t, const Fonts& f, const std::string& valueText) const {
     drawText(t, f.regular, label + " " + valueText, rect.left, rect.top - 18.f, 13, Theme::Dim());
     drawRoundRect(t, sf::FloatRect(rect.left, rect.top + rect.height / 2.f - 3.f, rect.width, 6.f), 3.f,
-                  sf::Color(52, 30, 32), Theme::Ink(), 2.f);
+                  sf::Color(30, 28, 68), Theme::Ink(), 2.f);
     drawRoundRect(t, sf::FloatRect(rect.left, rect.top + rect.height / 2.f - 3.f, rect.width * value, 6.f), 3.f,
                   Theme::Gold(), sf::Color::Transparent);
     sf::CircleShape knob(8.f);
@@ -262,7 +262,7 @@ bool TextBox::clearHit(sf::Vector2f p) const {
 void TextBox::draw(sf::RenderTarget& t, const Fonts& f, double time) const {
     // dark inset field with a gold frame (and a soft pulsing glow) while it is the active input
     if (focused) drawGlow(t, rect, 10.f, Theme::Gold(), 0.30f + 0.12f * (float)std::sin(time * 4.0));
-    drawRoundRect(t, rect, 10.f, sf::Color(30, 19, 21, 250), focused ? Theme::Gold() : Theme::PanelEdge(), 3.f);
+    drawRoundRect(t, rect, 10.f, sf::Color(20, 18, 48, 250), focused ? Theme::Gold() : Theme::PanelEdge(), 3.f);
     sf::RectangleShape shade(sf::Vector2f(rect.width - 10.f, 2.f));              // light edge along the top of the inset
     shade.setPosition(rect.left + 5.f, rect.top + 4.f);
     shade.setFillColor(sf::Color(0, 0, 0, 90));
@@ -286,7 +286,7 @@ void TextBox::draw(sf::RenderTarget& t, const Fonts& f, double time) const {
         sf::CircleShape bt(10.f, 20);
         bt.setOrigin(10.f, 10.f);
         bt.setPosition(c);
-        bt.setFillColor(sf::Color(96, 66, 60));
+        bt.setFillColor(sf::Color(84, 80, 128));
         bt.setOutlineThickness(2.f);
         bt.setOutlineColor(Theme::Ink());
         t.draw(bt);

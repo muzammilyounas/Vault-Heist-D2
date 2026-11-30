@@ -33,14 +33,18 @@ Sound is optional (needs `sfml-audio`); without it the game is silent. With CMak
 ```
 g++ -std=c++17 -O1 -Isrc tests/*.cpp src/model/*.cpp src/game/*.cpp -o /tmp/vault_tests && /tmp/vault_tests docs/TEST_REPORT.md
 ```
-Expected: `54 passed, 0 failed`. The optional argument writes the Markdown test report (inputs, expected, actual).
+Expected: `57 passed, 0 failed`. The optional argument writes the Markdown test report (inputs, expected, actual).
 Algorithm execution evidence (Section 7.2): `g++ -std=c++17 -Isrc tools/evidence.cpp src/model/*.cpp src/game/*.cpp -o /tmp/evidence && /tmp/evidence levels > docs/EXECUTION_EVIDENCE.md`.
 
 ## Controls
 
 * Click a district or a street to make a move; level buttons (Submit, Accept, Reject ...) appear under the state panel.
 * **Run** lets the game play the next correct moves by itself, **Step** plays one, **Restart** restarts the mission. Run/Step are an assist: at most 1 star.
-* Space = Step, R = Restart, Esc = back, F2 = mute.
+* Space = Step, R = Restart, Esc = back, M = mute.
+* Window: resizable (the macOS green button works); the picture keeps its shape with black bars. F11 (or Cmd+F) = full screen (a borderless window the size of the screen), Esc leaves it.
+* Pages: a D1-style main menu, mission briefing cards, a hint card (Hint button or H: it explains the idea but never makes the move), WELL DONE / BUSTED result pages, a padlock popup for locked missions and a NEW PAGE popup (Bob's notebook) the first time a mission is cleared.
+* Campaign map: one road through the city; click a glowing mission. The first visit to an act plays its cutscene, then every mission opens a briefing card (Bob and Dispatch) with Start Mission.
+* Story: the first Start Campaign (no stars yet) plays the "Previously..." flashback and the intro comic; "Watch Intro" on the menu replays them; "Story Preview" (or F1-F7 on the menu, with fn on a Mac laptop) plays any single story scene. Click / Space / Right = next panel, Esc or SKIP = leave.
 * Colour code: grey unused, gold current, blue frontier, teal visited, green + check accepted, red + cross (dashed) rejected. Every state has a second cue (symbol / line style).
 * Heat: capacity = ceil(1.5 x optimal route cost) + 2 on route missions; other missions use a fixed mistake budget.
 * Stars: 3 optimal, no mistakes; 2 within 1.25x with at most one mistake; 1 completed before heat ran out; 0 failed.
@@ -51,8 +55,8 @@ Algorithm execution evidence (Section 7.2): `g++ -std=c++17 -Isrc tools/evidence
 src/core/   own containers (List, Queue, Stack, MinHeap, UnionFind, Box, IntMap, Rng)
 src/model/  Graph, GraphAlgorithms, Validator (independent brute-force checks), Marks   - no SFML
 src/game/   Level + Act1..5Levels, LevelManager, ScoreSystem (heat/stars), SaveManager, Json - no SFML
-src/gui/    App (menu, instructions, map, play, result), GraphRenderer, CityScene, widgets, characters  - the only SFML code
-levels/     act1..5.json (graphs with fixed coordinates, parameters)
+src/gui/    App (menu, instructions, map, play, result, comic), GraphRenderer, CityScene, ComicPlayer + ComicArt (story comics), widgets, characters  - the only SFML code
+levels/     act1..5.json (graphs with fixed coordinates, parameters), story.json (all story text)
 tests/      headless tests;  tools/evidence.cpp  execution evidence generator
 tools/dev/  developer-only script driver (built only with -DVH_DEV; plays the real GUI from a script and takes screenshots; not part of the game)
 docs/       TEST_REPORT.md, EXECUTION_EVIDENCE.md, ADDING_LEVELS.md

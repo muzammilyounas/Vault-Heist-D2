@@ -1,0 +1,29 @@
+# smoke test: menu -> instructions -> map -> mission 1.1 -> result
+wait 40
+info
+shot shots/01_menu.png
+button #help
+wait 40
+shot shots/02_instructions.png
+key Escape
+wait 30
+button #start
+# a fresh save plays the intro first: skip it
+wait 70
+key Escape
+wait 60
+info
+shot shots/03_map.png
+button 1.1
+# the first visit to Act 1 plays its cutscene: skip it, then the briefing card: Start Mission
+wait 70
+key Escape
+wait 60
+wait 40
+info
+shot shots/04_play_1_1.png
+autoall
+wait 120
+info
+shot shots/05_result_1_1.png
+quit

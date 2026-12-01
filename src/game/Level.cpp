@@ -25,6 +25,12 @@ void Level::mistake(const std::string& why) {
     checkHeat();
 }
 
+void Level::activateCheat(int code) {
+    if (status != LevelStatus::Playing) return;
+    if (code == CheatCode::Ghost) { score.cheated = true; score.ghostLeft = CheatInfo::kGhostSeconds; log("CHEAT: ghost mode (no heat for 30 s)"); }
+    else if (code == CheatCode::Smoke && !smokeUsed) { smokeUsed = true; score.cheated = true; score.heat = 0; log("CHEAT: smoke bomb (heat back to zero)"); }
+}
+
 void Level::checkHeat() {
     if (score.exhausted() && status == LevelStatus::Playing) {
         status = LevelStatus::Lost;

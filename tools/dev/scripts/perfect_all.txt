@@ -1,0 +1,132 @@
+wait 20
+print ===== MISSION 1.1 =====
+open 1.1
+wait 40
+info
+shot shots/m1_1_a_start.png
+auto 3
+wait 5
+info
+shot shots/m1_1_b_mid.png
+autoall
+wait 130
+info
+shot shots/m1_1_c_result.png
+print ===== MISSION 1.2 =====
+open 1.2
+wait 40
+info
+shot shots/m1_2_a_start.png
+auto 3
+wait 5
+info
+shot shots/m1_2_b_mid.png
+autoall
+wait 130
+info
+shot shots/m1_2_c_result.png
+print ===== MISSION 2.1 =====
+open 2.1
+wait 40
+info
+shot shots/m2_1_a_start.png
+auto 3
+wait 5
+info
+shot shots/m2_1_b_mid.png
+autoall
+wait 130
+info
+shot shots/m2_1_c_result.png
+print ===== MISSION 2.2 =====
+open 2.2
+wait 40
+info
+shot shots/m2_2_a_start.png
+auto 3
+wait 5
+info
+shot shots/m2_2_b_mid.png
+autoall
+wait 130
+info
+shot shots/m2_2_c_result.png
+print ===== MISSION 3.1 =====
+open 3.1
+wait 40
+info
+shot shots/m3_1_a_start.png
+auto 3
+wait 5
+info
+shot shots/m3_1_b_mid.png
+autoall
+wait 130
+info
+shot shots/m3_1_c_result.png
+print ===== MISSION 3.2 =====
+open 3.2
+wait 40
+info
+shot shots/m3_2_a_start.png
+auto 3
+wait 5
+info
+shot shots/m3_2_b_mid.png
+autoall
+wait 130
+info
+shot shots/m3_2_c_result.png
+print ===== MISSION 4.1 =====
+open 4.1
+wait 40
+info
+shot shots/m4_1_a_start.png
+auto 3
+wait 5
+info
+shot shots/m4_1_b_mid.png
+autoall
+wait 130
+info
+shot shots/m4_1_c_result.png
+print ===== MISSION 4.2 =====
+open 4.2
+wait 40
+info
+shot shots/m4_2_a_start.png
+auto 3
+wait 5
+info
+shot shots/m4_2_b_mid.png
+autoall
+wait 130
+info
+shot shots/m4_2_c_result.png
+print ===== MISSION 5.1 =====
+open 5.1
+wait 40
+info
+shot shots/m5_1_a_start.png
+auto 3
+wait 5
+info
+shot shots/m5_1_b_mid.png
+autoall
+wait 130
+info
+shot shots/m5_1_c_result.png
+print ===== MISSION 5.2 =====
+open 5.2
+wait 40
+info
+shot shots/m5_2_a_start.png
+auto 3
+wait 5
+info
+shot shots/m5_2_b_mid.png
+autoall
+wait 130
+info
+shot shots/m5_2_c_result.png
+quit

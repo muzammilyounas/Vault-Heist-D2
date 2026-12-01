@@ -1,0 +1,45 @@
+wait 30
+key F1
+wait 5
+wait 120
+shot shots/s_fb1.png
+key Space
+key Space
+wait 44
+wait 120
+shot shots/s_fb2.png
+key Space
+key Space
+wait 44
+wait 120
+shot shots/s_fb3.png
+key Space
+key Space
+wait 44
+info
+key Escape
+wait 60
+key F2
+wait 5
+wait 120
+shot shots/s_in1.png
+key Space
+key Space
+wait 44
+wait 120
+shot shots/s_in2.png
+key Space
+key Space
+wait 44
+wait 120
+shot shots/s_in3.png
+key Space
+key Space
+wait 44
+wait 120
+shot shots/s_in4.png
+key Space
+key Space
+wait 44
+info
+quit

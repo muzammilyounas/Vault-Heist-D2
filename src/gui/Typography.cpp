@@ -65,20 +65,20 @@ int Typography::roleFont(int role) {
     }
 }
 
-// Warm golds and oranges on a dark brown outline; strength scales the depth effects, not the colours.
+// Warm golds on a deep indigo outline (the D2 look); strength scales the depth effects, not the colours.
 TypeStyle Typography::style(int role, int strength) {
     TypeStyle s;
     if (role == TypeRole::Button) {                                 // cream lettering for the green pill buttons
         s.fill = sf::Color(255, 246, 222);
         s.rim = sf::Color(255, 255, 240);
-        s.extrude = sf::Color(70, 46, 26);
+        s.extrude = sf::Color(28, 22, 66);
         s.outlineRatio = 0.09f;
         s.extrudeRatio = 0.045f;
         s.rimRatio = 0.0f;
     } else if (role == TypeRole::Hud) {                             // readable counters: thin outline, no extrusion
         s.fill = sf::Color(255, 238, 170);
         s.rim = sf::Color(255, 250, 214);
-        s.extrude = sf::Color(70, 46, 26);
+        s.extrude = sf::Color(28, 22, 66);
         s.outlineRatio = 0.1f;
         s.extrudeRatio = 0.0f;
         s.shadowRatio = 0.045f;
@@ -86,7 +86,7 @@ TypeStyle Typography::style(int role, int strength) {
     } else if (role == TypeRole::Heading) {                          // act and level titles: warm gold
         s.fill = sf::Color(248, 204, 76);
         s.rim = sf::Color(255, 236, 160);
-        s.extrude = sf::Color(112, 58, 28);
+        s.extrude = sf::Color(46, 30, 92);
         s.outlineRatio = 0.085f;
         s.extrudeRatio = 0.05f;
     } else if (role == TypeRole::Victory) {                          // celebrations: a little brighter
@@ -95,14 +95,14 @@ TypeStyle Typography::style(int role, int strength) {
         s.gradTop = sf::Color(255, 248, 206);
         s.gradMid = sf::Color(255, 218, 94);
         s.gradBot = sf::Color(244, 160, 56);
-        s.extrude = sf::Color(124, 56, 24);
+        s.extrude = sf::Color(52, 30, 96);
         s.outlineRatio = 0.075f;
         s.extrudeRatio = 0.07f;
         s.shadowRatio = 0.07f;
     } else {                                                         // logo
         s.fill = sf::Color(252, 210, 78);
         s.gradient = true;
-        s.extrude = sf::Color(116, 52, 24);
+        s.extrude = sf::Color(46, 28, 90);
         s.outlineRatio = 0.075f;
         s.extrudeRatio = 0.075f;
         s.shadowRatio = 0.08f;

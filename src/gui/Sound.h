@@ -3,7 +3,7 @@
 
 // ---------------------------------------------------------------------------
 // Sound: small sound effects synthesised at start-up from sine waves and noise, plus the background music file
-// assets/audio/bob_calm_ambience.mp3 (loops forever; if it cannot be opened a synthesised calm pad plays instead). Needs SFML's audio module, which is optional: build with -DVH_AUDIO and link sfml-audio to enable it.
+// assets/audio/bob_what_was_that_noise.mp3 (loops forever; if it cannot be opened a synthesised calm pad plays instead). The theme always plays at its normal speed and pitch, in every act. Needs SFML's audio module, which is optional: build with -DVH_AUDIO and link sfml-audio to enable it.
 // Without VH_AUDIO every call does nothing, so the game builds and runs everywhere (the grader's machine, the GUI test driver).
 // Effect ids are int constants (the course forbids enums).
 // ---------------------------------------------------------------------------

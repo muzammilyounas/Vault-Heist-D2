@@ -1,5 +1,5 @@
 #pragma once
-#include <cstddef>   // size_t
+#include <cstdlib>   // size_t
 
 // ---------------------------------------------------------------------------
 // List<T> - our own growable array (written from scratch; the STL is not used).

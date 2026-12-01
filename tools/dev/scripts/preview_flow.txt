@@ -1,0 +1,42 @@
+# Story Preview: the menu button and the F keys; every scene returns to the preview list; Esc skips; Back goes to the menu
+wait 30
+button Story Preview
+wait 40
+info
+shot shots/pv_list.png
+print ===== click Act 1 cutscene, skip it: back on the list
+button F3   Act 1 cutscene
+wait 70
+info
+key Escape
+wait 60
+info
+print ===== F-keys on the preview list: F1 flashback (skip), F2 intro (skip), F7 act 5 (skip)
+key F1
+wait 40
+info
+key Escape
+wait 60
+key F2
+wait 40
+info
+key Escape
+wait 60
+key F7
+wait 40
+info
+shot shots/pv_act5.png
+key Escape
+wait 60
+info
+print ===== Back to the menu, F4 on the menu works too, Esc returns to the list? (preview list) then menu
+button Main menu
+wait 40
+info
+key F4
+wait 40
+info
+key Escape
+wait 60
+info
+quit

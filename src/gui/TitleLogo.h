@@ -13,7 +13,7 @@ class TitleLogo {
 public:
     TitleLogo();
     // `c` is the centre of the lettering; `size` the font size in pixels; `arch` = height of the arch as a fraction of the size.
-    void draw(sf::RenderTarget& t, const sf::Font& font, const std::string& text, sf::Vector2f c, unsigned size, double time, float arch = 0.24f, int scheme = 0);   // scheme 0 = gold, 1 = red
+    void draw(sf::RenderTarget& t, const sf::Font& font, const std::string& text, sf::Vector2f c, unsigned size, double time, float arch = 0.24f, int scheme = 0);   // scheme 0 = gold, 1 = red, 2 = ice blue, 3 = violet
 
 private:
     struct Entry {

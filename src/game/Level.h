@@ -8,6 +8,7 @@
 #include "../model/Validator.h"
 #include "Json.h"
 #include "ScoreSystem.h"
+#include "Cheats.h"
 
 // ---------------------------------------------------------------------------
 // Level logic layer.  A Level owns its graph and the state of one mission, receives abstract input (click a vertex, click an edge,
@@ -72,6 +73,11 @@ public:
     bool autoPlay() { return status == LevelStatus::Playing ? correctMove() : false; }
 
     int stars() const { return score.stars(status == LevelStatus::Won); }
+
+    // ---- cheat codes (Cheats.h): Ghost / Smoke only; OPENALL belongs to the app.  Either one caps the mission at 1 star.
+    bool smokeUsed = false;
+    void activateCheat(int code);
+    void tickCheats(double dt) { score.tickCheats(dt); }
 
 protected:
     virtual bool correctMove() = 0;

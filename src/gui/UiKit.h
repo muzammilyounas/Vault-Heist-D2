@@ -31,6 +31,8 @@ struct Ui {
     static void padlock(sf::RenderTarget& t, sf::Vector2f c, float scale, float open01, bool gray);
     // green instruction / hint board with a lightbulb badge
     static void hintBoard(sf::RenderTarget& t, const Fonts& fonts, sf::FloatRect r, const std::string& text, double time);
+    // navy plate with a gold rim (the buttons of the main menu and the map); primary = gold plate
+    static void plank(sf::RenderTarget& t, const Fonts& fonts, sf::FloatRect r, const std::string& label, bool hot, bool primary, unsigned size, bool enabled = true);
     // a glowing gem floating above a small stone altar; `base` is the bottom centre of the altar
     static void gemAltar(sf::RenderTarget& t, sf::Vector2f base, float scale, double time);
     // vault-door iris: open01 = 0 everything dark, 1 fully open

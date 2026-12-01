@@ -11,6 +11,9 @@
 class LogoArt {
 public:
     void draw(sf::RenderTarget& t, const Fonts& fonts, sf::Vector2f centre, float scale, double time);
+    // colour of the two words (TitleLogo schemes: 0 gold, 1 red, 2 ice blue, 3 violet); default gold VAULT over red HEIST
+    void setSchemes(int vault, int heist) { vaultScheme_ = vault; heistScheme_ = heist; }
 private:
     TitleLogo vault_, heist_;
+    int vaultScheme_ = 0, heistScheme_ = 1;
 };

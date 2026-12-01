@@ -1,0 +1,62 @@
+wait 10
+print ===== RUN 1.1
+open 1.1
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 1.2
+open 1.2
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 2.1
+open 2.1
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 2.2
+open 2.2
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 3.1
+open 3.1
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 3.2
+open 3.2
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 4.1
+open 4.1
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 4.2
+open 4.2
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 5.1
+open 5.1
+wait 20
+button Run
+wait 2400
+info
+print ===== RUN 5.2
+open 5.2
+wait 20
+button Run
+wait 2400
+info
+quit

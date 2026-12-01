@@ -13,7 +13,7 @@ const char* shineFragment() {
            "void main() {"
            "  vec2 uv = gl_TexCoord[0].xy;"
            "  vec4 c = texture2D(texture, uv) * gl_Color;"
-           "  float gold = step(0.5, c.r) * step(0.32, c.g) * c.a;"
+           "  float gold = smoothstep(0.55, 0.72, dot(c.rgb, vec3(0.30, 0.59, 0.11))) * c.a;"
            "  float band = smoothstep(0.075, 0.0, abs(uv.x + uv.y * 0.35 - t));"
            "  c.rgb += vec3(0.5, 0.45, 0.3) * band * gold;"
            "  gl_FragColor = c;"
@@ -113,7 +113,11 @@ const sf::Texture* TitleLogo::ensure(const sf::Font& font, const std::string& te
         e->tex.draw(txt);
         // extrusion: a column of copies, each with the dark outline, shading from deep red to warm brown
         for (int d = ex; d >= 1; --d) {
-            txt.setFillColor(scheme == 1 ? mixColor(sf::Color(150, 28, 24), sf::Color(80, 12, 14), (float)d / (float)ex) : mixColor(sf::Color(150, 40, 26), sf::Color(84, 16, 14), (float)d / (float)ex));
+            sf::Color e0(150, 40, 26), e1(84, 16, 14);                       // the colour of the extrusion follows the scheme
+            if (scheme == 1) { e0 = sf::Color(150, 28, 24); e1 = sf::Color(80, 12, 14); }
+            else if (scheme == 2) { e0 = sf::Color(30, 70, 150); e1 = sf::Color(14, 26, 80); }
+            else if (scheme == 3) { e0 = sf::Color(84, 50, 150); e1 = sf::Color(36, 20, 80); }
+            txt.setFillColor(mixColor(e0, e1, (float)d / (float)ex));
             txt.setOutlineColor(ink);
             txt.setPosition(px, py + (float)d);
             e->tex.draw(txt);
@@ -136,6 +140,8 @@ const sf::Texture* TitleLogo::ensure(const sf::Font& font, const std::string& te
     sf::BlendMode multiplyRgb(sf::BlendMode::DstColor, sf::BlendMode::Zero, sf::BlendMode::Add, sf::BlendMode::Zero, sf::BlendMode::One, sf::BlendMode::Add);
     sf::Color white(255, 255, 255), c1(255, 226, 110), c2(255, 150, 40);
     if (scheme == 1) { white = sf::Color(255, 200, 180); c1 = sf::Color(255, 112, 92); c2 = sf::Color(214, 44, 38); }   // red scheme (HEIST)
+    else if (scheme == 2) { white = sf::Color(238, 246, 255); c1 = sf::Color(150, 210, 255); c2 = sf::Color(70, 130, 235); }   // ice blue
+    else if (scheme == 3) { white = sf::Color(248, 238, 255); c1 = sf::Color(208, 172, 255); c2 = sf::Color(140, 96, 230); }   // violet
     float Hf = (float)H;
     for (int i = 0; i < n; ++i) {
         float px = mid + (cx[(size_t)i] - shift);

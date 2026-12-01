@@ -22,10 +22,10 @@ static void door(sf::RenderTarget& t, sf::Vector2f c, float R, double time) {
     sf::CircleShape sh(R, 80);
     sh.setOrigin(R, R); sh.setPosition(c.x + 8.f, c.y + 12.f); sh.setFillColor(sf::Color(0, 0, 0, 110)); t.draw(sh);
     sf::CircleShape o(R, 80);
-    o.setOrigin(R, R); o.setPosition(c); o.setFillColor(sf::Color(88, 64, 56)); o.setOutlineThickness(9.f); o.setOutlineColor(Theme::Ink());
+    o.setOrigin(R, R); o.setPosition(c); o.setFillColor(sf::Color(70, 70, 112)); o.setOutlineThickness(9.f); o.setOutlineColor(Theme::Ink());
     t.draw(o);
     sf::CircleShape m(R * 0.78f, 80);
-    m.setOrigin(R * 0.78f, R * 0.78f); m.setPosition(c); m.setFillColor(sf::Color(124, 92, 76)); m.setOutlineThickness(6.f); m.setOutlineColor(Theme::Ink());
+    m.setOrigin(R * 0.78f, R * 0.78f); m.setPosition(c); m.setFillColor(sf::Color(106, 106, 152)); m.setOutlineThickness(6.f); m.setOutlineColor(Theme::Ink());
     t.draw(m);
     for (int i = 0; i < 16; ++i) {
         float a = (float)i * 22.5f * 3.14159f / 180.f;
@@ -37,7 +37,7 @@ static void door(sf::RenderTarget& t, sf::Vector2f c, float R, double time) {
     for (int i = 0; i < 6; ++i) {
         sf::RectangleShape sp(sf::Vector2f(R * 0.66f, R * 0.07f));
         sp.setOrigin(0.f, R * 0.035f); sp.setPosition(c); sp.setRotation((float)(time * 8.0) + (float)i * 60.f);
-        sp.setFillColor(sf::Color(60, 42, 38)); sp.setOutlineThickness(3.f); sp.setOutlineColor(Theme::Ink());
+        sp.setFillColor(sf::Color(44, 44, 80)); sp.setOutlineThickness(3.f); sp.setOutlineColor(Theme::Ink());
         t.draw(sp);
     }
     sf::CircleShape hub(R * 0.14f, 30);
@@ -139,9 +139,9 @@ void LogoArt::draw(sf::RenderTarget& w, const Fonts& fonts, sf::Vector2f centre,
     goldBar(w, sf::Vector2f(370.f, 668.f), 120.f, 62.f, -6.f);
     goldBar(w, sf::Vector2f(1090.f, 640.f), 120.f, 64.f, 20.f);
     robberHead(w, sf::Vector2f(520.f, 178.f), 1.35f, t_);
-    vault_.draw(w, lf, "VAULT", sf::Vector2f(680.f, 360.f + bob), 190, t_, 0.26f, 0);
+    vault_.draw(w, lf, "VAULT", sf::Vector2f(680.f, 360.f + bob), 190, t_, 0.26f, vaultScheme_);
     fingers(w, sf::Vector2f(500.f, 248.f + bob), 1.3f);
-    heist_.draw(w, lf, "HEIST", sf::Vector2f(680.f, 540.f + bob), 160, t_ + 1.9, 0.22f, 1);
+    heist_.draw(w, lf, "HEIST", sf::Vector2f(680.f, 540.f + bob), 160, t_ + 1.9, 0.22f, heistScheme_);
     diamond(w, sf::Vector2f(930.f, 222.f + 6.f * (float)std::sin(t_ * 2.2)), 54.f, 12.f);
     coin(w, fonts, sf::Vector2f(300.f, 250.f), 32.f, (float)(t_ * 2.0));
     coin(w, fonts, sf::Vector2f(250.f, 360.f), 24.f, (float)(t_ * 2.6));

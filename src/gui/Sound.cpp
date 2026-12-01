@@ -285,17 +285,16 @@ void SoundSystem::start(const std::string& assetDir) {
     m.siren.setBuffer(m.sirenBuf);
     m.siren.setLoop(true);
     m.siren.setVolume(0.f);
-    if (m.music.openFromFile(assetDir + "/audio/bob_calm_ambience.mp3")) {     // background music, loops for ever
+    if (m.music.openFromFile(assetDir + "/audio/bob_what_was_that_noise.mp3")) {     // background music, loops for ever
         m.musicOk = true;
         m.music.setLoop(true);
         m.music.setVolume(muted_ ? 0.f : 38.f);
         m.music.play();
-    } else {                                                                   // fallback: synthesised calm pad
-        m.ambient.setBuffer(m.ambientBuf);
-        m.ambient.setLoop(true);
-        m.ambient.setVolume(muted_ ? 0.f : 22.f);
-        m.ambient.play();
     }
+    m.ambient.setBuffer(m.ambientBuf);                                         // the drone under the theme (and the whole music when the file is missing)
+    m.ambient.setLoop(true);
+    m.ambient.setVolume(muted_ ? 0.f : (m.musicOk ? 0.f : 22.f));
+    m.ambient.play();
 }
 
 void SoundSystem::play(int sfx) {
@@ -316,7 +315,7 @@ void SoundSystem::endFrame() {
 void SoundSystem::toggleMute() {
     muted_ = !muted_;
     if (available()) {
-        impl_->ambient.setVolume(muted_ ? 0.f : 22.f);
+        if (!impl_->musicOk) impl_->ambient.setVolume(muted_ ? 0.f : 22.f);
         impl_->music.setVolume(muted_ ? 0.f : 38.f);
     }
 }
@@ -324,7 +323,7 @@ void SoundSystem::toggleMute() {
 #else   // built without audio: every call is a no-op
 
 struct SoundSystem::Impl {};
-SoundSystem::SoundSystem() {}
+SoundSystem::SoundSystem() { impl_ = nullptr; sirenOn_ = false; }          // (touches the fields so the silent build has no unused-field warning)
 SoundSystem::~SoundSystem() {}
 void SoundSystem::start(const std::string&) {}
 bool SoundSystem::musicPlaying() const { return false; }

@@ -1,0 +1,459 @@
+# SHOWCASE: the whole game in ONE continuous run (one window, real time at 60 fps, nothing skipped). DEV-ONLY, see README.txt.
+# The recording pointer glides to every click. Missions are played by the perfect player one move at a time.
+fps 60
+cursor on
+print === menu (the runner counts down before the window opens; 5 s lead-in here)
+wait 300
+hover Start Campaign
+wait 75
+hover Bob's Notebook
+wait 75
+hover Story
+wait 75
+hover Options
+wait 75
+hover Black Market
+wait 75
+hover Help
+wait 75
+print === how to play
+button Help
+wait 120
+move 240 230
+wait 140
+move 640 230
+wait 140
+move 1040 230
+wait 140
+move 240 540
+wait 140
+move 640 540
+wait 140
+move 1040 540
+wait 140
+wait 120
+button #back
+wait 80
+print === intro comic (flashback + intro, about 33 s, plays by itself)
+button #start
+wait 2150
+info
+print === campaign map
+wait 360
+hover 1.1
+wait 90
+hover 1.2
+wait 90
+print === padlock popup on a locked mission, then Go to mission 1.1
+button 2.1
+wait 420
+info
+button #lockgo
+print === Act 1 slide, then mission 1.1
+wait 330
+info
+wait 180
+print === hint popup
+button Hint
+wait 420
+click 640 400
+wait 90
+print === Step button, Space key, then Restart (R) clears the assist
+button Step
+wait 100
+key Space
+wait 100
+key R
+wait 80
+info
+print === mission 1.1 perfect play
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+wait 150
+info
+print === WELL DONE + NEW PAGE popup
+wait 420
+info
+button #pagex
+wait 540
+print === back to the map
+button #map
+wait 420
+info
+print === mission 1.2 (BFS / DFS)
+wait 120
+button 1.2
+wait 120
+info
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+auto 1
+wait 110
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #next
+print === Act 2 slide, then mission 2.1 (Dijkstra)
+wait 330
+info
+print === 2.1 deliberate wrong click, then Restart
+wait 120
+vertex H
+wait 240
+info
+key R
+wait 120
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+auto 1
+wait 100
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #next
+print === mission 2.2 (Bellman-Ford)
+wait 150
+info
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #map
+wait 360
+print === Act 3 slide, mission 3.1 (Kruskal)
+wait 120
+button 3.1
+wait 330
+info
+wait 90
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #next
+print === mission 3.2 (Prim): five wrong streets -> BUSTED
+wait 150
+info
+edge F G
+wait 100
+edge F G
+wait 100
+edge F G
+wait 100
+edge F G
+wait 100
+edge F G
+wait 100
+wait 600
+info
+print === Retry, then perfect play
+button #retry
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+auto 1
+wait 150
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #map
+wait 360
+print === Act 4 slide, mission 4.1 (topological sort)
+button 4.1
+wait 330
+info
+wait 90
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+auto 1
+wait 140
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #next
+print === mission 4.2 (bipartite)
+wait 150
+info
+auto 1
+wait 200
+auto 1
+wait 200
+auto 1
+wait 200
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #map
+wait 360
+print === Act 5 slide, mission 5.1 (bridges)
+button 5.1
+wait 330
+info
+wait 90
+auto 1
+wait 300
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+button #next
+print === mission 5.2 (max flow)
+wait 150
+info
+auto 1
+wait 180
+auto 1
+wait 180
+auto 1
+wait 180
+auto 1
+wait 180
+wait 150
+info
+wait 420
+button #pagex
+wait 480
+info
+print === Finale comic (about 22 s) then the credits (about 30 s), then the map by itself
+button #finale
+wait 1300
+info
+wait 1000
+info
+wait 1000
+info
+wait 360
+info
+print === Bob's Notebook
+wait 200
+button Notebook
+wait 360
+button #nb1
+wait 200
+button #nb3
+wait 200
+button #nb5
+wait 200
+button #nb7
+wait 200
+button #nb9
+wait 200
+info
+button #back
+wait 120
+button #back
+wait 150
+print === Black Market
+button Black Market
+wait 360
+info
+button #buy1
+wait 150
+button #sw11
+wait 150
+button #sw12
+wait 150
+button #buy2
+wait 150
+button #sw23
+wait 240
+info
+button #back
+wait 240
+print === cheat codes page
+button Options
+wait 420
+type OPENALL
+wait 240
+type GHOSTMODE
+wait 200
+type SMOKEBOMB
+wait 200
+info
+button #back
+wait 120
+print === story lobby
+button Story
+wait 240
+hover #pv1
+wait 60
+hover #pv2
+wait 60
+hover #pv3
+wait 60
+hover #pv4
+wait 60
+hover #pv5
+wait 60
+hover #pv6
+wait 60
+hover #pv7
+wait 60
+hover #pv8
+wait 60
+hover #pv9
+wait 60
+button #pv4
+wait 330
+info
+button #back
+wait 150
+print === replay 1.1 with Run (an assist: capped at 1 star)
+wait 240
+button #start
+wait 150
+info
+button 1.1
+wait 150
+info
+button Run
+wait 1100
+info
+button #retry
+wait 120
+print === cheat code typed inside a mission (GHOSTMODE: wrong answers cost no heat)
+type GHOSTMODE
+wait 240
+button 0
+wait 200
+info
+button 0
+wait 200
+info
+button #map
+wait 240
+print === main menu, Bob wears the new outfit, then Exit
+button Main menu
+wait 600
+print === SHOWCASE DONE
+button Exit
+wait 60

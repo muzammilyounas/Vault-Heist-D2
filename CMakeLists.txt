@@ -13,7 +13,7 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-# Model + game logic: pure C++17, no SFML. Shared by the game, tests, bench.
+# Model + game logic: pure C++17, no SFML. Shared by the game and the tests.
 # ---------------------------------------------------------------------------
 add_library(vault_model STATIC src/model/Graph.cpp src/model/GraphAlgorithms.cpp src/model/Validator.cpp)
 
@@ -56,6 +56,6 @@ if(SFML_FOUND)
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:VaultHeist>/assets
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/levels $<TARGET_FILE_DIR:VaultHeist>/levels)
 else()
-  message(WARNING "SFML 2.5+ not found: building tests and benchmarks only. "
+  message(WARNING "SFML 2.5+ not found: building the tests only. "
                   "Set SFML_DIR to <SFML>/lib/cmake/SFML to build the game.")
 endif()

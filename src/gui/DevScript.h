@@ -26,6 +26,8 @@ class App;
 //   auto [N]               the perfect player makes N correct moves (default 1)       autoall   play until the mission is over
 //   type LETTERS           type capital letters as key presses (cheat codes, e.g. type GHOSTMODE)
 //   award ID STARS         record stars for a mission in memory (to see completion on the map; savegame in the work folder only)
+//   cursor on|off          show a pointer: it glides to every click / move target and ripples when it clicks (for screen recordings)
+//   hover NAME             move the pointer onto a button without clicking it       fps N   frame limit (0 = as fast as possible, for checking a script quickly)
 //   shot FILE              save a PNG of the window                    info   print screen / mission / heat / objective / panel as text
 //   print TEXT             echo a line                                 quit   close the game
 // ---------------------------------------------------------------------------
@@ -45,11 +47,19 @@ private:
     bool active_ = false;
     sf::Vector2f mouse_{0.f, 0.f};
     std::string shotPath_;
+    // the recording pointer (only when `cursor on`): it glides to target_ one frame at a time, then clicks (clickAfter_) or just rests
+    bool cursorOn_ = false, glide_ = false, clickAfter_ = false;
+    sf::Vector2f shown_{640.f, 700.f}, target_{0.f, 0.f}, rippleAt_{0.f, 0.f};
+    float ripple_ = -1.f;                                     // seconds since the last click (negative = none)
 
     bool exec(App& app, const Cmd& c);                        // true when the command used up this frame (wait, shot)
     static int num(const Cmd& c, size_t i, int dflt = 0);
     static std::string word(const Cmd& c, size_t i) { return i < c.w.size() ? c.w[i] : std::string(); }
-    void clickAt(App& app, sf::Vector2f p);
+    void clickAt(App& app, sf::Vector2f p);                   // click now, or (cursor on) glide there first and click on arrival
+    void clickNow(App& app, sf::Vector2f p);
+    void moveTo(sf::Vector2f p);                              // move the pointer (glides when `cursor on`)
+    void stepGlide(App& app);
+    void drawCursor(sf::RenderWindow& win);
     void info(App& app) const;
 };
 #endif

@@ -1,0 +1,183 @@
+# CLIP (about 3.5 min): story + two missions + extras, for a short post. One window, real time at 60 fps. DEV-ONLY, see README.txt.
+# NOTE: `award 1.2 3` marks mission 1.2 as cleared WITHOUT playing it (a time skip for the clip); everything else is played for real.
+fps 60
+cursor on
+print === 01 main menu
+wait 150
+hover Start Campaign
+wait 55
+hover Story
+wait 55
+hover Black Market
+wait 55
+print === 02 how to play
+button Help
+wait 80
+move 240 230
+wait 60
+move 1040 540
+wait 60
+wait 40
+button #back
+wait 50
+print === 03 story: flashback + intro comic (plays by itself)
+button #start
+wait 2150
+info
+print === 04 escape route map + locked mission popup
+wait 150
+hover 1.1
+wait 50
+button 2.1
+wait 300
+info
+button #lockgo
+print === 05 Act 1 slide, then mission 1.1
+wait 330
+info
+wait 60
+print === 06 hint popup
+button Hint
+wait 270
+click 640 400
+wait 60
+print === 07 wrong answers fill the heat meter -> siren, BUSTED
+button 0
+wait 45
+button 0
+wait 45
+button 0
+wait 45
+button 0
+wait 45
+button 0
+wait 45
+wait 360
+info
+print === 08 Retry, then perfect play
+button #retry
+wait 100
+auto 1
+wait 75
+auto 1
+wait 75
+auto 1
+wait 75
+auto 1
+wait 75
+auto 1
+wait 75
+auto 1
+wait 75
+wait 110
+info
+print === 09 WELL DONE + new notebook page
+wait 230
+info
+button #pagex
+wait 270
+print === 10 map, then mission 1.2 skipped with a dev award
+button #map
+wait 150
+award 1.2 3
+wait 90
+print === 11 Act 2 slide, then mission 2.1 (roads, signs, police chase)
+button 2.1
+wait 330
+info
+wait 60
+print === 12 a mistake, then Restart
+vertex H
+wait 150
+key R
+wait 60
+print === 13 Dijkstra, perfect play
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+auto 1
+wait 48
+wait 110
+info
+print === 14 WELL DONE + new page
+wait 230
+button #pagex
+wait 240
+button #map
+wait 120
+print === 15 Bob's Notebook
+button Notebook
+wait 200
+button #nb0
+wait 100
+button #nb2
+wait 130
+info
+button #back
+wait 60
+button #back
+wait 90
+print === 16 Black Market
+button Black Market
+wait 210
+button #buy1
+wait 100
+button #sw12
+wait 200
+info
+button #back
+wait 90
+print === 17 cheat codes page
+button Options
+wait 180
+type OPENALL
+wait 100
+button #back
+wait 60
+print === 18 story lobby: an act slide, the finale, the credits
+button Story
+wait 150
+button #pv7
+wait 300
+info
+button #pv8
+wait 420
+info
+key Escape
+wait 300
+info
+key Escape
+wait 90
+info
+button #back
+wait 60
+print === 19 main menu again, Bob in his new outfit
+wait 300
+print === SHOWCASE DONE
+button Exit
+wait 60

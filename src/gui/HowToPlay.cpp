@@ -20,8 +20,6 @@ void keycap(sf::RenderTarget& w, const Fonts& f, sf::Vector2f p, float width, co
 }
 }  // namespace
 
-static const char* const kHowTitles[6] = {"THE GOAL", "YOUR MOVES", "COLOURS AND SYMBOLS", "HEAT", "STARS", "KEYS"};
-
 void App::drawHowPanel(int i, sf::FloatRect dst, bool hot) {
     const double t = time_;
     const float sx = dst.width / 360.f, sy = dst.height / 250.f;                             // the frame is drawn at screen size first (crisp corners), then the content is mapped
@@ -36,7 +34,8 @@ void App::drawHowPanel(int i, sf::FloatRect dst, bool hot) {
     badge.setOutlineColor(Theme::Ink());
     win_.draw(badge);
     drawText(win_, fonts_.ui(), std::to_string(i + 1), 24.f, 11.f, 18, Theme::Ink(), true);
-    drawText(win_, fonts_.ui(), kHowTitles[i], 48.f, 9.f, 20, Theme::Text());
+    const char* titles[6] = {"THE GOAL", "YOUR MOVES", "COLOURS AND SYMBOLS", "HEAT", "STARS", "KEYS"};    // a local table: no file-scope constants
+    drawText(win_, fonts_.ui(), titles[i], 48.f, 9.f, 20, Theme::Text());
 
     if (i == 0) {                                                                      // the goal: Bob walks the route from the vault to the airfield
         const sf::Vector2f v[5] = {sf::Vector2f(40.f, 150.f), sf::Vector2f(120.f, 100.f), sf::Vector2f(190.f, 160.f), sf::Vector2f(260.f, 100.f), sf::Vector2f(320.f, 140.f)};

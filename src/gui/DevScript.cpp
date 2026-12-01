@@ -1,5 +1,6 @@
 #ifdef VH_DEV
 #include "DevScript.h"
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -38,15 +39,66 @@ int DevScript::num(const Cmd& c, size_t i, int dflt) {
 
 void DevScript::tick(App& app) {
     if (!active_) return;
+    if (glide_) { stepGlide(app); return; }
     if (wait_ > 0) { --wait_; return; }
     while (pc_ < cmds_.size()) {
         Cmd c = cmds_[pc_++];
-        if (exec(app, c)) return;
+        bool used = exec(app, c);
+        if (used || glide_) return;                           // a click that is still gliding there must finish before the next command
     }
     app.win_.close();                                         // script finished
 }
 
+void DevScript::stepGlide(App& app) {
+    sf::Vector2f d = target_ - shown_;
+    float len = std::sqrt(d.x * d.x + d.y * d.y);
+    float step = len * 0.14f;
+    if (step < 7.f) step = 7.f;
+    if (len <= step) {                                        // arrived
+        shown_ = target_;
+        mouse_ = target_;
+        glide_ = false;
+        if (clickAfter_) { ripple_ = 0.f; rippleAt_ = target_; clickNow(app, target_); wait_ = 24; }
+        else wait_ = 6;
+        return;
+    }
+    shown_ += d / len * step;
+    mouse_ = shown_;                                          // the hover glow follows the pointer
+}
+
+void DevScript::moveTo(sf::Vector2f p) {
+    if (!cursorOn_) { mouse_ = p; return; }
+    target_ = p;
+    glide_ = true;
+    clickAfter_ = false;
+}
+
+void DevScript::drawCursor(sf::RenderWindow& win) {
+    if (ripple_ >= 0.f) {                                     // click ripple
+        ripple_ += 1.f / 60.f;
+        if (ripple_ > 0.45f) ripple_ = -1.f;
+        else {
+            float k = ripple_ / 0.45f;
+            sf::CircleShape r(10.f + 46.f * k, 24);
+            r.setOrigin(r.getRadius(), r.getRadius());
+            r.setPosition(rippleAt_);
+            r.setFillColor(sf::Color(255, 220, 90, (sf::Uint8)(70.f * (1.f - k))));
+            r.setOutlineThickness(3.f);
+            r.setOutlineColor(sf::Color(255, 220, 90, (sf::Uint8)(230.f * (1.f - k))));
+            win.draw(r);
+        }
+    }
+    sf::ConvexShape arrow(7);                                 // a white arrow with a dark outline, tip at the pointer position
+    const float pts[7][2] = {{0.f, 0.f}, {0.f, 24.f}, {6.f, 18.f}, {10.f, 28.f}, {14.f, 26.f}, {10.f, 17.f}, {18.f, 17.f}};
+    for (int i = 0; i < 7; ++i) arrow.setPoint((size_t)i, sf::Vector2f(shown_.x + pts[i][0], shown_.y + pts[i][1]));
+    arrow.setFillColor(sf::Color(250, 250, 250));
+    arrow.setOutlineThickness(2.f);
+    arrow.setOutlineColor(sf::Color(20, 20, 30));
+    win.draw(arrow);
+}
+
 void DevScript::afterDraw(sf::RenderWindow& win) {
+    if (cursorOn_) drawCursor(win);
     if (shotPath_.empty()) return;
     sf::Texture t;
     t.create(win.getSize().x, win.getSize().y);
@@ -56,7 +108,12 @@ void DevScript::afterDraw(sf::RenderWindow& win) {
     shotPath_.clear();
 }
 
-void DevScript::clickAt(App& app, sf::Vector2f p) {         // p in GAME coordinates: converted to a window pixel, like a real click
+void DevScript::clickAt(App& app, sf::Vector2f p) {
+    if (cursorOn_) { target_ = p; glide_ = true; clickAfter_ = true; return; }      // the pointer glides there, then stepGlide() clicks
+    clickNow(app, p);
+}
+
+void DevScript::clickNow(App& app, sf::Vector2f p) {        // p in GAME coordinates: converted to a window pixel, like a real click
     mouse_ = p;
     sf::Vector2i px = app.win_.mapCoordsToPixel(p);
     sf::Event e;
@@ -87,7 +144,18 @@ bool DevScript::exec(App& app, const Cmd& c) {
     }
     if (cmd == "resize") { app.win_.setSize(sf::Vector2u((unsigned)num(c, 1, 1280), (unsigned)num(c, 2, 780))); app.applyView(); return false; }
     if (cmd == "fullscreen") { app.toggleFullscreen(); return false; }
-    if (cmd == "move") { mouse_ = sf::Vector2f((float)num(c, 1), (float)num(c, 2)); return false; }
+    if (cmd == "move") { moveTo(sf::Vector2f((float)num(c, 1), (float)num(c, 2))); return false; }
+    if (cmd == "cursor") { cursorOn_ = word(c, 1) != "off"; shown_ = mouse_.x == 0.f && mouse_.y == 0.f ? shown_ : mouse_; return false; }
+    if (cmd == "fps") { app.win_.setFramerateLimit((unsigned)num(c, 1, 60)); return false; }
+    if (cmd == "hover") {
+        std::string name = c.rest;
+        while (!name.empty() && (name[name.size() - 1] == ' ' || name[name.size() - 1] == '\r')) name.pop_back();
+        List<Button> bs = app.buttons();
+        for (size_t i = 0; i < bs.size(); ++i)
+            if (bs[i].id == name || bs[i].label == name) { moveTo(sf::Vector2f(bs[i].rect.left + bs[i].rect.width / 2.f, bs[i].rect.top + bs[i].rect.height / 2.f)); return false; }
+        std::cout << "[dev] no button '" << name << "' on this screen\n";
+        return false;
+    }
     if (cmd == "key") {
         std::string k = word(c, 1);
         sf::Event e;

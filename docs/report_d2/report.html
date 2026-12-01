@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vault Heist: The Escape Network - Deliverable 2 report</title>
+<style>
+@page { size: A4; margin: 12mm 13mm; }
+* { box-sizing: border-box; }
+body { font: 10.2pt/1.38 "Helvetica Neue", Arial, sans-serif; color: #1c1c28; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 1mm; color: #1d2150; }
+h2 { font-size: 11.6pt; margin: 3.6mm 0 1.2mm; color: #1d2150; border-bottom: 1.2px solid #e3b23c; padding-bottom: .6mm; }
+h3 { font-size: 9.8pt; margin: 2.2mm 0 .6mm; color: #2c2f66; }
+p { margin: 0 0 1.6mm; text-align: justify; }
+.sub { color: #555; font-size: 9.6pt; margin-bottom: 1mm; }
+.meta { font-size: 8.8pt; color: #333; margin-bottom: 2mm; }
+table { border-collapse: collapse; width: 100%; font-size: 8.9pt; margin: 1mm 0 2mm; }
+th, td { border: .6px solid #b9bccf; padding: 1mm 1.4mm; vertical-align: top; text-align: left; }
+th { background: #e9eaf6; color: #1d2150; }
+code { font: 8.9pt/1.2 Menlo, Consolas, monospace; background: #f1f1f7; padding: 0 .8mm; border-radius: 2px; }
+.layers { display: flex; flex-direction: column; gap: 1.2mm; margin: 1mm 0 2mm; }
+.layer { border: 1.2px solid #2c2f66; border-radius: 2mm; padding: 1.2mm 2.2mm; display: flex; gap: 3mm; align-items: baseline; }
+.layer b { min-width: 24mm; color: #1d2150; }
+.layer span.s { color: #444; font-size: 9pt; }
+.l-gui { background: #fff4d6; } .l-game { background: #e5f3ea; } .l-model { background: #e4ecfb; } .l-core { background: #eee9f6; }
+.arrow { text-align: center; font-size: 8pt; color: #666; margin: -.6mm 0; }
+.figs { display: flex; flex-wrap: wrap; gap: 2.4mm 2.6mm; margin: 1.2mm 0 1.6mm; }
+.figs figure { margin: 0; width: calc(50% - 1.3mm); break-inside: avoid; } .figs img { width: 100%; border: .6px solid #888; display: block; }
+.figs figcaption { font-size: 8.4pt; color: #333; line-height: 1.2; margin-top: .6mm; }
+ul { margin: 0 0 1.6mm 4.2mm; padding: 0; } li { margin: 0 0 .6mm; }
+.small { font-size: 9pt; color: #333; }
+.pre { font: 8.6pt/1.3 Menlo, Consolas, monospace; background: #f4f4f9; border: .6px solid #cfd1e2; padding: 1.2mm 1.8mm; margin: 1mm 0 2mm; white-space: pre-wrap; }
+</style></head><body>
+
+<h1>Vault Heist: The Escape Network</h1>
+<div class="sub">Deliverable 2 report: a graph-algorithms puzzle game (C++17, SFML 2.6) for Design and Analysis of Algorithms</div>
+<div class="meta">Group: Muzammil Younas (25I-3057) and Tayyab Ahmed (25I-3117) &nbsp;|&nbsp; Section: SE-D &nbsp;|&nbsp; December 2026</div>
+
+<h2>1. Overview</h2>
+<p>The thief Bob has escaped the vault (the story of Deliverable 1) and must cross a city of <i>districts</i> (vertices) joined by <i>streets</i> (edges) to reach the airfield. The campaign has <b>5 acts and 10 missions</b>, one per required algorithm: adjacency list / matrix / edge list (1.1), BFS, DFS, components and undirected cycle detection (1.2), Dijkstra (2.1), Bellman-Ford (2.2), Kruskal with Union-Find (3.1), Prim (3.2), Kahn topological sort (4.1), bipartite two-colouring (4.2), bridges and articulation points (5.1) and Edmonds-Karp maximum flow with the minimum cut (5.2). In every mission the player makes the key decision of the algorithm (which vertex to settle, which edge to accept, which task to schedule) while the interface shows the algorithm's state; a mission is cleared only when the result meets the objective <b>and</b> passes validation: the independent Validator (routes, spanning trees, orders, colourings, cuts, flows) or, for the question-style missions 1.1, 1.2 and 2.2, a comparison with the algorithm's own reference run. Extras beyond the brief: a comic-style story (flashback, intro, one slide per act, finale, credits), Bob's notebook (one rule per cleared mission), a hint card, a small shop and cheat codes (a cheated or assisted mission is capped at one star).</p>
+<p>All algorithms and data structures are written from scratch. We follow the course rules: no STL containers or algorithms (our own <code>List</code>, <code>Queue</code>, <code>Stack</code>, <code>MinHeap</code>, <code>UnionFind</code>, <code>Box</code>, <code>IntMap</code>, <code>Rng</code> and a merge sort live in <code>src/core</code>), no enums (named <code>static constexpr int</code> constants in structs), no global variables, and SFML only in the GUI folder. From the standard library we use <code>std::string</code>, <code>&lt;cmath&gt;</code>, <code>&lt;cstdlib&gt;</code>, file/console I/O, <code>&lt;stdexcept&gt;</code> and <code>std::to_string</code>. The code base is about 15,750 lines (core 540, model 1,440, game 2,320, GUI 11,450) plus 1,050 lines of tests.</p>
+
+<h2>2. System architecture</h2>
+<div class="layers">
+ <div class="layer l-gui"><b>GUI</b><span class="s"><code>src/gui</code>: App (screens, input, Run timer), GraphRenderer (roads, buildings, signs), CityScene / PlayScene, comic and result pages. The only code that uses SFML.</span></div>
+ <div class="arrow">&#9660; asks for state, sends clicks and button presses</div>
+ <div class="layer l-game"><b>Game</b><span class="s"><code>src/game</code>: <code>Level</code> and ten level classes, LevelManager, ScoreSystem (heat, stars), SaveManager, StoryManager, Json. No SFML.</span></div>
+ <div class="arrow">&#9660; calls algorithms and validators</div>
+ <div class="layer l-model"><b>Model</b><span class="s"><code>src/model</code>: Graph, GraphAlgorithms, Validator, Marks. No SFML, no game state.</span></div>
+ <div class="arrow">&#9660;</div>
+ <div class="layer l-core"><b>Core</b><span class="s"><code>src/core</code>: our own containers (List, Queue, Stack, MinHeap, UnionFind, Box, IntMap, Rng, sort).</span></div>
+</div>
+<p>Dependencies point only downwards, so the model and game layers are tested headlessly and the unit tests link no GUI code. Level data (graphs with fixed coordinates, parameters) are JSON files in <code>levels/act1..5.json</code>; <b>optimal answers are always computed by the algorithms, never typed in</b>. The modules named in the brief map to our files as follows.</p>
+<table>
+<tr><th>Brief module</th><th>Implemented in</th><th>Brief module</th><th>Implemented in</th></tr>
+<tr><td>Graph</td><td><code>model/Graph</code></td><td>Validator</td><td><code>model/Validator</code></td></tr>
+<tr><td>GraphAlgorithms</td><td><code>model/GraphAlgorithms</code></td><td>ScoreManager</td><td><code>game/ScoreSystem</code></td></tr>
+<tr><td>LevelManager</td><td><code>game/LevelManager</code> + <code>levels/*.json</code></td><td>StatePanel</td><td><code>Level::panel()</code> of every level, drawn as the notebook page</td></tr>
+<tr><td>Renderer</td><td><code>gui/GraphRenderer</code>, <code>gui/PlayScene</code></td><td>AnimationController</td><td>frame timer in <code>App</code> (Run / Step, pulsing marks)</td></tr>
+</table>
+<p><b>How an algorithm is shown.</b> Each algorithm returns its result plus a list of <code>AlgoStep</code> snapshots: a sentence, a mark for every vertex and edge, and the lines of the state panel (queue, stack, distance table, Union-Find sets ...). A <code>Level</code> keeps the reference run, compares every player decision with it (a wrong decision is a mistake that raises the heat), updates the marks and the panel after each decision, and finally asks the Validator to accept the outcome. <b>Run</b> and <b>Step</b> let the level play its own next correct decision (an assist: at most one star); <b>Restart</b> rebuilds the level from its definition. The renderer shows every state with a colour <i>and</i> a second cue (Section 6.3 of the brief): gold + pulsing halo + solid line (current), blue + double line (frontier), teal + footprints (visited), green + check mark + glow (accepted), red + cross + roadblock cones + broken road (rejected).</p>
+
+<h2>3. Graph representation</h2>
+<p>A <code>Graph</code> holds a list of <code>Vertex</code> {id, label, x, y}, a list of <code>Edge</code> {id, from, to, weight, capacity, directed} and an <b>adjacency list</b> of <code>Arc</code> {neighbour, edge id} per vertex. An undirected edge appears in the lists of both ends, a directed edge only at its tail, so every traversal sees exactly the arcs it may use. Arcs are kept sorted by (neighbour id, edge id), which makes BFS, DFS and the tie-breaking of every algorithm <b>deterministic</b> (and therefore testable). Parallel and antiparallel edges are allowed and drawn side by side. Coordinates live in a fixed 1000 x 600 space and are scaled uniformly to the canvas (no zoom or pan). Space is O(V + E); the adjacency matrix and the edge list of mission 1.1 are derived views (<code>adjacencyMatrix()</code> is built on demand, O(V<sup>2</sup>)), and <code>weight</code> is used by the path and spanning-tree missions while <code>capacity</code> is used only by the flow mission. For maximum flow a <code>FlowNetwork</code> adds residual arcs (forward residual = capacity - flow, backward residual = flow), so reverse edges are available to the augmenting paths.</p>
+
+<h2>4. Algorithms, complexity and validation</h2>
+<p class="small"><b>Complexity assumptions.</b> V = number of vertices, E = number of edges, adjacency-list representation. Dijkstra and Prim use our binary <code>MinHeap</code> with <i>lazy deletion</i> (a stale entry is skipped when popped), so the heap holds at most E entries and each operation costs O(log E) = O(log V) because E &le; V<sup>2</sup>. Kruskal sorts with our stable merge sort and uses Union-Find with path compression and union by rank (practically constant per operation, O(&alpha;(V))). The bounds are worst-case; the campaign graphs are small (6 to 9 vertices, 7 to 13 edges), so the point of the missions is the behaviour of the algorithm, not its speed.</p>
+<table>
+<tr><th style="width:11%">Mission</th><th style="width:27%">Implementation and data structures</th><th style="width:24%">What the player decides</th><th style="width:13%">Time</th><th style="width:25%">Check before the mission is cleared</th></tr>
+<tr><td>1.1 Map the City</td><td>List-of-lists adjacency; matrix and edge list derived from the same graph</td><td>Answers questions (degree, neighbours, matrix cell, edge count)</td><td>list O(V+E) space; matrix O(V<sup>2</sup>)</td><td>Each answer compared with the value computed from the graph</td></tr>
+<tr><td>1.2 Scout the Districts</td><td>BFS with <code>Queue</code>, DFS with <code>Stack</code>; components by repeated search; cycle = a non-parent edge to a visited vertex</td><td>Next vertex of BFS and DFS, number of components, an edge on a cycle</td><td>O(V+E) each</td><td>Answers compared with the BFS / DFS reference run (the tests also run the traversal Validator)</td></tr>
+<tr><td>2.1 Fastest Escape</td><td>Dijkstra, <code>MinHeap</code> of (distance, vertex), lazy deletion; rejects negative weights</td><td>Settles the vertex with the smallest tentative distance, then drives the route</td><td>O((V+E) log V)</td><td>Validator: the route uses real edges and its weight equals the route cost, which must equal the optimum (tests: all distances = Floyd-Warshall)</td></tr>
+<tr><td>2.2 Toll Trap</td><td>Bellman-Ford: V-1 relaxation passes in edge order plus one extra pass; negative edges allowed; real weights kept</td><td>Predicts which distances improve in each pass; decides if a negative cycle is reachable and clicks an edge of it</td><td>O(V E)</td><td>Answers compared with the Bellman-Ford reference run; the tests cover negative edges and reachable / unreachable negative cycles</td></tr>
+<tr><td>3.1 Build the Tunnel</td><td>Kruskal: edges merge-sorted by weight, <code>UnionFind</code> decides accept or reject</td><td>Accept or Reject the next edge (sets shown in the panel)</td><td>O(E log E)</td><td>Validator: V-1 edges, connected, acyclic; total weight equals Kruskal's, Prim's and the reference (tests: brute-force subset search)</td></tr>
+<tr><td>3.2 Power the District</td><td>Prim: <code>MinHeap</code> of crossing edges, lazy deletion; minimum spanning <i>forest</i> if disconnected</td><td>Clicks the cheapest street leaving the tree</td><td>O(E log V)</td><td>The same spanning-tree checks as 3.1</td></tr>
+<tr><td>4.1 Schedule the Heist</td><td>Kahn: in-degree array and <code>Queue</code>; a second round is a directed cycle</td><td>Picks a task with in-degree 0 or presses Impossible</td><td>O(V+E)</td><td>Validator: for every edge (u,v), u precedes v (tests: cycle claim by brute force)</td></tr>
+<tr><td>4.2 Crew Assignment</td><td>BFS two-colouring; reports a conflict edge on an odd cycle</td><td>Assigns groups and submits, or proves an odd cycle</td><td>O(V+E)</td><td>Validator: no edge joins two vertices of one colour</td></tr>
+<tr><td>5.1 Find the Weak Point</td><td>DFS discovery and low-link values; bridge if low[child] &gt; disc[parent]; articulation rules incl. the root</td><td>Selects every bridge and articulation vertex</td><td>O(V+E)</td><td>The reference is verified by the Validator: remove each edge or vertex and recount the components</td></tr>
+<tr><td>5.2 Escape Capacity</td><td>Edmonds-Karp: BFS augmenting paths on residual arcs, bottleneck, augment; min cut from the residual reachability</td><td>Clicks a shortest augmenting path each time, or presses No more paths</td><td>O(V E<sup>2</sup>)</td><td>Validator: capacity limits, flow conservation, flow value = min-cut capacity; equals the reference maximum flow</td></tr>
+</table>
+<p><b>Heat and stars.</b> On route missions with non-negative costs the heat rises with the cost of every street used and with every mistake, and the capacity is <code>ceil(1.5 x optimal) + 2</code>. All other missions use a fixed mistake budget stored in the level file; Bellman-Ford never changes the real edge weights and uses its own non-negative penalty. Stars: 3 = optimal without mistakes, 2 = within 1.25x of the optimum with at most one mistake (route missions) or exactly one mistake (others), 1 = completed before the heat ran out, 0 = failed (restart allowed).</p>
+
+<h2>5. Testing and validation</h2>
+<p>All <b>60 automated tests (975 assertions)</b> run without a GUI (<code>docs/TEST_REPORT.md</code> lists the input, expected output and actual output of every test). Per algorithm they cover the minimum cases of Section 7: BFS/DFS (connected, disconnected, single vertex, directed), components and cycles (several components, tree, triangle, parallel edges), Dijkstra (several candidate paths, unreachable vertex, zero-weight edge, negative weight rejected), Bellman-Ford (negative edge, reachable negative cycle, unreachable negative cycle), MST (equal weights, disconnected forest, Kruskal = Prim), topological sort (several valid orders, cycle), bipartite (even and odd cycles), bridges and articulation points (path, cycle, no cut vertex) and maximum flow (several augmenting paths, capacity and min-cut equality). Two randomized tests run 60 random graphs each and check the results against the brute-force Validator (Dijkstra against Floyd-Warshall, Kruskal and Prim against an exhaustive search over edge subsets, bridges by removal, topological order, colouring, flow). Further tests cover the containers, scoring, all ten level classes (perfect play wins with 3 stars; wrong moves are mistakes; Run/Step assists cap the stars), the unlock chain, the save file and the story data. The suite also passes under AddressSanitizer and UBSan, and our own code compiles without warnings under <code>-Wall -Wextra</code>.</p>
+<p><b>Algorithm execution evidence (Section 7.2).</b> <code>tools/evidence.cpp</code> plays every mission with the perfect player and writes <code>docs/EXECUTION_EVIDENCE.md</code>: the initial graph and parameters, the intermediate states, the final output and the verification result. Excerpt for mission 2.1 (Dijkstra, source A, target H); the game itself shows the same state in the notebook panel of its level screen (figure, mission 2.1):</p>
+<div class="pre">Initial: A = 0, all others inf. Heat capacity = ceil(1.5 x 19) + 2 = 31.
+ 2. Settle A (0).  Relax B = 4.  Relax C = 2.
+ 3. Settle C (2).  Relax B = 3.  Relax D = 10.  Relax E = 12.
+ 4. Settle B (3).  Relax D = 8.
+ 5. Settle D (8).  Relax E = 10.  Relax F = 14.
+ 6. Settle E (10). Relax F = 13.  Relax G = 17.
+ 7. Settle F (13). Relax G = 15.  Relax H = 21.
+ 8. Settle G (15). Relax H = 19.
+ 9. Settle H (19). Target settled: distance 19.
+Output: route A, C, B, D, E, F, G, H costs 19.
+Verification: the route uses real edges and its weight 19 equals the reported distance;
+heat 19 / 31, mistakes 0, 3 stars.</div>
+<p><b>The real GUI.</b> We also drove the real window with a developer script driver (<code>-DVH_DEV</code> only, not part of the game): all ten missions were played to a win with 3 stars, finished with Run and Step (1 star), and lost on purpose by wrong moves (the Busted page); Restart, the multi-round missions (2.2, 4.1, 4.2), the unlock chain, the save file and a corrupt save file were checked, and a layout checker confirmed that no street runs through a district or label.</p>
+<div class="figs">
+<figure><img src="figs/r_menu.png"><figcaption>Main menu: start campaign, notebook, story, options, instructions, exit, and the black market.</figcaption></figure>
+<figure><img src="figs/r_map.png"><figcaption>Campaign map: five acts, ten missions with completion status and stars (30 / 30 after a full run).</figcaption></figure>
+<figure><img src="figs/r_21.png"><figcaption>Mission 2.1 (Dijkstra): district buildings, roads with speed-limit signs, tentative distances in the notebook panel, the heat bar with the police chase.</figcaption></figure>
+<figure><img src="figs/r_22.png"><figcaption>Mission 2.2 (Bellman-Ford): toll signs, the refund sign for the negative edge, round 2 state after one pass.</figcaption></figure>
+<figure><img src="figs/r_52.png"><figcaption>Mission 5.2 (Edmonds-Karp): flow / capacity signs, saturated streets closed with cones and a cross, residual capacities.</figcaption></figure>
+<figure><img src="figs/r_welldone.png"><figcaption>Result view: stars, reference answer, the explanation and the numbers. A lost mission shows the Busted page instead.</figcaption></figure>
+</div>
+
+<h2>6. Limitations and assumptions</h2>
+<ul>
+<li><b>Fixed layout.</b> Graph coordinates are fixed (no zoom, pan or drag-to-create edges, as allowed by the brief) and the game is drawn in a fixed 1280 x 780 space that is letter-boxed in a resizable window. Graphs are small by design (6 to 9 vertices).</li>
+<li><b>Step granularity.</b> Run and Step replay the level's own correct decision, one per 0.7 s for Run. Missions 4.2 and 5.1 are answered as a whole (assign all groups and submit, select all cut elements and submit), so Step finishes them in one move and shows less intermediate state than the other missions.</li>
+<li><b>Heat.</b> Heat is a gameplay mechanic, not a measure of complexity: only the route missions use the <code>ceil(1.5 x optimal) + 2</code> capacity; the other missions use a fixed budget per level (our assumption where the brief leaves it open).</li>
+<li><b>Scope of the algorithms.</b> Dijkstra refuses negative weights; MST on a disconnected graph returns a minimum spanning forest; bridges and articulation points are for undirected graphs; topological sorting reports a cycle instead of an order; as the brief states. The stated complexities are worst-case bounds.</li>
+<li><b>Platform and testing.</b> Developed and tested on macOS (clang++, SFML 2.6) with <code>run.sh</code>; a <code>CMakeLists.txt</code> is provided for other systems but we have not built it. The automated tests were run on macOS only. Sound is optional (the game runs silently without SFML's audio module).</li>
+<li><b>Extras.</b> The shop and cheat codes are additions beyond the brief; a cheated or assisted mission earns at most one star and still needs a Validator-approved answer.</li>
+<li><b>Third-party material.</b> Fonts: DejaVu (free licence) and Bungee, Bowlby One SC, Changa One, Lilita One, Titan One, Barlow Condensed (SIL Open Font License); licence files are in <code>assets/</code>. Textures: Kenney "Retro Textures Fantasy" (CC0). The background music is the track "What was that noise" from the <i>Bob the Robber</i> soundtrack: it is <b>not our work</b>, it belongs to its creators, and it is included only for this coursework. The visual style of the story is inspired by the Bob the Robber games. The pictures of the game are drawn in code from SFML shapes; the only image files are the Kenney textures that tile the backgrounds of the intro comic.</li>
+</ul>
+</body></html>
